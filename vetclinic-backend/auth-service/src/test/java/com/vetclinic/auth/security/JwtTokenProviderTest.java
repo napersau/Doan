@@ -68,7 +68,7 @@ class JwtTokenProviderTest {
     @Test
     void accessToken_carriesEveryRoleOfTheUser_inDeclarationOrder() {
         User user = vet();
-        user.getRoles().add(Role.builder().id((short) 1).code(RoleCode.ADMIN).name("Quản trị viên").build());
+        user.addRole(Role.builder().id((short) 1).code(RoleCode.ADMIN).name("Quản trị viên").build());
 
         Claims claims = Jwts.parser().verifyWith(key).build()
                 .parseSignedClaims(provider.generateAccessToken(user)).getPayload();
@@ -79,7 +79,7 @@ class JwtTokenProviderTest {
     @Test
     void accessToken_ofAPetOwner_hasNoRoomClaim() {
         User owner = User.builder().id(USER_ID).username("0912000008").build();
-        owner.getRoles().add(Role.builder().id((short) 6).code(RoleCode.PET_OWNER).name("Chủ thú cưng").build());
+        owner.addRole(Role.builder().id((short) 6).code(RoleCode.PET_OWNER).name("Chủ thú cưng").build());
         owner.setProfile(UserProfile.builder().user(owner).fullName("Hoàng Thị Lan").phoneNumber("0912000008").build());
 
         Claims claims = Jwts.parser().verifyWith(key).build()
@@ -108,7 +108,7 @@ class JwtTokenProviderTest {
 
     private static User vet() {
         User user = User.builder().id(USER_ID).username("bs.nguyen").build();
-        user.getRoles().add(Role.builder().id((short) 2).code(RoleCode.VETERINARIAN).name("Bác sĩ").build());
+        user.addRole(Role.builder().id((short) 2).code(RoleCode.VETERINARIAN).name("Bác sĩ").build());
         user.setProfile(UserProfile.builder().user(user).fullName("Nguyễn Văn Tiến").phoneNumber("0902000002").build());
         user.setStaffProfile(StaffProfile.builder().user(user).employeeCode("NV0002").positionTitle("Bác sĩ thú y")
                 .roomNumber("P01").hireDate(LocalDate.of(2026, 1, 2)).build());

@@ -26,7 +26,7 @@ public final class UserSpecifications {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (role != null) {
-                Join<Object, Object> roles = root.join("roles");
+                Join<Object, Object> roles = root.join("userRoles").join("role");
                 predicates.add(cb.equal(roles.get("code"), role));
             }
             if (status != null) {

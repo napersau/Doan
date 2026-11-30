@@ -24,23 +24,23 @@ import java.util.UUID;
 public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificationExecutor<User> {
 
     // Luôn nạp kèm vai trò và hồ sơ: open-in-view đã tắt nên không thể lazy-load sau khi transaction kết thúc
-    @EntityGraph(attributePaths = {"roles", "profile", "staffProfile"})
+    @EntityGraph(attributePaths = {"userRoles", "userRoles.role", "profile", "staffProfile"})
     Optional<User> findByUsername(String username);
 
-    @EntityGraph(attributePaths = {"roles", "profile", "staffProfile"})
+    @EntityGraph(attributePaths = {"userRoles", "userRoles.role", "profile", "staffProfile"})
     @Query("select u from User u where u.id = :id")
     Optional<User> findDetailedById(@Param("id") UUID id);
 
-    @EntityGraph(attributePaths = {"roles", "profile", "staffProfile"})
+    @EntityGraph(attributePaths = {"userRoles", "userRoles.role", "profile", "staffProfile"})
     @Query("select u from User u where u.id in :ids")
     List<User> findDetailedByIdIn(@Param("ids") Collection<UUID> ids);
 
     /** Mỗi người chỉ khớp một dòng user_roles cho một mã vai trò nên không cần DISTINCT. */
-    @EntityGraph(attributePaths = {"roles", "profile", "staffProfile"})
-    @Query("select u from User u join u.roles r where r.code = :code and u.status = :status order by u.profile.fullName asc")
+    @EntityGraph(attributePaths = {"userRoles", "userRoles.role", "profile", "staffProfile"})
+    @Query("select u from User u join u.userRoles ur join ur.role r where r.code = :code and u.status = :status order by u.profile.fullName asc")
     List<User> findByRoleAndStatus(@Param("code") RoleCode code, @Param("status") UserStatus status);
 
-    @Query("select count(u) from User u join u.roles r where r.code = :code and u.status = :status")
+    @Query("select count(u) from User u join u.userRoles ur join ur.role r where r.code = :code and u.status = :status")
     long countByRoleAndStatus(@Param("code") RoleCode code, @Param("status") UserStatus status);
 
     // Trang kết quả chỉ nạp kèm hồ sơ (1-1); vai trò nạp lười theo lô trong transaction của service (tránh phân trang trong bộ nhớ)

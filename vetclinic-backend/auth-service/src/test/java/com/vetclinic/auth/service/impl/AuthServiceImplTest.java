@@ -273,7 +273,7 @@ class AuthServiceImplTest {
                 .passwordHash(encoder.encode(PASSWORD))
                 .status(status)
                 .build();
-        user.getRoles().add(role);
+        user.addRole(role);
         user.setProfile(UserProfile.builder().user(user).fullName("Quản trị viên hệ thống").phoneNumber("0901234567").build());
         return user;
     }
