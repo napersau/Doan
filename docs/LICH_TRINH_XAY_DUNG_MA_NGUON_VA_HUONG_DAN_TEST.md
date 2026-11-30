@@ -108,7 +108,7 @@
 ---
 
 ### Task 1.3: Xây dựng Module Dùng chung (`common-library`)
-- **Người thực hiện:** Lưu Minh Hiển
+- **Người thực hiện:** Nguyễn Đức Khởi (1.3.1 → 1.3.4: lớp phản hồi, mã lỗi, bảo mật header, `FeignClientInterceptor`, `CustomFeignErrorDecoder`, sự kiện, `EventRouting`, `RabbitCommonConfig` – exchange, queue + DLQ, retry) & Lưu Minh Hiển (1.3.5: Outbox + consumer idempotent; `NamedLockService`; Circuit Breaker `ResilientFeignConfig` – Kiến trúc §5.1)
 - **Mục tiêu:** Cung cấp bộ khung lớp dùng chung, nạp cấu hình servlet bằng Auto-Configuration có điều kiện (Quy chuẩn mục 2.2), và hạ tầng sự kiện dùng chung (Outbox, consumer idempotent).
 - [ ] **1.3.1** Xây dựng `ApiResponse<T>` và `PageResponse<T>` (Quy chuẩn Chương 4).
 - [ ] **1.3.2** Xây dựng `ErrorCode` (**49 mã lỗi** – Quy chuẩn 5.1 v4.0) và `AppException`.
@@ -611,7 +611,7 @@
 ---
 
 ### Task 4.5: Phân hệ Báo cáo `reporting-service` (:8086) – CQRS Read Model
-- **Người thực hiện:** Nguyễn Đức Khởi (Phụ trách FR-69, FR-70, UC-08, NFR-09, NFR-10)
+- **Người thực hiện:** Lưu Minh Hiển (Phụ trách FR-69, FR-70, UC-08, NFR-09, NFR-10)
 - **Mục tiêu:** Dựng CSDL đọc `pet_clinic_reporting_db` (5 bảng) từ sự kiện; API báo cáo chỉ đọc một CSDL, không gọi service khác.
 - [ ] **4.5.1** Module `reporting-service`: kết nối `pet_clinic_reporting_db`, entities `VisitFact`, `RevenueFact`, `DailyRevenueSummary`, `DoctorDailyPerformance`, `ProcessedEvent`.
 - [ ] **4.5.2** Listener (mỗi listener một queue, `IdempotentConsumer`): `VisitCheckedInEvent` (tạo `visit_facts`), `VisitCompletedEvent` / `VisitCancelledEvent` (cập nhật, cộng `doctor_daily_performances`), `ServiceInvoicePaidEvent` / `MedicineInvoicePaidEvent` (ghi `revenue_facts` `SALE`, cộng `daily_revenue_summaries` bằng `INSERT … ON DUPLICATE KEY UPDATE`), `ServiceInvoiceRefundedEvent` (dòng `REFUND` âm), `UserProfileUpdatedEvent` / `PetUpdatedEvent` (cập nhật tên).
@@ -747,7 +747,7 @@
 | **T3.4 - T3.8** | `clinical-service`: Chỉ định + hóa đơn dịch vụ, thu tiền CLS → phiếu phòng, CLS song song (gọi theo từng dòng, gộp phiếu), phiếu ưu tiên, GĐ 2 | Hiển, Khởi | FR-30 → FR-50, FR-54, EX-06 → EX-12 | `[ ] Chưa xong` |
 | **T3.9** | `clinical-service`: Thu tiền hóa đơn còn lại (dịch vụ tại phòng), hoàn tiền & hoàn tất ca khám | Hiển | FR-55 → FR-60, EX-11, EX-14 | `[ ] Chưa xong` |
 | **T4.1 - T4.4** | Kê đơn (clinical); `billing-pharmacy-service` (:8084): danh mục thuốc + giá + tồn, hóa đơn thuốc nháp từ sự kiện, trừ kho nguyên tử, nhập kho | Hiển | FR-04, FR-51 → FR-53, FR-61 → FR-66, EX-13 → EX-16, EX-19, EX-20 | `[ ] Chưa xong` |
-| **T4.5** | `reporting-service` (:8086): CSDL đọc từ sự kiện, API báo cáo | Khởi | FR-69, FR-70, NFR-09, NFR-10 | `[ ] Chưa xong` |
+| **T4.5** | `reporting-service` (:8086): CSDL đọc từ sự kiện, API báo cáo | Hiển | FR-69, FR-70, NFR-09, NFR-10 | `[ ] Chưa xong` |
 | **T5.1** | `notification-service` (:8085): WebSocket STOMP & Email theo sự kiện (17 sự kiện chuẩn) | Khởi | Thông báo cho FR-12 → FR-60 | `[ ] Chưa xong` |
 | **T5.2 - T5.3** | Frontend React Vite: phân quyền 6 vai trò, ghép nối API | Linh | FR-67 → FR-70, NFR-01, NFR-05 | `[ ] Chưa xong` |
 | **T5.4 - T5.5** | Kiểm thử E2E Happy Path & 20 ngoại lệ | Cả nhóm | Toàn bộ hệ thống, NFR-04, NFR-06, NFR-10 | `[ ] Chưa xong` |
@@ -796,3 +796,4 @@
 | 4.3.1, 4.3.4, test 4.3 (cập nhật 13/11) | Số lượng mua ≤ số lượng kê, vượt → `400 PHARM_1410` | Số kê chỉ tham khảo; mua vượt **tồn kho** → `409 PHARM_1406` ngay lúc lập / sửa hóa đơn (lúc thu tiền vẫn kiểm tra lại bằng UPDATE nguyên tử, EX-15); bỏ mã `PHARM_1410` (còn 38 mã); response kèm `stockQuantity`, `minStockAlert` | Khách có thể cần nhiều hơn / ít hơn đơn; ràng buộc đúng là tồn kho |
 | 1.2, 3.1–3.9, 5.1, 5.3, 5.4, 5.5, ma trận (cập nhật 16–17/11) | 25 bảng / 25 khóa ngoại; hóa đơn phí khám tạo ở `start-exam`; dịch vụ CLS tự vào hàng đợi; API gọi số `pet-visits/{id}/call`, `service-details/{id}/call`; `queue_order`; thu tiền một lần khi chốt ca (3 hóa đơn 530.000) | 27 bảng / 28 khóa ngoại; check-in lập hóa đơn phí khám, **nộp phí xong mới có phiếu**; thu tiền XN / CĐHA xong mới có phiếu phòng; API `queue-tickets/{id}/call`, `/start`, `call-next?queueType=`, `cashier/pending`; phiếu ưu tiên T06; kịch bản test đánh số lại (detail 3 = CBC, 4 = X-quang; phiếu 1–5) và thêm dịch vụ tẩy giun thu cuối ca; EX-03, EX-08, EX-11 kiểm tra không hoàn / `REFUNDED`; 10 sự kiện | Góp ý GVHD: tách quy trình thanh toán khỏi quy trình khám, tách dữ liệu hàng đợi khỏi hồ sơ khám |
 | Toàn bộ (cập nhật 18/11, v4.0) | 27 bảng / 28 khóa ngoại / 2 VIEW, khóa `BIGINT`; ID số trong test (`/pet-visits/1`); `queue_tickets` trong MySQL; `X-User-Role`; giá, tồn kho trên `services` / `medicines`; sinh hiệu trên `pet_visits`; đơn thuốc ở billing, hóa đơn thuốc lập tay; 16 ngoại lệ | 52 bảng / 40 khóa ngoại / 4 VIEW, UUIDv7; biến `$VISIT_1`, `$U_TIEN`...; hàng đợi Redis + `queue_ticket_histories`; `X-User-Roles`; `service_prices`, `medicine_prices`, `medicine_stocks`; `vital_signs`, `medical_records`; đơn thuốc ở clinical, hóa đơn thuốc nháp từ `PrescriptionCreatedEvent`; Outbox (Task 1.3.5), Task 4.5 `reporting-service`; EX-17 → EX-20 | Nhận xét chi tiết của GVHD (6 rủi ro + góp ý khóa, hồ sơ người dùng, giá có lịch sử, tách `pet_visits`, hàng đợi) |
+| Task 1.3, Task 4.5, ma trận T4.5 (cập nhật 30/11) | Task 1.3 chỉ Hiển; Task 4.5 `reporting-service` do Khởi phụ trách | Task 1.3 chia hai: Khởi (1.3.1 → 1.3.4: lớp phản hồi, mã lỗi, bảo mật header, Feign client, sự kiện + `EventRouting` + `RabbitCommonConfig`), Hiển (1.3.5 Outbox, consumer idempotent, `NamedLockService`, Circuit Breaker); Task 4.5 chuyển sang Hiển | Chia lại nhiệm vụ backend: Hiển nhận phần nhất quán dữ liệu phân tán, Khởi giữ hạ tầng và giao tiếp |
