@@ -1,35 +1,67 @@
+// Nội dung tĩnh của trang chủ công khai. Chỉ mô tả những gì hệ thống thực sự làm (quy trình, quy tắc đặt lịch, danh mục dịch vụ);
+// không ghi giá tiền (giá lấy từ bảng giá hiện hành lúc chỉ định) và không đưa số liệu thống kê không có nguồn.
+
+/** Giờ nhận khám: khớp 14 khung giờ cấu hình ở appointment-service (sáng 08:00–11:00, chiều 13:30–16:30, mỗi khung 30 phút). */
+export const clinicHours = { morning: '08:00 – 11:30', afternoon: '13:30 – 17:00' };
+
+export const heroFacts = [
+  { value: 'Sáng & chiều', label: `${clinicHours.morning} · ${clinicHours.afternoon}` },
+  { value: 'Hồ sơ điện tử', label: 'Kết quả và đơn thuốc lưu lại cho từng bé' },
+  { value: 'Thông báo', label: 'Qua ứng dụng và email' },
+];
+
+export const aboutPoints = [
+  { icon: '🩺', title: 'Một bác sĩ phụ trách trọn ca', description: 'Bác sĩ thú y khám, chỉ định, kết luận và kê đơn cho bé từ đầu đến cuối một lần khám.' },
+  { icon: '🧪', title: 'Xét nghiệm & chẩn đoán hình ảnh tại chỗ', description: 'Phòng xét nghiệm và phòng X-quang, siêu âm ngay trong phòng khám; kết quả chuyển thẳng cho bác sĩ.' },
+  { icon: '🎫', title: 'Gọi khám theo số thứ tự', description: 'Mỗi lượt khám có số thứ tự rõ ràng; ca cấp cứu luôn được ưu tiên khám trước.' },
+  { icon: '📋', title: 'Minh bạch từng khoản', description: 'Mỗi dịch vụ có hóa đơn riêng, được thu ngân xác nhận trước khi thanh toán.' },
+];
+
+export const aboutPhotos = [
+  { image: '/images/landing/pet-bella.jpg', alt: 'Chú chó vui vẻ sau buổi khám' },
+  { image: '/images/landing/pet-luna.jpg', alt: 'Thú cưng được chăm sóc tại phòng khám' },
+  { image: '/images/landing/pet-cooper.jpg', alt: 'Thú cưng khỏe mạnh' },
+];
+
+/** Dịch vụ điển hình theo nhóm dịch vụ trong danh mục của phòng khám (service_categories). */
 export const services = [
-  { icon: '🩺', tone: 'orange', title: 'Khám tổng quát', description: 'Kiểm tra sức khỏe toàn diện, tư vấn dinh dưỡng và lập kế hoạch chăm sóc phù hợp.', price: 'Từ 150.000đ' },
-  { icon: '💉', tone: 'pink', title: 'Tiêm phòng', description: 'Lịch tiêm khoa học, vaccine chính hãng và nhắc lịch tự động cho từng bé.', price: 'Từ 180.000đ' },
-  { icon: '🧪', tone: 'yellow', title: 'Xét nghiệm', description: 'Xét nghiệm máu, sinh hoá và chẩn đoán nhanh với quy trình an toàn.', price: 'Từ 250.000đ' },
-  { icon: '🩻', tone: 'purple', title: 'Chẩn đoán hình ảnh', description: 'Siêu âm, X-quang hiện đại giúp bác sĩ đánh giá chính xác và nhanh chóng.', price: 'Từ 300.000đ' },
-  { icon: '⚕️', tone: 'blue', title: 'Điều trị chuyên sâu', description: 'Phác đồ cá nhân hoá, theo dõi sát sao và cập nhật hồ sơ sức khoẻ liên tục.', price: 'Theo chỉ định' },
-  { icon: '🏥', tone: 'green', title: 'Chăm sóc nội trú', description: 'Khu lưu trú sạch sẽ, giám sát 24/7 và cập nhật tình trạng cho gia đình.', price: 'Từ 350.000đ' },
+  { icon: '🩺', tone: 'orange', title: 'Khám lâm sàng', description: 'Khám tổng quát, đo sinh hiệu, chẩn đoán và tư vấn chăm sóc, dinh dưỡng cho bé.', note: 'Đặt lịch trực tuyến' },
+  { icon: '💉', tone: 'pink', title: 'Tiêm phòng', description: 'Tiêm vaccine phòng bệnh cho chó, mèo theo lịch phù hợp với độ tuổi và sức khỏe của bé.', note: 'Bác sĩ khám trước khi tiêm' },
+  { icon: '🪱', tone: 'yellow', title: 'Tẩy giun & ký sinh trùng', description: 'Tẩy giun định kỳ, điều trị ve, rận, nấm và các bệnh ký sinh trùng ngoài da.', note: 'Thực hiện ngay tại phòng khám' },
+  { icon: '🧪', tone: 'purple', title: 'Xét nghiệm', description: 'Công thức máu, sinh hóa và các chỉ số khác; kết quả được đối chiếu khoảng tham chiếu theo loài.', note: 'Theo chỉ định của bác sĩ' },
+  { icon: '🩻', tone: 'blue', title: 'Chẩn đoán hình ảnh', description: 'Chụp X-quang và siêu âm giúp bác sĩ đánh giá chính xác tình trạng bên trong cơ thể.', note: 'Theo chỉ định của bác sĩ' },
+  { icon: '⚕️', tone: 'green', title: 'Thủ thuật & điều trị', description: 'Tiêm, truyền dịch, xử lý vết thương và các thủ thuật cần thiết trong quá trình điều trị.', note: 'Theo chỉ định của bác sĩ' },
 ];
 
-export const galleryPets = [
-  { image: '/images/landing/pet-max.jpg', name: 'Max', breed: 'Golden Retriever' },
-  { image: '/images/landing/pet-bella.jpg', name: 'Bella', breed: 'Beagle' },
-  { image: '/images/landing/pet-charlie.jpg', name: 'Charlie', breed: 'Border Collie' },
-  { image: '/images/landing/pet-luna.jpg', name: 'Luna', breed: 'Husky' },
-  { image: '/images/landing/pet-cooper.jpg', name: 'Cooper', breed: 'Labrador' },
-  { image: '/images/landing/pet-daisy.jpg', name: 'Daisy', breed: 'Poodle' },
+/** Quy trình một lần khám, đúng thứ tự nghiệp vụ của hệ thống (thu trước phí khám, phiếu xếp hàng, cận lâm sàng, chốt ca, thanh toán). */
+export const processSteps = [
+  { title: 'Đặt lịch trực tuyến', description: 'Chọn thú cưng, ngày và khung giờ còn trống. Lễ tân xác nhận và bạn nhận thông báo.' },
+  { title: 'Tiếp đón & phí khám', description: 'Đến phòng khám, Lễ tân tiếp nhận bé và bạn nộp phí khám tại quầy thu ngân.' },
+  { title: 'Nhận số thứ tự', description: 'Số thứ tự hiện ngay trên ứng dụng. Bác sĩ gọi theo thứ tự, ca cấp cứu được ưu tiên.' },
+  { title: 'Khám & cận lâm sàng', description: 'Bác sĩ khám cho bé. Nếu cần xét nghiệm hoặc chụp chiếu, bạn nộp phí rồi nhận số tại phòng tương ứng.' },
+  { title: 'Kết luận & đơn thuốc', description: 'Bác sĩ đọc kết quả, chẩn đoán và kê đơn. Thu ngân thanh toán các khoản còn lại và bán thuốc theo đơn.' },
+  { title: 'Theo dõi sau khám', description: 'Chẩn đoán, kết quả và đơn thuốc lưu trong hồ sơ của bé để xem lại bất cứ lúc nào.' },
 ];
 
-export const carePlans = [
-  { name: 'Khám cơ bản', description: 'Kiểm tra sức khoẻ định kỳ', price: '150K', features: ['Khám lâm sàng', 'Tư vấn dinh dưỡng', 'Theo dõi cân nặng', 'Hồ sơ sức khoẻ'] },
-  { name: 'Chăm sóc toàn diện', description: 'Gói được gia đình lựa chọn nhiều nhất', price: '499K', popular: true, features: ['Tất cả quyền lợi cơ bản', 'Xét nghiệm máu', 'Tư vấn vaccine', 'Nhắc lịch tái khám'] },
-  { name: 'Khám chuyên sâu', description: 'Sàng lọc chuyên sâu theo độ tuổi', price: '899K', features: ['Tất cả quyền lợi toàn diện', 'Siêu âm hoặc X-quang', 'Tư vấn bác sĩ chuyên khoa', 'Ưu tiên khung giờ khám'] },
-];
-
-export const testimonials = [
-  { quote: 'Bác sĩ rất nhẹ nhàng và giải thích kỹ từng bước. Bé Bô vốn sợ người lạ mà lần này lại hợp tác bất ngờ!', name: 'Nguyễn Ngọc Lan', pet: 'Mẹ của Bô • Poodle', image: '/images/landing/customer-lan.jpg' },
-  { quote: 'Mình đặt lịch online rất nhanh, đến nơi không phải chờ lâu. Hồ sơ sức khoẻ của bé được lưu rất tiện.', name: 'Trần Quang Minh', pet: 'Ba của Mít • Mèo Anh lông ngắn', image: '/images/landing/customer-minh.jpg' },
-  { quote: 'Không gian sạch, nhân viên thân thiện và chi phí minh bạch. Mình nhận được nhắc lịch vaccine đúng lúc.', name: 'Lê Thu Thảo', pet: 'Mẹ của Moon • Corgi', image: '/images/landing/customer-thao.jpg' },
+/** Câu hỏi thường gặp: trả lời theo đúng quy tắc của hệ thống đặt lịch và khám bệnh. */
+export const faqs = [
+  { question: 'Tôi có cần chọn bác sĩ khi đặt lịch không?', answer: 'Không cần. Khi bé đến, Lễ tân phân công bác sĩ đang làm việc để thời gian chờ ngắn nhất. Bác sĩ đã nhận ca sẽ phụ trách bé đến khi kết thúc lần khám.' },
+  { question: 'Đặt lịch trực tuyến thì bao giờ được xác nhận?', answer: 'Yêu cầu đặt lịch ở trạng thái chờ xác nhận. Khi Lễ tân duyệt, bạn nhận thông báo trên ứng dụng và qua email (nếu tài khoản có email).' },
+  { question: 'Tôi muốn hủy hoặc đổi lịch hẹn?', answer: 'Bạn tự hủy hoặc đổi trong mục "Lịch hẹn của tôi", trước giờ hẹn ít nhất 2 giờ. Sát giờ hơn, vui lòng liên hệ phòng khám.' },
+  { question: 'Nếu tôi đến trễ hoặc không đến được thì sao?', answer: 'Quá 30 phút kể từ giờ bắt đầu khung hẹn mà bé chưa được tiếp đón, lịch hẹn được ghi nhận là vắng mặt. Bạn có thể đặt một lịch mới.' },
+  { question: 'Bé cần cấp cứu thì phải làm gì?', answer: 'Hãy đưa bé đến phòng khám ngay, không cần đặt lịch. Ca cấp cứu được khám trước mọi ca khác, thanh toán sau.' },
+  { question: 'Xem lại kết quả khám và đơn thuốc ở đâu?', answer: 'Trong mục "Lịch sử khám bệnh": có chẩn đoán, kết quả xét nghiệm, hình ảnh chẩn đoán và đơn thuốc của từng lần khám.' },
 ];
 
 export const bookingBenefits = [
-  { icon: '⚡', title: 'Linh hoạt trong ngày', description: 'Nhiều khung giờ để bạn lựa chọn' },
-  { icon: '📱', title: 'Cập nhật liên tục', description: 'Theo dõi lịch và hồ sơ ngay trên portal' },
-  { icon: '💳', title: 'Chi phí rõ ràng', description: 'Xác nhận trước khi thực hiện dịch vụ' },
+  { icon: '🗓️', title: 'Thấy ngay chỗ trống', description: 'Số chỗ còn lại của từng khung giờ cập nhật theo thời gian thực' },
+  { icon: '🔔', title: 'Nhận thông báo', description: 'Xác nhận lịch hẹn, số thứ tự và kết quả khám' },
+  { icon: '📋', title: 'Hồ sơ ở một nơi', description: 'Thú cưng, lịch hẹn, lịch sử khám và đơn thuốc' },
+];
+
+export const bookingSteps = [
+  'Đăng nhập hoặc tạo tài khoản khách hàng.',
+  'Chọn thú cưng của bạn (hoặc thêm bé mới).',
+  'Mô tả lý do khám hoặc triệu chứng của bé.',
+  'Chọn ngày, khung giờ còn trống rồi gửi yêu cầu.',
 ];

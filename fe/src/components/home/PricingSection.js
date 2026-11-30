@@ -1,22 +1,23 @@
 import SectionHeading from '../common/SectionHeading';
-import { carePlans } from '../../constants/homeData';
+import { processSteps } from '../../constants/homeData';
 
+/**
+ * Quy trình khám và thanh toán minh bạch (thay cho bảng giá cố định trước đây): mỗi khoản được lập hóa đơn riêng khi chỉ định và chỉ thu
+ * khi bạn xác nhận, nên trang chủ giới thiệu QUY TRÌNH thay vì niêm yết giá.
+ */
 export default function PricingSection() {
   return (
-    <section id="pricing" className="section section-alt">
+    <section id="process" className="section">
       <div className="container">
-        <SectionHeading icon="💳" eyebrow="Chi phí minh bạch" description="Mức giá tham khảo rõ ràng, không có chi phí ẩn và luôn được tư vấn trước khi thực hiện.">Gói chăm sóc <span className="gradient-text">dễ lựa chọn</span></SectionHeading>
-        <div className="pricing-grid">
-          {carePlans.map((plan) => (
-            <article className={`price-card ${plan.popular ? 'is-popular' : ''}`} key={plan.name}>
-              {plan.popular && <div className="popular-label">ĐƯỢC YÊU THÍCH</div>}
-              <h3>{plan.name}</h3><p>{plan.description}</p><div className="price"><strong>{plan.price}</strong><span>/ lần</span></div>
-              <ul>{plan.features.map((feature) => <li key={feature}><span>✓</span>{feature}</li>)}</ul>
-              <a className={`button ${plan.popular ? 'button-primary' : 'button-secondary'}`} href="#booking">Chọn gói này</a>
-            </article>
+        <SectionHeading icon="🧭" eyebrow="Quy trình khám" description="Sáu bước rõ ràng từ lúc đặt lịch đến khi nhận kết quả. Bạn luôn biết bé đang ở bước nào và mình sẽ thanh toán khoản gì.">Một lần khám <span className="gradient-text">diễn ra thế nào?</span></SectionHeading>
+        <ol className="process-grid">
+          {processSteps.map((step, index) => (
+            <li className="process-card" key={step.title}>
+              <span className="process-number" aria-hidden="true">{index + 1}</span>
+              <h3>{step.title}</h3><p>{step.description}</p>
+            </li>
           ))}
-        </div>
-        <p className="pricing-disclaimer">* Chi phí có thể thay đổi theo tình trạng thực tế và chỉ định của bác sĩ.</p>
+        </ol>
       </div>
     </section>
   );

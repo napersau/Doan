@@ -1,15 +1,15 @@
 import SectionHeading from '../common/SectionHeading';
-import { testimonials } from '../../constants/homeData';
+import { faqs } from '../../constants/homeData';
 
+/** Khách hàng thường hỏi: giải đáp theo đúng quy tắc đặt lịch và khám bệnh của phòng khám. */
 export default function TestimonialsSection() {
   return (
-    <section id="reviews" className="section">
+    <section id="faq" className="section">
       <div className="container">
-        <SectionHeading icon="💛" eyebrow="Khách hàng nói gì" description="Hàng nghìn gia đình đã tin tưởng giao người bạn nhỏ cho PawCare.">Niềm tin từ những <span className="gradient-text">người yêu thú cưng</span></SectionHeading>
-        <div className="testimonial-grid">
-          {testimonials.map((item) => <article className="testimonial-card" key={item.name}><div className="stars" aria-label="5 trên 5 sao">★ ★ ★ ★ ★</div><blockquote>“{item.quote}”</blockquote><div className="reviewer"><img src={item.image} alt="" loading="lazy" /><div><strong>{item.name}</strong><span>{item.pet}</span></div></div></article>)}
+        <SectionHeading icon="💬" eyebrow="Hỏi đáp" description="Những điều khách hàng hay hỏi trước khi đưa bé đến khám.">Câu hỏi <span className="gradient-text">thường gặp</span></SectionHeading>
+        <div className="faq-list">
+          {faqs.map((item) => <details className="faq-item" key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
         </div>
-        <div className="review-summary"><div><strong>4.9/5</strong><span>Đánh giá trung bình</span></div><div className="review-divider" /><div><strong>2.000+</strong><span>Phản hồi tích cực</span></div><div className="review-divider" /><div><strong>98%</strong><span>Sẽ quay lại</span></div></div>
       </div>
     </section>
   );
