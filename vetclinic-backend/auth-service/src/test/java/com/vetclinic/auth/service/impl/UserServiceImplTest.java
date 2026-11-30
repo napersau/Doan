@@ -106,7 +106,7 @@ class UserServiceImplTest {
 
     private static User user(UUID id, RoleCode code, String room) {
         User user = User.builder().id(id).username("u" + id).passwordHash("old-hash").status(UserStatus.ACTIVE).build();
-        user.getRoles().add(role(code));
+        user.addRole(role(code));
         user.setProfile(UserProfile.builder().user(user).fullName("Người " + id).phoneNumber("09000000" + id.getLeastSignificantBits()).build());
         if (code == RoleCode.PET_OWNER) {
             user.setPetOwnerProfile(PetOwnerProfile.builder().user(user).customerCode("KH0001").build());
@@ -463,7 +463,7 @@ class UserServiceImplTest {
     @Test
     void getDoctors_returnsSummariesWithEveryRoleAndTheRoomFromTheStaffProfile() {
         User doctor = user(uid(7), RoleCode.VETERINARIAN, "P01");
-        doctor.getRoles().add(role(RoleCode.ADMIN));   // Bác sĩ kiêm Quản trị viên vẫn là Bác sĩ
+        doctor.addRole(role(RoleCode.ADMIN));   // Bác sĩ kiêm Quản trị viên vẫn là Bác sĩ
         when(userRepository.findByRoleAndStatus(RoleCode.VETERINARIAN, UserStatus.ACTIVE)).thenReturn(List.of(doctor));
 
         List<UserSummaryResponse> doctors = service.getActiveDoctors();

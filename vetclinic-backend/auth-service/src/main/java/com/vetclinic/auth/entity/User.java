@@ -1,6 +1,7 @@
 package com.vetclinic.auth.entity;
 
 import com.vetclinic.auth.constant.UserStatus;
+import com.vetclinic.common.security.RoleCode;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,12 +9,11 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -25,6 +25,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -73,14 +76,16 @@ public class User {
     @Column(name = "version", nullable = false)
     private Long version;
 
-    /** Một tài khoản có thể có nhiều vai trò (ví dụ Bác sĩ kiêm Quản trị viên); JWT mang danh sách này. */
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "user_roles",
-            joinColumns = @JoinColumn(name = "user_id"),
-            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    /**
+     * Một tài khoản có thể có nhiều vai trò (ví dụ Bác sĩ kiêm Quản trị viên); JWT mang danh sách này. Quan hệ N–N với {@link Role} đi qua entity
+     * trung gian {@link UserRole} (bảng {@code user_roles}). Không có setter: thay cả tập hợp sẽ làm Hibernate mất dấu các phần tử cần xóa
+     * ({@code orphanRemoval}); đổi vai trò bằng {@link #addRole(Role)} / {@link #replaceRoles(Collection)}.
+     */
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @BatchSize(size = 50)
+    @Setter(AccessLevel.NONE)
     @Builder.Default
-    private Set<Role> roles = new LinkedHashSet<>();
+    private Set<UserRole> userRoles = new LinkedHashSet<>();
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private UserProfile profile;
@@ -92,4 +97,47 @@ public class User {
     /** Chỉ có với khách hàng (chủ nuôi). */
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private PetOwnerProfile petOwnerProfile;
+
+    /** Các dòng {@code user_roles} của tài khoản (chỉ đọc). */
+    public Set<UserRole> getUserRoles() {
+        return Collections.unmodifiableSet(userRoles);
+    }
+
+    /** Các vai trò hiện có (chỉ đọc, giữ thứ tự gán). */
+    public Set<Role> getRoles() {
+        Set<Role> roles = new LinkedHashSet<>();
+        for (UserRole userRole : userRoles) {
+            roles.add(userRole.getRole());
+        }
+        return Collections.unmodifiableSet(roles);
+    }
+
+    /** Gán thêm một vai trò; đã có vai trò cùng mã thì bỏ qua. */
+    public void addRole(Role role) {
+        if (!hasRole(role.getCode())) {
+            userRoles.add(UserRole.of(this, role));
+        }
+    }
+
+    /**
+     * Đặt tập vai trò mới theo kiểu so sánh: chỉ xóa dòng của vai trò bị bỏ và thêm dòng của vai trò mới; vai trò giữ nguyên không bị xóa rồi
+     * thêm lại (giữ {@code assigned_at}, không vấp khóa chính).
+     */
+    public void replaceRoles(Collection<Role> roles) {
+        Set<RoleCode> wanted = EnumSet.noneOf(RoleCode.class);
+        for (Role role : roles) {
+            wanted.add(role.getCode());
+        }
+        userRoles.removeIf(userRole -> !wanted.contains(userRole.getRole().getCode()));
+        roles.forEach(this::addRole);
+    }
+
+    private boolean hasRole(RoleCode code) {
+        for (UserRole userRole : userRoles) {
+            if (userRole.getRole().getCode() == code) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

@@ -117,7 +117,7 @@ public class StaffServiceImpl implements StaffService {
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .status(UserStatus.ACTIVE)
                 .build();
-        user.getRoles().addAll(roles);
+        roles.forEach(user::addRole);
         user.setProfile(UserProfile.builder()
                 .user(user)
                 .fullName(request.fullName().trim())

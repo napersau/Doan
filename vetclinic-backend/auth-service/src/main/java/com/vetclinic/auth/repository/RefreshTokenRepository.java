@@ -15,7 +15,7 @@ import java.util.UUID;
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
     /** Tra theo giá trị BĂM SHA-256 của token (CSDL không lưu token gốc). */
-    @Query("select rt from RefreshToken rt join fetch rt.user u join fetch u.roles "
+    @Query("select rt from RefreshToken rt join fetch rt.user u join fetch u.userRoles ur join fetch ur.role "
             + "left join fetch u.profile left join fetch u.staffProfile where rt.tokenHash = :hash")
     Optional<RefreshToken> findByTokenHashWithUser(@Param("hash") String hash);
 

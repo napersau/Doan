@@ -113,7 +113,7 @@ class StaffServiceImplTest {
 
     private static User staffUser(UUID id, RoleCode code, String room) {
         User user = User.builder().id(id).username("u" + id).passwordHash("h").status(UserStatus.ACTIVE).build();
-        user.getRoles().add(role(code));
+        user.addRole(role(code));
         user.setProfile(UserProfile.builder().user(user).fullName("Người " + id).phoneNumber("0900000000").build());
         user.setStaffProfile(StaffProfile.builder().user(user).employeeCode("NV0001").positionTitle(code.name())
                 .roomNumber(room).hireDate(LocalDate.of(2026, 1, 2)).build());

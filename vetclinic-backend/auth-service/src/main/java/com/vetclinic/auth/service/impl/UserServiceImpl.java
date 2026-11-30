@@ -165,7 +165,7 @@ public class UserServiceImpl implements UserService {
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .status(UserStatus.ACTIVE)
                 .build();
-        user.getRoles().add(role);
+        user.addRole(role);
         user.setProfile(UserProfile.builder()
                 .user(user)
                 .fullName(request.fullName().trim())
@@ -244,8 +244,7 @@ public class UserServiceImpl implements UserService {
         for (RoleCode code : newRoles) {
             roles.add(roleRepository.findByCode(code).orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_FOUND)));
         }
-        user.getRoles().clear();
-        user.getRoles().addAll(roles);
+        user.replaceRoles(roles);   // so sánh: chỉ xóa vai trò bị bỏ, chỉ thêm vai trò mới (giữ assigned_at của vai trò giữ nguyên)
 
         RoleCode oldPrimary = oldRoles.isEmpty() ? null : oldRoles.get(0);
         RoleCode newPrimary = newRoles.stream().min(Comparator.naturalOrder()).orElseThrow();
