@@ -5,6 +5,7 @@
 > **Mốc bắt đầu:** Ngày 24/08/2026  
 > **Thời điểm hiện tại:** Ngày 18/11/2026 (Tuần thứ 13 – Về đích; cập nhật tài liệu theo nhận xét chi tiết của GVHD về thiết kế CSDL và kiến trúc phân tán)  
 > **Phiên bản tài liệu:** 4.0 – đồng bộ bộ tài liệu thiết kế v4.0 (ngày 18/11 cập nhật theo nhận xét chi tiết của GVHD: 6 rủi ro trong Notes – N+1 / báo cáo, toàn vẹn phân tán, ENUM cứng, khóa lạc quan trên hàng đợi, đơn thuốc sai service, `file_url` – và các góp ý về khóa UUID, tách hồ sơ người dùng, giá có lịch sử, tách `pet_visits`, hàng đợi dùng cache). Bản 3.0: góp ý về hóa đơn; 16–17/11: tách thanh toán khỏi quy trình khám.  
+> **Cập nhật 30/11/2026:** chia lại nhiệm vụ code Backend giữa Hiển và Khởi (mục 1.1, Tuần 9 → 13, Gantt, Phụ lục): Hiển nhận phần nhất quán dữ liệu phân tán (Outbox + consumer idempotent, hàng đợi Redis, tranh chấp đồng thời, Circuit Breaker, EX-17 → EX-20, `reporting-service`); Khởi giữ hạ tầng và giao tiếp (Docker, Eureka, Gateway + JWT, `auth-service`, RabbitMQ, Feign client, WebSocket); bổ sung mục nâng mã nguồn v4.0 (20/11 – 22/11).  
 > **Mốc đích đến (Target Milestone):** Ngày 20/11/2026 – Nộp bản thảo Báo cáo hoàn chỉnh + Demo sản phẩm chạy mượt mà để Giảng viên hướng dẫn (GVHD) nghiệm thu duyệt bảo vệ trước Hội đồng.  
 > **Kiến trúc áp dụng:** Microservices Architecture (Java 21, Spring Boot 4.1.1, Spring Cloud 2025.1.2, RabbitMQ, MySQL 8.0, React Vite, Docker Compose).
 
@@ -14,9 +15,9 @@
 
 ### 1.1. Danh sách Thành viên & Vai trò Chính
 1. **Lưu Minh Hiển (Trưởng nhóm):**
-   - Chịu trách nhiệm: Quản lý tiến độ chung, Khảo sát & Phân tích nghiệp vụ, Kiến trúc hệ thống, Backend Engineer (Phân hệ Đặt lịch & Khám lâm sàng), Viết báo cáo & Tổng duyệt.
+   - Chịu trách nhiệm: Quản lý tiến độ chung, Khảo sát & Phân tích nghiệp vụ, Kiến trúc hệ thống, Backend Engineer (Phân hệ Đặt lịch, Khám lâm sàng, Hóa đơn & Bán thuốc; nhất quán dữ liệu phân tán: Transactional Outbox + consumer idempotent, hàng đợi Redis, tranh chấp đồng thời, Circuit Breaker, EX-17 → EX-20, `reporting-service`), Viết báo cáo & Tổng duyệt.
 2. **Nguyễn Đức Khởi (Thành viên):**
-   - Chịu trách nhiệm: Phân tích & Thiết kế kỹ thuật, Backend Engineer (Phân hệ Cận lâm sàng, Thông báo realtime & Tích hợp RabbitMQ), Cấu hình hạ tầng Docker Compose, Viết báo cáo kỹ thuật.
+   - Chịu trách nhiệm: Phân tích & Thiết kế kỹ thuật, Backend Engineer (`auth-service`, Phân hệ Cận lâm sàng, Thông báo realtime WebSocket, hạ tầng RabbitMQ và Feign client dùng chung), Hạ tầng Docker Compose, Eureka, API Gateway, Viết báo cáo kỹ thuật.
 3. **Vũ Hồng Linh (Thành viên):**
    - Chịu trách nhiệm: UI/UX Designer, Frontend Engineer (Toàn bộ giao diện React: Khách hàng Portal & Nội bộ Staff), Ghép nối REST API qua Gateway, Kiểm thử giao diện người dùng.
 
@@ -59,7 +60,7 @@
 | **Tuần 10** | 26/10 – 01/11/2026 | **Sprint 2** | Core Clinical (`clinical-service`: Khám 2 pha, Hàng đợi Lab & CĐHA) | **ĐÃ XONG** |
 | **Tuần 11** | 02/11 – 08/11/2026 | **Sprint 3** | Core Finance & Stock (thu tiền hóa đơn dịch vụ, bán thuốc theo đơn, WebSocket realtime) + Báo cáo Ch.3 | **ĐÃ XONG** |
 | **Tuần 12** | 09/11 – 15/11/2026 | **Sprint 4** | Cập nhật tài liệu thiết kế v3.0 theo góp ý GVHD, Tích hợp Gateway, Kiểm thử E2E, Nạp Seed Data + Báo cáo Ch.4,5 | **ĐÃ XONG** |
-| **Tuần 13** *(Hiện tại)* | **16/11 – 20/11/2026** | **Về đích** | **Cập nhật tài liệu & mã nguồn theo góp ý GVHD lần 2 (phiếu xếp hàng, thu tiền trước – xếp hàng sau) và nhận xét chi tiết 18/11 (tài liệu v4.0: UUID, hồ sơ người dùng, bảng giá, Redis, Outbox, reporting-service)**, Tổng duyệt, Slide thuyết trình, Quay Video Demo & Nộp GVHD nghiệm thu | **ĐANG LÀM** |
+| **Tuần 13** *(Hiện tại)* | **16/11 – 20/11/2026** | **Về đích** | **Cập nhật tài liệu & mã nguồn theo góp ý GVHD lần 2 (phiếu xếp hàng, thu tiền trước – xếp hàng sau) và nhận xét chi tiết 18/11 (tài liệu v4.0: UUID, hồ sơ người dùng, bảng giá, Redis, Outbox, reporting-service)**, nâng mã nguồn lên v4.0 (20/11 – 22/11), Tổng duyệt, Slide thuyết trình, Quay Video Demo & Nộp GVHD nghiệm thu | **ĐANG LÀM** |
 
 ---
 
@@ -231,13 +232,16 @@
   - **Lưu Minh Hiển:**
     * Phát triển `appointment-service` (:8082):
       - Nghiệp vụ khách đặt lịch trực tuyến (`appointments`), Lễ tân duyệt / hủy & lưu vết lịch sử chuyển đổi trạng thái (`appointment_status_histories`).
-      - Cài đặt **Thuật toán tính toán sức chứa slot tiếp nhận động** theo số Bác sĩ `ACTIVE` ($Capacity_{slot} = N_{active} \times 2$).
-      - Cài đặt Scheduled Task quét tự động chuyển `NO_SHOW` khi quá `start_time + 30 phút` (EX-01).
+      - Cài đặt **Thuật toán tính toán sức chứa slot tiếp nhận động** theo số Bác sĩ `ACTIVE` ($Capacity_{slot} = N_{active} \times 2$), đếm qua Feign client sang `auth-service` (không fallback, lỗi trả `SYS_1004`).
+      - **Chống đặt trùng khi đặt đồng thời:** `NamedLockService` (`GET_LOCK` MySQL trên kết nối riêng) cho kiểm tra khung giờ còn chỗ và "một thú cưng một lịch / ngày"; khóa dòng `findByIdForUpdate` khi đổi trạng thái lịch hẹn; mã `APT-` dựa ràng buộc UNIQUE + đuôi ngẫu nhiên.
+      - Cài đặt Scheduled Task quét tự động chuyển `NO_SHOW` khi quá `start_time + 30 phút` (EX-01), chạy theo giờ Việt Nam.
     * Viết cuốn Báo cáo đồ án: **Phần mở đầu (Lời cam đoan, Lời cảm ơn, Mục lục) và Chương 1 (Tổng quan đề tài & Nghiệp vụ phòng khám thú y)**.
   - **Nguyễn Đức Khởi:**
     * Hoàn thiện `auth-service` (:8081):
-      - Đăng ký, đăng nhập, mã hóa BCrypt, cấp phát cặp JWT Access Token (TTL 30 phút) & Stateful Refresh Token (TTL 7 ngày) có Token Rotation.
+      - Đăng ký, đăng nhập, mã hóa BCrypt, cấp phát cặp JWT Access Token (TTL 30 phút) & Stateful Refresh Token (TTL 7 ngày) có Token Rotation và phát hiện token bị dùng lại.
       - Quản lý tài khoản nhân sự nội bộ, phân bổ số phòng làm việc cố định (`room_number`).
+    * **Hạ tầng RabbitMQ dùng chung** trong `common-library`: topic exchange `clinic.events`, `EventRouting` (routing key), `RabbitCommonConfig` (queue bền vững + DLQ, retry 1 s / 2 s / 4 s, converter JSON).
+    * **Hạ tầng Feign dùng chung:** `FeignClientInterceptor` (chuyển tiếp header người dùng), `CustomFeignErrorDecoder` (lỗi service con → `AppException` đúng mã), các client `/internal/**` timeout 2 giây (đếm Bác sĩ `ACTIVE`, tra người dùng) cho Hiển dùng.
     * Phát triển API Tiếp đón tại quầy: Tiếp nhận lịch hẹn $\rightarrow$ Check-in (không cân đo) $\rightarrow$ Khởi tạo Đợt khám (`pet_visits` ở trạng thái `WAITING`) hoặc đón tiếp khách vãng lai (Walk-in); phát `VisitCheckedInEvent` để `appointment-service` chuyển lịch sang `CHECKED_IN`; API phân công Bác sĩ.
     * Viết cuốn Báo cáo đồ án: **Chương 2 (Cơ sở lý thuyết & Công nghệ áp dụng: Microservices, Spring Cloud, RabbitMQ, React, Docker, MySQL)**.
   - **Vũ Hồng Linh:**
@@ -259,11 +263,12 @@
       - Bác sĩ bấm "Bắt đầu khám" GĐ 1: Ghi nhận sinh hiệu, khám thực thể, tra cứu lịch sử bệnh án.
       - Ra chỉ định dịch vụ cận lâm sàng: Chọn xét nghiệm máu, siêu âm, chụp X-quang $\rightarrow$ **mỗi dịch vụ sinh 1 hóa đơn dịch vụ `PENDING` trong cùng giao dịch** $\rightarrow$ khách nộp tiền xong mới vào 2 hàng đợi độc lập (cập nhật 17/11) $\rightarrow$ Chuyển đợt khám sang `WAITING_RESULTS` $\rightarrow$ Giải phóng Bác sĩ về `AVAILABLE`.
       - Nghiệp vụ GĐ 2: Khi ca có kết quả (`RESULTS_READY`), ca **được phát phiếu ưu tiên vào hàng đợi của Bác sĩ** (chỉ sau ca cấp cứu, cập nhật 17/11), Bác sĩ "Gọi số tiếp theo" rồi "Bắt đầu GĐ 2", tổng hợp bệnh án, chẩn đoán xác định, kê đơn thuốc và chốt ca khám.
+      - **Chống đua trạng thái đợt khám:** khóa lạc quan `@Version` trên `PetVisit`; khóa dòng `pet_visits` (`findByIdForUpdate`, `READ_COMMITTED`) **trước** khi đếm dịch vụ CLS còn dở, để `WAITING_RESULTS → RESULTS_READY` xảy ra đúng một lần khi hai KTV hoàn tất cùng lúc hoặc khi hủy một trong hai dịch vụ CLS.
   - **Nguyễn Đức Khởi:**
     * Phát triển phân hệ Cận lâm sàng trong `clinical-service` (:8083):
       - Hàng đợi Phòng Xét nghiệm (Lab Queue): Tiếp nhận ca, lấy mẫu máu ("Đã lấy mẫu"), nhập chỉ số đo lường thực tế, **tự động đối chiếu tham chiếu loài (Chó/Mèo)**, lưu snapshot `min/max_value_snapshot` vào `lab_test_results` (nhãn Thấp / Chuẩn / Cao tính khi hiển thị).
-      - Hàng đợi Phòng Chẩn đoán hình ảnh (Imaging Queue): Tiếp nhận ca, nhập mô tả và kết luận vào `imaging_results`, lưu tệp ảnh vào Docker Volume (`/app/uploads/imaging/`) và `imaging_attachments` trong cùng một request.
-      - Xử lý hoàn tất cận lâm sàng: Khi tất cả chỉ định `COMPLETED` / `CANCELLED` $\rightarrow$ Đổi đợt khám sang `RESULTS_READY`, bắn event `ParaclinicalResultsReadyEvent` vào RabbitMQ.
+      - Hàng đợi Phòng Chẩn đoán hình ảnh (Imaging Queue): Tiếp nhận ca, nhập mô tả và kết luận vào `imaging_results`, lưu tệp ảnh vào Docker Volume (`/app/uploads/imaging/`) và `imaging_attachments` trong cùng một request (chỉ JPEG / PNG / DICOM, kiểm tra magic-byte).
+      - Xử lý hoàn tất cận lâm sàng: Khi tất cả chỉ định `COMPLETED` / `CANCELLED` $\rightarrow$ gọi bước chuyển `RESULTS_READY` có khóa dòng của Hiển, bắn event `ParaclinicalResultsReadyEvent` vào RabbitMQ; khai báo queue + listener cho sự kiện này.
   - **Vũ Hồng Linh:**
     * Cắt và ghép API các màn hình chuyên môn:
       - Màn hình Bác sĩ: Danh sách chờ khám, Màn hình khám GĐ 1, Hộp thoại ưu tiên ca tái khám, Màn hình Bệnh án tổng hợp GĐ 2.
@@ -280,17 +285,18 @@
   - **Lưu Minh Hiển:**
     * Phát triển **thu tiền hóa đơn dịch vụ** trong `clinical-service` (:8083):
       - Hóa đơn dịch vụ (`service_invoices`) đã được tạo **ngay lúc Bác sĩ chỉ định** (phí khám: lúc tiếp đón – cập nhật 17/11; phí khám, XN, CĐHA thu trước rồi mới phát phiếu xếp hàng), nằm trong `clinical-service`; chốt ca không lập thêm hóa đơn.
-      - Bảng kê, giảm giá từng hóa đơn (≤ số tiền của hóa đơn đó), xác nhận thanh toán; khi mọi hóa đơn dịch vụ `PAID` / `CANCELLED` thì đợt khám `COMPLETED` **trong cùng giao dịch cục bộ** (không cần sự kiện liên service); thu công nợ cho ca khách bỏ về.
+      - Bảng kê, giảm giá từng hóa đơn (≤ số tiền của hóa đơn đó), xác nhận thanh toán (`@Version` trên `ServiceInvoice`); khi mọi hóa đơn dịch vụ `PAID` / `CANCELLED` thì đợt khám `COMPLETED` **trong cùng giao dịch cục bộ** (không cần sự kiện liên service); thu công nợ cho ca khách bỏ về.
       - Sau commit phát `VisitCompletedEvent` (`clinical-service` → `notification-service`) để gửi phiếu thu điện tử.
     * Phát triển `billing-pharmacy-service` (:8084):
       - Kê đơn thuốc điện tử (đơn không có giá, không có trạng thái; vượt tồn kho chỉ cảnh báo).
-      - **Bán thuốc theo đơn (tùy chọn):** Lập hóa đơn thuốc khi khách chọn mua tại phòng khám (snapshot giá bán); xác nhận thanh toán = chuyển `PAID` + trừ tồn kho nguyên tử + ghi nhật ký `EXPORT_SALE` trong **cùng 1 giao dịch `@Transactional`**; phát `MedicineInvoicePaidEvent`.
+      - **Bán thuốc theo đơn (tùy chọn):** Lập hóa đơn thuốc khi khách chọn mua tại phòng khám (snapshot giá bán); xác nhận thanh toán = chuyển `PAID` + trừ tồn kho nguyên tử (`UPDATE ... WHERE quantity_on_hand >= :qty`) + ghi nhật ký `EXPORT_SALE` trong **cùng 1 giao dịch `@Transactional`**; `@Version` trên `MedicineInvoice`; thiếu kho rollback (EX-15), thu trùng 409 (EX-16); phát `MedicineInvoicePaidEvent`, `MedicineLowStockEvent`.
     * Viết cuốn Báo cáo: **Chương 3 (Phân tích và Thiết kế hệ thống: WBS, Use Case, Activity, State Machine, Sequence, Class Diagram, ERD, Kiến trúc Microservices)**.
   - **Nguyễn Đức Khởi:**
     * Phát triển `notification-service` (:8085):
-      - Lắng nghe RabbitMQ events: Kết nối WebSocket (STOMP) đẩy thông báo realtime tới màn hình Bác sĩ (làm mới hàng đợi, huy hiệu "Có kết quả") và màn hình Lễ tân (gọi số).
-      - Tích hợp gửi Email (Spring Mail) thông báo mã đặt lịch cho khách hàng.
-      - Nghiệp vụ cảnh báo kho: Bắn event cảnh báo khi thuốc chạm ngưỡng tồn kho tối thiểu (`min_stock_alert`).
+      - WebSocket STOMP: `WebSocketConfig` (simple broker, heartbeat 10 giây), `StompAuthChannelInterceptor` (JWT trong frame `CONNECT`, chỉ cho SUBSCRIBE `/user/queue/notifications` và `/topic/role/<vai trò của mình>`, cấm `SEND`).
+      - Lắng nghe RabbitMQ events (chống trùng bằng `ProcessedEvents` trong bộ nhớ): đẩy thông báo realtime tới màn hình Bác sĩ (làm mới hàng đợi, huy hiệu "Có kết quả") và màn hình Lễ tân (gọi số).
+      - Tích hợp gửi Email (Spring Mail, Mailpit ở môi trường dev) thông báo mã đặt lịch cho khách hàng.
+      - Nhận sự kiện cảnh báo kho (`MedicineLowStockEvent` do billing phát khi thuốc chạm ngưỡng `min_stock_alert`) và báo cho Admin.
     * Phối hợp với Hiển hoàn thiện phần Thiết kế Kiến trúc và CSDL trong **Chương 3 Báo cáo**.
   - **Vũ Hồng Linh:**
     * Cắt và ghép API các màn hình tài chính & dược:
@@ -309,6 +315,9 @@
 - **Công việc chi tiết từng thành viên:**
   - **Cả nhóm (Hiển, Khởi, Linh):**
     * **Tích hợp toàn diện (System Integration):** Đưa toàn bộ request của Frontend đi qua cổng duy nhất `Spring Cloud Gateway (:8080)`.
+    * **Phần backend riêng từng người:**
+      - **Khởi:** `JwtAuthenticationFilter` ở Gateway luôn xóa `X-User-Id` / `X-User-Roles` từ client rồi gắn lại từ JWT, sai / hết hạn token trả 401 `SYS_1002` ngay tại Gateway, CORS chỉ ở Gateway, không định tuyến `/internal/**`; ổn định `docker-compose.yml` (healthcheck, Gateway khởi động sau cùng, JVM chạy UTC, `mem_limit`).
+      - **Hiển:** kiểm thử tranh chấp đồng thời với MySQL thật: EX-15 (thiếu kho), EX-16 (thu trùng đồng thời), đặt khung giờ cuối cùng đồng thời, `RESULTS_READY` khi hủy một trong hai dịch vụ CLS và khi hai KTV hoàn tất cùng lúc.
     * **Cập nhật bộ tài liệu thiết kế lên v3.0 theo góp ý GVHD:** ERD (hóa đơn riêng cho từng dịch vụ, hóa đơn thuốc tùy chọn, bỏ thuộc tính dẫn xuất), State Machine, Activity, Use Case, Ngoại lệ, FR/NFR, Mô tả nghiệp vụ, Kiến trúc, Quy chuẩn Backend, Lộ trình & Kế hoạch; điều chỉnh mã nguồn tương ứng.
     * **Kiểm thử luồng nghiệp vụ chính (Happy Path Testing):** Khách đặt lịch $\rightarrow$ Lễ tân check-in $\rightarrow$ Phân công Bác sĩ $\rightarrow$ Bác sĩ khám & chỉ định $\rightarrow$ Lab & CĐHA trả kết quả $\rightarrow$ Bác sĩ kê đơn & chốt ca $\rightarrow$ Thu ngân thu tiền hóa đơn dịch vụ (ca `COMPLETED`) $\rightarrow$ (tùy chọn) Bán thuốc theo đơn.
     * **Kiểm thử các tình huống ngoại lệ (Edge Cases Testing):**
@@ -333,17 +342,39 @@
 - **Công việc chi tiết từng ngày:**
   - **Ngày 16/11 – 17/11 (Cập nhật theo góp ý GVHD lần 2):**
     * Hiển, Khởi cập nhật 15 tài liệu thiết kế theo nghiệp vụ mới: khách **nộp phí khám xong mới được phát phiếu vào hàng đợi Bác sĩ**; dịch vụ làm tại phòng (tiêm vắc-xin…) làm ngay, thu khi chốt ca; **Xét nghiệm / CĐHA nộp tiền xong mới được phát phiếu vào hàng đợi phòng**; tách hàng đợi khỏi hồ sơ khám thành bảng `queue_tickets` (+ `queue_ticket_items`); phí khám không hoàn, chỉ hoàn khi phòng khám không làm được dịch vụ đã thu.
-    * Hiển, Khởi điều chỉnh `clinical-service` (TicketIssuer, QueueTicketService, API thu ngân 3 mục); Linh điều chỉnh màn hình Thu ngân, hàng đợi Bác sĩ / Lab / CĐHA theo phiếu.
+    * Hiển điều chỉnh `clinical-service`: phát phiếu khi thu tiền xong (`TicketIssuer`, `QueueTicketService`), gọi số theo phiếu, API thu ngân 3 mục (`EXAM_FEE` / `PARACLINIC` / `FINAL`).
+    * Khởi thêm bảng `queue_tickets` + `queue_ticket_items` vào `schema_init.sql`; `QueueTicketIssuedEvent`, `PatientCalledEvent` → `notification-service` đẩy thông báo gọi số.
+    * Linh điều chỉnh màn hình Thu ngân, hàng đợi Bác sĩ / Lab / CĐHA theo phiếu.
   - **Ngày 18/11 (Cập nhật theo nhận xét chi tiết của GVHD – tài liệu v4.0):**
     * Khởi phân tích Notes của GVHD (6 rủi ro) và các góp ý bổ sung, cập nhật 15 tài liệu lên v4.0: khóa UUIDv7 (`BINARY(16)`), `BIGINT` chỉ cho dữ liệu nhiều – đơn giản; tách `users` / `user_roles` / `user_profiles` / `staff_profiles` / `veterinarian_profiles` / `pet_owner_profiles`; bảng danh mục thay ENUM cứng; dịch vụ và thuốc tách thông tin – giá (`service_prices`, `medicine_prices` có lịch sử) – tồn kho (`medicine_stocks`); tách `pet_visits` / `vital_signs` / `medical_records`; đơn thuốc chuyển về `clinical-service`, hóa đơn thuốc nháp tạo từ `PrescriptionCreatedEvent`, bỏ liên kết `prescription_item` ↔ `medicine_invoice_item`; hàng đợi chuyển sang **Redis** (MySQL chỉ lưu lịch sử phiếu); **Transactional Outbox** + consumer idempotent; thêm **`reporting-service`** (CQRS) cho báo cáo; tệp ảnh lưu `file_key` + URL ký tạm. Lược đồ: **52 bảng, 40 khóa ngoại, 4 VIEW**; thêm EX-17 → EX-20, NFR-09, NFR-10, BR-37 → BR-41.
     * Việc còn lại sau khi GVHD xác nhận: cập nhật mã nguồn theo lược đồ v4.0 (Lộ trình Task 1.2, 1.3.5, 2.4, 3.x, 4.x, 4.5) và Chương 3 Báo cáo.
+  - **Ngày 20/11 – 22/11 (Nâng mã nguồn lên v4.0 theo `LO_TRINH_SUA_CODE_V4.md`, chia theo Phase):**
+    * **Lưu Minh Hiển:**
+      - Phase 1.1 – 1.5: **Transactional Outbox** (`OutboxWriter`, `OutboxRelay`: `FOR UPDATE SKIP LOCKED`, publisher confirm, `READ_COMMITTED`) + **consumer idempotent** (`IdempotentConsumer`, `processed_events`); chuyển appointment, clinical, billing, auth sang outbox.
+      - Phase 3: danh mục dịch vụ UUID + bảng giá `service_prices` có lịch sử.
+      - Phase 4.1 – 4.2: `pets`, `appointments` UUID + cột snapshot; tách `pet_visits` / `vital_signs` / `medical_records`.
+      - Phase 4.4 (phía clinical, EX-17): phân công kiểm tra Bác sĩ qua Feign ngay lúc ghi (`CLIN_1316`); consumer `UserStatusChangedEvent` gỡ `doctor_id` ca `WAITING`, chuyển phiếu sang `UNASSIGNED`.
+      - Phase 5: thuốc v4 (giá, tồn kho tách bảng), đơn thuốc về clinical, hóa đơn thuốc nháp từ `PrescriptionCreatedEvent`.
+      - Phase 6 (phần mã): **hàng đợi Redis** – `QueueRedisRepository` + 6 Lua script, chuyển phát / gọi / bắt đầu / kết thúc phiếu sang Redis, `QueueRebuildService`, `QueueReconcileJob`.
+      - Phase 7: **`reporting-service`** (CQRS, 8 listener, API báo cáo, dựng lại từ outbox).
+      - Phase 8.1 (phần của Hiển): **Circuit Breaker** (`ResilientFeignConfig`, `FeignFailurePredicate`), `outbox_events.aggregate_id` → `BINARY(16)`.
+      - Phase 8.3: kiểm thử ngoại lệ phân tán EX-17 → EX-20, NFR-09, NFR-10 (`e2e/v4_resilience`).
+    * **Nguyễn Đức Khởi:**
+      - Phase 0: tách lược đồ đang chạy (`db/schema_current.sql`), e2e tra id theo mã ổn định, 49 mã lỗi theo Quy chuẩn v4.0.
+      - Phase 2: **auth v4** – id người dùng UUID ở mọi service, `roles` là danh sách, hồ sơ tách `user_profiles` / `staff_profiles` / `veterinarian_profiles` / `pet_owner_profiles`, quản lý nhân sự; `UserProfileUpdatedEvent`, `UserStatusChangedEvent` qua outbox; notification báo Lễ tân khi Bác sĩ bị khóa.
+      - Phase 4.3: ảnh CĐHA lưu `file_key`, URL ký tạm HMAC.
+      - Phase 6 (hạ tầng): container Redis 7 trong Docker Compose (AOF `everysec`, volume, healthcheck).
+      - Phase 8.1 (phần của Khởi): cấu hình Feign timeout 2 giây ở các service, rà enum / khóa (`scripts/enum_audit.py`).
+      - Phase 8.2: Docker Compose nạp thẳng `docs/schema_init.sql` + `docs/seed_demo_data.sql` v4.0, MySQL healthcheck.
+      - Phase 8.3 (hạ tầng): kịch bản dừng / bật lại RabbitMQ, Redis, auth, appointment, clinical cho `e2e/v4_resilience`.
+      - Phase 8.4: CLAUDE.md v4.0, `git tag v4.0`.
   - **Ngày 17/11 – 18/11 (Thiết kế Slide & Quay Video):**
     * Linh thiết kế bộ **Slide thuyết trình PowerPoint / Canva** ấn tượng, chuyên nghiệp (khoảng 25–30 slide): Nêu bật vấn đề thực tế, quy trình 2 pha, kiến trúc Microservices, công nghệ RabbitMQ/Docker và kết quả đạt được.
     * Khởi quay 01 video clip quay màn hình demo toàn bộ luồng nghiệp vụ dài 5–7 phút (để làm tư liệu dự phòng khi bảo vệ nếu máy tính hoặc mạng gặp sự cố).
   - **Ngày 18/11 – 19/11 (Tổng duyệt & Diễn tập bảo vệ thử - Dry-Run):**
     * Cả nhóm tổ chức diễn tập thuyết trình thử:
-      - Hiển: Trình bày Mở đầu, Nghiệp vụ cốt lõi, Quy trình 2 pha, Thu tiền trước – xếp hàng sau và Hàng đợi riêng từng Bác sĩ.
-      - Khởi: Trình bày Kiến trúc Microservices, RabbitMQ, CSDL và xử lý giao dịch.
+      - Hiển: Trình bày Mở đầu, Nghiệp vụ cốt lõi, Quy trình 2 pha, Thu tiền trước – xếp hàng sau, Hàng đợi riêng từng Bác sĩ (Redis) và xử lý giao dịch / nhất quán dữ liệu (Outbox, tranh chấp đồng thời).
+      - Khởi: Trình bày Kiến trúc Microservices, Gateway + bảo mật JWT, RabbitMQ, CSDL và hạ tầng Docker.
       - Linh: Trình bày Giao diện UI/UX và trực tiếp thao tác demo phần mềm trực quan.
     * Cùng nhau ôn luyện và trả lời các câu hỏi phản biện trong phần **Defense Q&A** của tài liệu kiến trúc.
   - **Ngày 20/11/2026 (NGÀY VỀ ĐÍCH - MILESTONE QUAN TRỌNG NHẤT):**
@@ -375,35 +406,41 @@ gantt
     Khung Frontend React · Layout · Auth (Linh) :done, t8_3, 2026-10-14, 2026-10-18
 
     section TUẦN 9: SPRINT 1 - BOOKING & RECEPTION (19/10 - 25/10)
-    appointment-service & Tính Slot (Hiển) :done, t9_1, 2026-10-19, 2026-10-25
-    auth-service & API Check-in (Khởi) :done, t9_2, 2026-10-19, 2026-10-24
+    appointment-service · Tính Slot · Khóa đặt lịch (Hiển) :done, t9_1, 2026-10-19, 2026-10-25
+    auth-service · RabbitMQ & Feign dùng chung · Check-in (Khởi) :done, t9_2, 2026-10-19, 2026-10-24
     UI Đặt lịch · Check-in · Hàng đợi (Linh) :done, t9_3, 2026-10-20, 2026-10-25
     Viết Báo cáo Chương 1 & 2 (Nhóm) :done, t9_4, 2026-10-22, 2026-10-25
 
     section TUẦN 10: SPRINT 2 - CORE CLINICAL (26/10 - 01/11)
-    clinical-service - Bác sĩ GĐ 1 & 2 (Hiển) :done, t10_1, 2026-10-26, 2026-11-01
+    clinical-service - Bác sĩ GĐ 1 & 2 · Khóa RESULTS_READY (Hiển) :done, t10_1, 2026-10-26, 2026-11-01
     clinical-service - Hàng đợi Lab & CĐHA (Khởi) :done, t10_2, 2026-10-26, 2026-10-31
     UI Phòng Bác sĩ · Form Lab & CĐHA (Linh) :done, t10_3, 2026-10-27, 2026-11-01
 
     section TUẦN 11: SPRINT 3 - BILLING & STOCK (02/11 - 08/11)
-    Thu tiền HĐ dịch vụ & Bán thuốc (Hiển) :done, t11_1, 2026-11-02, 2026-11-07
-    notification-service & WebSocket (Khởi) :done, t11_2, 2026-11-02, 2026-11-06
+    Thu tiền HĐ dịch vụ & Bán thuốc · Trừ kho nguyên tử (Hiển) :done, t11_1, 2026-11-02, 2026-11-07
+    notification-service · WebSocket STOMP · Email (Khởi) :done, t11_2, 2026-11-02, 2026-11-06
     UI Thu ngân · Bán thuốc · Kho dược (Linh) :done, t11_3, 2026-11-03, 2026-11-08
     Viết Báo cáo Chương 3 (Hiển + Khởi) :done, t11_4, 2026-11-04, 2026-11-08
 
     section TUẦN 12: SPRINT 4 - INTEGRATION & REPORT (09/11 - 15/11)
     Cập nhật tài liệu thiết kế v3.0 (Hiển + Khởi) :done, t12_0, 2026-11-09, 2026-11-11
     Tích hợp Gateway & Kiểm thử E2E (Nhóm) :done, t12_1, 2026-11-09, 2026-11-13
-    Nạp Seed Data & Đóng gói Docker (Khởi) :done, t12_2, 2026-11-11, 2026-11-14
+    Lọc JWT Gateway · Seed Data · Đóng gói Docker (Khởi) :done, t12_2, 2026-11-11, 2026-11-14
+    Kiểm thử tranh chấp đồng thời EX-15 EX-16 (Hiển) :done, t12_4, 2026-11-11, 2026-11-13
     Viết Báo cáo Chương 4 · 5 & Soát lỗi (Nhóm) :done, t12_3, 2026-11-10, 2026-11-15
 
     section TUẦN 13: VỀ ĐÍCH & NGHIỆM THU GVHD (16/11 - 20/11)
-    Cập nhật theo góp ý GVHD lần 2 - phiếu xếp hàng (Hiển + Khởi) :done, t13_0, 2026-11-16, 2026-11-17
+    Phiếu xếp hàng - phát phiếu, thu ngân 3 mục (Hiển) :done, t13_0a, 2026-11-16, 2026-11-17
+    Phiếu xếp hàng - bảng phiếu, thông báo gọi số (Khởi) :done, t13_0b, 2026-11-16, 2026-11-17
     Tài liệu v4.0 theo nhận xét chi tiết GVHD (Khởi) :active, t13_v4, 2026-11-18, 2026-11-19
     Thiết kế Slide Thuyết trình (Linh) :active, t13_1, 2026-11-16, 2026-11-18
     Quay Video Clip Demo dự phòng (Khởi) :t13_2, 2026-11-17, 2026-11-18
     Diễn tập Thuyết trình Thử (Cả nhóm) :t13_3, 2026-11-18, 2026-11-19
     NỘP BÁO CÁO & DEMO CHO GVHD NGHIỆM THU :milestone, m_end, 2026-11-20, 0d
+
+    section NÂNG MÃ NGUỒN v4.0 (20/11 - 22/11)
+    v4.0 - Outbox · Redis · Circuit Breaker · reporting (Hiển) :done, t13_v4a, 2026-11-20, 2026-11-22
+    v4.0 - auth v4 · Redis container · lược đồ & seed v4 (Khởi) :done, t13_v4b, 2026-11-20, 2026-11-22
 ```
 
 ---
@@ -441,3 +478,4 @@ gantt
 | Mục 2, Tuần 3–6, 9–12 (rà soát 11/11) | Hàng đợi sảnh chung; phân công chỉ khi Bác sĩ rảnh; Khóa ưu tiên `AVAILABLE_PRIORITY_CALLBACK`; vắng mặt → tạm hoãn → gọi lại; BR-01 → BR-33 | Hàng đợi riêng từng Bác sĩ; Lab & CĐHA tự vào hàng đợi khi chỉ định; "Gọi số tiếp theo" / "Đẩy lùi 1 bậc"; ca có kết quả lên đầu hàng đợi Bác sĩ; BR-01 → BR-34 | Khớp yêu cầu mới về hàng đợi (State Machine §2.4, BR-34) |
 | Đầu tài liệu, Mục 2, Tuần 4, 5, 7, 13, Gantt (cập nhật 17/11) | Hiện tại 10/11 (Tuần 12); BR-01 → BR-34; Q1 → Q5; 6 State Machine; 25 bảng, 10 enum; Tuần 13 chỉ tổng duyệt | Hiện tại 17/11 (Tuần 13), Tuần 12 "ĐÃ XONG"; BR-01 → BR-36; Q1 → Q6; 7 State Machine (thêm SM-07 phiếu xếp hàng); 27 bảng, 12 enum; Tuần 13 thêm hạng mục cập nhật tài liệu & mã nguồn theo góp ý GVHD lần 2 | Góp ý GVHD: tách quy trình thanh toán khỏi quy trình khám, tách dữ liệu hàng đợi khỏi hồ sơ khám |
 | Đầu tài liệu, Mục 2, Tuần 6, 7, 13, Gantt (cập nhật 18/11) | Hiện tại 17/11; phiên bản 3.0; 27 bảng, 16 ngoại lệ | Hiện tại 18/11; phiên bản 4.0; thêm mục "Ngày 18/11" (tài liệu v4.0: 52 bảng, 20 ngoại lệ, Redis, Outbox, reporting-service) và dòng Gantt `t13_v4`; ghi chú cập nhật mã nguồn và Chương 3 sau khi GVHD xác nhận | Nhận xét chi tiết của GVHD ngày 18/11 |
+| Đầu tài liệu, Mục 1.1, Mục 2, Tuần 9 → 13, Gantt (cập nhật 30/11) | Kiến thức backend phân tán dồn cho Khởi; v4.0 chỉ ghi "cập nhật mã nguồn sau khi GVHD xác nhận" | Hiển nhận Outbox + consumer idempotent, hàng đợi Redis, tranh chấp đồng thời, Circuit Breaker, EX-17 → EX-20, `reporting-service`; Khởi giữ Docker, Eureka, Gateway + JWT, `auth-service`, RabbitMQ, Feign client, WebSocket, Lab / CĐHA; thêm mục và section Gantt "Nâng mã nguồn v4.0 (20/11 – 22/11)" | Cân bằng khối lượng kiến thức backend giữa hai thành viên |
