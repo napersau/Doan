@@ -13,6 +13,7 @@ dist/
 
 # Runtime
 uploads/
+/sơ đồ paradigm/
 *.log
 
 # Build FE & cache Python
