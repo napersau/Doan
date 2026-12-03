@@ -36,7 +36,7 @@
 - **Ý nghĩa 6 vai trò hệ thống (`is_system = TRUE`, không cho xóa):**
   - `ADMIN`: Quản trị viên (cấu hình danh mục, bảng giá, quản lý người dùng, xem báo cáo).
   - `VETERINARIAN`: Bác sĩ thú y khám chính (khám lâm sàng, chỉ định cận lâm sàng, chẩn đoán, kê đơn). Bắt buộc có `veterinarian_profiles`.
-  - `RECEPTIONIST`: Lễ tân / Thu ngân (tiếp đón, phân công Bác sĩ, thu phí khám / phí cận lâm sàng để phát phiếu xếp hàng, thu tiền khi chốt ca, bán thuốc).
+  - `RECEPTIONIST`: Lễ tân (tiếp đón, phân công Bác sĩ, thu phí khám / phí cận lâm sàng để phát phiếu xếp hàng, thu tiền khi chốt ca, bán thuốc).
   - `LAB_TECHNICIAN`: Bác sĩ / KTV Xét nghiệm (nhận mẫu, nhập kết quả).
   - `IMAGING_TECHNICIAN`: Bác sĩ / KTV Chẩn đoán hình ảnh (siêu âm, X-quang, tải ảnh, kết luận).
   - `PET_OWNER`: Chủ thú cưng (đặt lịch, xem bệnh án, đơn thuốc). Có `pet_owner_profiles`.
@@ -149,7 +149,7 @@
 - `ORDERED`, `START_PROCESSING`, `SAMPLE_COLLECTED`, `COMPLETED`, `CANCELLED`. "Gọi" / "Gọi lại" không ghi lịch sử vì không đổi trạng thái.
 
 ### 12. `PaymentStatus` – Trạng thái thanh toán hóa đơn
-- `PENDING`: chờ thu. Hóa đơn phí khám tạo lúc check-in; hóa đơn dịch vụ khác tạo khi chỉ định. **Hóa đơn thuốc ở `PENDING` là hóa đơn nháp** do `billing-pharmacy-service` tự tạo khi nhận `PrescriptionCreatedEvent`; Thu ngân sửa số lượng theo khách mua rồi thu.
+- `PENDING`: chờ thu. Hóa đơn phí khám tạo lúc check-in; hóa đơn dịch vụ khác tạo khi chỉ định. **Hóa đơn thuốc ở `PENDING` là hóa đơn nháp** do `billing-pharmacy-service` tự tạo khi nhận `PrescriptionCreatedEvent`; Lễ tân sửa số lượng theo khách mua rồi thu.
 - `PAID`: đã thu (`cashier_id`, `paid_at`). Phí khám / XN / CĐHA chuyển `PAID` → phát `ServiceInvoicePaidEvent` qua outbox → phiếu xếp hàng được phát trên Redis. Hóa đơn thuốc chuyển `PAID` cùng giao dịch với trừ kho.
 - `CANCELLED`: hủy hóa đơn chưa thu (dịch vụ bị hủy, khách mua thuốc bên ngoài).
 - `REFUNDED` (chỉ `service_invoices`): hoàn tiền vì phòng khám không thực hiện được dịch vụ XN / CĐHA đã thu. Phí khám không hoàn. Phát `ServiceInvoiceRefundedEvent` để reporting ghi dòng doanh thu âm.

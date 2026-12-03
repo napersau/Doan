@@ -143,7 +143,7 @@ Không service nào ghi dữ liệu vào service khác qua Feign; endpoint nội
 | `AppointmentStatusChangedEvent` | `appointment.status_changed` | appointment | **notification:** báo lịch được xác nhận / từ chối / hủy. |
 | `AppointmentNoShowEvent` | `appointment.no_show` | appointment | **notification:** báo lịch bị đánh dấu vắng mặt. |
 | `PetUpdatedEvent` | `pet.updated` | clinical | **appointment:** cập nhật `pet_name_snapshot`; **reporting:** cập nhật `visit_facts.pet_name`. |
-| `VisitCheckedInEvent` | `visit.checked_in` | clinical | **appointment:** `CONFIRMED → CHECKED_IN`; **clinical (queue-issuer):** nếu `isEmergency` → phát phiếu `DOCTOR` `priority = 2`; **reporting:** tạo dòng `visit_facts`; **notification:** thêm mục "Chờ thu phí khám" ở màn hình Thu ngân. |
+| `VisitCheckedInEvent` | `visit.checked_in` | clinical | **appointment:** `CONFIRMED → CHECKED_IN`; **clinical (queue-issuer):** nếu `isEmergency` → phát phiếu `DOCTOR` `priority = 2`; **reporting:** tạo dòng `visit_facts`; **notification:** thêm mục "Chờ thu phí khám" ở màn hình Thu tiền. |
 | `ServiceInvoicePaidEvent` | `invoice.service_paid` | clinical | **clinical (queue-issuer):** với các hóa đơn của nhóm có `queue_type` (khám, XN, CĐHA) → phát phiếu trên Redis (gộp các dịch vụ cùng phòng của lần thu thành 1 phiếu); **reporting:** ghi `revenue_facts` (SALE), cộng `daily_revenue_summaries`, `doctor_daily_performances`; **notification:** in phiếu thu. Payload: `visitId`, `cashierId`, danh sách hóa đơn (`invoiceId`, `serviceId`, mã, tên, nhóm, `queueType`, số lượng, tiền). |
 | `ServiceInvoiceRefundedEvent` | `invoice.service_refunded` | clinical | **reporting:** ghi dòng `REFUND` (âm); **notification:** báo khách đã hoàn tiền. |
 | `QueueTicketIssuedEvent` | `queue.ticket_issued` | clinical (gửi trực tiếp sau Lua script) | **notification:** làm mới hàng đợi Bác sĩ / Lab / CĐHA; gửi số phiếu, số phòng tới ứng dụng khách. Payload: `ticketId`, `queueType`, `ticketNo`, `visitId`, `doctorId`, `priority`. |
@@ -213,7 +213,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor T as Thu ngân
+    actor T as Lễ tân
     participant C as clinical-service (API)
     participant DB as clinical_db
     participant MQ as RabbitMQ
@@ -232,7 +232,7 @@ sequenceDiagram
     MQ->>N: làm mới hàng đợi, gửi số phiếu cho khách
 ```
 
-- Phiếu thường xuất hiện trong hàng đợi chưa tới 1 giây sau khi thu tiền. Màn hình Thu ngân in phiếu thu ngay; số phiếu hiện trên ứng dụng khách và màn hình sảnh khi phiếu được phát.
+- Phiếu thường xuất hiện trong hàng đợi chưa tới 1 giây sau khi thu tiền. Màn hình Thu tiền in phiếu thu ngay; số phiếu hiện trên ứng dụng khách và màn hình sảnh khi phiếu được phát.
 - **Redis gặp sự cố:** việc thu tiền vẫn thành công (chỉ ghi MySQL); sự kiện được RabbitMQ giữ và thử lại cho đến khi Redis hoạt động lại, nên không mất lượt xếp hàng nào.
 - **Thứ tự công bằng:** `score` dùng thời điểm thu tiền (`paidAt` trong payload), không dùng thời điểm phát, nên trễ xử lý không làm khách bị tụt hạng.
 
@@ -240,7 +240,7 @@ sequenceDiagram
 
 1. Bác sĩ chốt ca: trong một giao dịch, đợt khám `IN_PROGRESS → WAITING_PAYMENT`, khóa `medical_records` và `prescriptions`, ghi outbox `PrescriptionCreatedEvent` (nếu có đơn) và các thay đổi khác.
 2. `billing-pharmacy-service` nhận sự kiện, kiểm tra `processed_events`, tạo `medicine_invoices` `PENDING` với `prescription_id` (UNIQUE: nhận trùng không tạo hóa đơn thứ hai) và các dòng `medicine_invoice_items` (`prescribed_quantity = quantity` = số kê, giá lấy từ `medicine_prices` đang hiệu lực).
-3. Tại quầy, Thu ngân hỏi khách mua những thuốc nào: đổi số lượng (được nhiều hơn / ít hơn số kê, không vượt tồn kho – BR-32) hoặc bỏ dòng, rồi thu tiền → `PAID` + trừ `medicine_stocks` + ghi `inventory_transactions` trong một giao dịch. Khách mua ngoài → `CANCELLED`.
+3. Tại quầy, Lễ tân hỏi khách mua những thuốc nào: đổi số lượng (được nhiều hơn / ít hơn số kê, không vượt tồn kho – BR-32) hoặc bỏ dòng, rồi thu tiền → `PAID` + trừ `medicine_stocks` + ghi `inventory_transactions` trong một giao dịch. Khách mua ngoài → `CANCELLED`.
 4. Bác sĩ mở lại hồ sơ (T14) khi hóa đơn thuốc còn `PENDING`: sửa đơn, chốt lại → `PrescriptionCreatedEvent` mới (`eventId` khác) → billing dựng lại các dòng của hóa đơn nháp. Hóa đơn đã `PAID` thì clinical không cho sửa đơn (kiểm tra bằng Feign đọc).
 
 ### 5.7. Báo cáo qua reporting-service (nhận xét #1 của GVHD)
@@ -277,7 +277,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Lịch hẹn `CHECKED_IN` sau khi tạo đợt khám | < 1 giây | Đếm sức chứa tính cả `CONFIRMED` và `CHECKED_IN` |
 | Phiếu xếp hàng xuất hiện sau khi thu tiền | < 1 giây | Tiền đã ghi chắc chắn; sự kiện không mất nhờ outbox; thứ tự theo thời điểm thu |
-| Hóa đơn thuốc nháp sau khi chốt ca | < 1 giây | Khách còn phải ra quầy; màn hình Thu ngân tự làm mới |
+| Hóa đơn thuốc nháp sau khi chốt ca | < 1 giây | Khách còn phải ra quầy; màn hình Thu tiền tự làm mới |
 | Snapshot tên sau khi sửa hồ sơ | vài giây | Chỉ ảnh hưởng hiển thị |
 | Báo cáo sau giao dịch | vài giây | Báo cáo quản trị không cần tức thời |
 | Bác sĩ bị khóa → gỡ khỏi hàng đợi | < 1 giây | Phân công mới luôn kiểm tra trạng thái Bác sĩ qua Feign tại thời điểm ghi |
@@ -343,12 +343,12 @@ docker compose up -d
 
 | Câu hỏi từ Hội đồng | Câu trả lời |
 | :--- | :--- |
-| *Vì sao chọn Microservices cho phòng khám quy mô vừa? Có over-engineering không?* | "Dạ, mục tiêu là (1) làm chủ kỹ thuật phân tán (Gateway, Registry, Event-Driven, Outbox, CQRS); (2) tách ranh giới: cổng đặt lịch hướng khách co giãn độc lập với phân hệ khám nội bộ, báo cáo nặng không làm chậm quầy thu ngân; (3) em vẫn thiết kế thực dụng: dữ liệu phải đổi cùng nhau đặt cùng một service (hóa đơn dịch vụ cùng đợt khám, hóa đơn thuốc cùng kho) để tiền và kho chỉ cần giao dịch cục bộ, không cần Saga." |
+| *Vì sao chọn Microservices cho phòng khám quy mô vừa? Có over-engineering không?* | "Dạ, mục tiêu là (1) làm chủ kỹ thuật phân tán (Gateway, Registry, Event-Driven, Outbox, CQRS); (2) tách ranh giới: cổng đặt lịch hướng khách co giãn độc lập với phân hệ khám nội bộ, báo cáo nặng không làm chậm quầy lễ tân; (3) em vẫn thiết kế thực dụng: dữ liệu phải đổi cùng nhau đặt cùng một service (hóa đơn dịch vụ cùng đợt khám, hóa đơn thuốc cùng kho) để tiền và kho chỉ cần giao dịch cục bộ, không cần Saga." |
 | *Tại sao dùng UUID mà không dùng BIGINT tự tăng? UUID có làm chậm chỉ mục không?* | "Dạ, khóa thực thể được tham chiếu chéo service và đi trong sự kiện, nên cần duy nhất toàn hệ thống và sinh được trước khi INSERT để ghi ngay vào outbox; số tự tăng còn lộ quy mô dữ liệu và đoán được URL. Em dùng UUID phiên bản 7: 48 bit đầu là thời gian nên giá trị mới luôn lớn hơn, được chèn vào cuối chỉ mục giống số tự tăng, không gây tách trang như UUIDv4. Lưu `BINARY(16)` chỉ 16 byte. Dữ liệu chỉ thêm, nhiều dòng như lịch sử, nhật ký kho, dòng giá thì em vẫn dùng BIGINT vì không ai tham chiếu từ ngoài." |
 | *Thông tin Bác sĩ, nhân viên lưu ở đâu? Vì sao tách nhiều bảng?* | "Dạ, `users` chỉ giữ thông tin đăng nhập; `user_profiles` giữ thông tin chung; mỗi loại người dùng có bảng hồ sơ riêng: `staff_profiles` (mã NV, CCCD, chức danh, bộ phận, phòng, ngày vào làm), `veterinarian_profiles` (chứng chỉ hành nghề, nơi cấp, học vị, chuyên khoa, năm hành nghề), `pet_owner_profiles` (mã khách, kênh đăng ký). Khách hàng không có cột nhân sự rỗng, Bác sĩ bắt buộc có chứng chỉ. Bảng xác thực nhỏ, đọc mỗi lần đăng nhập; hồ sơ ít đọc hơn và có thể mở rộng mà không chạm tới phần bảo mật." |
 | *Giá dịch vụ, giá thuốc thay đổi thì hóa đơn cũ có bị sai không?* | "Dạ không. Giá nằm ở `service_prices` / `medicine_prices` có `effective_from`, `effective_to`; đổi giá là đóng dòng cũ, thêm dòng mới, không sửa số tiền cũ, nên tra được giá ở bất kỳ thời điểm nào. Hóa đơn chụp đơn giá và thuế suất tại lúc phát sinh, nên chứng từ đã lập không đổi. Bảng giá trả lời 'giá niêm yết thay đổi thế nào', hóa đơn trả lời 'khách đã trả bao nhiêu'." |
 | *Vì sao `pet_visits` lại tách thành 3 bảng?* | "Dạ, ba nhóm thông tin do ba người nhập ở ba thời điểm: Lễ tân nhập phần hành chính lúc tiếp đón (`pet_visits`), sinh hiệu đo ở tiền trạm hoặc đầu buổi khám và có thể đo lại (`vital_signs`, nhiều dòng), Bác sĩ ghi chuyên môn suốt 2 pha (`medical_records`, 1–1). Tách ra thì bảng hành chính không bị khóa khi Bác sĩ đang lưu hồ sơ, phân quyền theo bảng rõ ràng, và lưu được nhiều lần đo thay vì ghi đè." |
-| *Hàng đợi đặt ở Redis thì có mất dữ liệu không? Sao không dùng khóa bi quan trong MySQL?* | "Dạ, phiếu đổi liên tục và chỉ có ý nghĩa trong ngày. Ở MySQL với khóa lạc quan, hai thu ngân phát phiếu cùng lúc hay Bác sĩ bấm gọi đúng lúc phiếu được cập nhật thì bị lỗi xung đột; khóa bi quan `FOR UPDATE` thì hết lỗi nhưng các thao tác phải xếp hàng chờ khóa. Redis chạy mỗi Lua script trọn vẹn nên nguyên tử mà không cần khóa, lại nhanh vì ở bộ nhớ. Về mất dữ liệu: Redis bật AOF ghi mỗi giây; trạng thái nghiệp vụ (đã thu tiền, dịch vụ chưa làm, ca chờ kết quả) vẫn ở MySQL, nên nếu Redis mất dữ liệu em dựng lại hàng đợi từ MySQL bằng `QueueRebuildJob`. Phiếu kết thúc được ghi `queue_ticket_histories` để tra cứu và thống kê thời gian chờ." |
+| *Hàng đợi đặt ở Redis thì có mất dữ liệu không? Sao không dùng khóa bi quan trong MySQL?* | "Dạ, phiếu đổi liên tục và chỉ có ý nghĩa trong ngày. Ở MySQL với khóa lạc quan, hai lễ tân phát phiếu cùng lúc hay Bác sĩ bấm gọi đúng lúc phiếu được cập nhật thì bị lỗi xung đột; khóa bi quan `FOR UPDATE` thì hết lỗi nhưng các thao tác phải xếp hàng chờ khóa. Redis chạy mỗi Lua script trọn vẹn nên nguyên tử mà không cần khóa, lại nhanh vì ở bộ nhớ. Về mất dữ liệu: Redis bật AOF ghi mỗi giây; trạng thái nghiệp vụ (đã thu tiền, dịch vụ chưa làm, ca chờ kết quả) vẫn ở MySQL, nên nếu Redis mất dữ liệu em dựng lại hàng đợi từ MySQL bằng `QueueRebuildJob`. Phiếu kết thúc được ghi `queue_ticket_histories` để tra cứu và thống kê thời gian chờ." |
 | *Thu tiền xong nhưng service sập trước khi gửi sự kiện thì sao?* | "Dạ, em dùng Transactional Outbox: dòng sự kiện được ghi vào bảng `outbox_events` trong cùng giao dịch với việc chuyển hóa đơn sang `PAID`, nên hoặc cả hai cùng có, hoặc cả hai cùng không. Tiến trình `OutboxRelay` đọc các dòng chưa gửi và gửi lại đến khi RabbitMQ xác nhận. Gửi có thể lặp, nên bên nhận ghi `processed_events` theo `eventId` trong cùng giao dịch để bỏ qua bản trùng; listener phát phiếu dùng khóa chống trùng trên Redis." |
 | *Bác sĩ vừa bị khóa tài khoản nhưng clinical chưa biết, Lễ tân vẫn gán ca cho Bác sĩ đó?* | "Dạ không. Khi phân công, clinical gọi Feign đọc trạng thái Bác sĩ ngay lúc ghi (nguồn đúng là auth), không dựa vào bản sao. Sự kiện `UserStatusChangedEvent` dùng để xử lý các ca đã gán trước đó: phiếu chờ của Bác sĩ chuyển sang danh sách chờ phân công và báo Lễ tân. Tài khoản không bao giờ bị xóa cứng, nên các ca cũ vẫn hiện tên Bác sĩ kèm nhãn 'Đã khóa'." |
 | *Vì sao đơn thuốc chuyển về clinical-service?* | "Dạ, kê đơn là hành vi chuyên môn của Bác sĩ trong lúc khám, cùng vòng đời với hồ sơ khám: sửa được khi đang khám, khóa khi chốt ca. Để ở billing thì mỗi lần kê phải gọi chéo để kiểm tra trạng thái ca khám. Nay `prescriptions.visit_id` là khóa ngoại thật. Khi chốt ca, clinical phát `PrescriptionCreatedEvent`, billing tự tạo hóa đơn thuốc nháp; hai bên chỉ nối với nhau qua `medicine_invoices.prescription_id`. Dòng hóa đơn trỏ thẳng `medicines` để lấy giá và trừ kho, không trỏ sang dòng đơn thuốc nữa." |

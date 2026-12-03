@@ -151,7 +151,7 @@ Bác sĩ thú y là nhân sự trực tiếp chịu trách nhiệm về chuyên 
   - Ra chỉ định dịch vụ kỹ thuật: Chỉ định xét nghiệm máu, siêu âm, chụp X-quang (khách nộp tiền xong được phát phiếu vào hàng đợi chuyên biệt của phòng Xét nghiệm và phòng CĐHA).
   - Chẩn đoán xác định & Kê đơn thuốc (Giai đoạn 2): Tiếp nhận kết quả cận lâm sàng do phòng Xét nghiệm và phòng CĐHA hoàn tất gửi về, phân tích đối chiếu, đưa ra chẩn đoán xác định, lập phác đồ điều trị, kê đơn thuốc điện tử (hệ thống hiển thị tồn kho để tham khảo, chỉ cảnh báo nếu không đủ vì khách có thể mua ngoài) và dặn dò chủ nuôi.
   - Thực hiện dịch vụ tại phòng: tiêm vaccine, tẩy giun, tiêm thuốc, truyền dịch, thủ thuật.
-  - Chốt đợt khám: Khóa hồ sơ chuyên môn và chuyển ca khám sang Thu ngân để thu các hóa đơn dịch vụ.
+  - Chốt đợt khám: Khóa hồ sơ chuyên môn và chuyển ca khám sang Lễ tân để thu các hóa đơn dịch vụ.
 
 ---
 
@@ -177,7 +177,7 @@ Kỹ thuật viên / Bác sĩ chẩn đoán hình ảnh phụ trách vận hành
 
 ---
 
-### 3.5. Nhóm Nhân viên Lễ tân / Thu ngân (RECEPTIONIST)
+### 3.5. Nhóm Nhân viên Lễ tân (RECEPTIONIST)
 
 Lễ tân là nhân sự điều phối toàn bộ hoạt động tiếp đón, vận hành hàng đợi, thu phí khám và tiền Xét nghiệm / CĐHA để hệ thống phát phiếu xếp hàng, thu các hóa đơn dịch vụ còn lại và bán thuốc theo đơn tại quầy (khi khách chọn mua).
 
@@ -468,7 +468,7 @@ Khách đến phòng khám
    - Từ chối tạo đợt khám nếu thú cưng còn một đợt khám chưa kết thúc (khác `COMPLETED` / `CANCELLED`).
    - Ghi Bác sĩ phụ trách nếu Lễ tân chọn (hệ thống gợi ý Bác sĩ ít người chờ nhất).
    - Tự động tạo **dịch vụ khám** (nhóm `EXAMINATION`, mặc định "Khám tổng quát") kèm **hóa đơn phí khám `PENDING`** (chốt đơn giá, thuế suất từ bảng giá đang hiệu lực).
-   - Ghi sự kiện `VisitCheckedInEvent` vào bảng outbox trong cùng giao dịch. Ca hiện ở mục *"Chờ thu phí khám"* trên màn hình Thu ngân, **chưa vào hàng đợi**.
+   - Ghi sự kiện `VisitCheckedInEvent` vào bảng outbox trong cùng giao dịch. Ca hiện ở mục *"Chờ thu phí khám"* trên màn hình Thu tiền, **chưa vào hàng đợi**.
 7. **Sau khi giao dịch trên commit**, tiến trình outbox gửi sự kiện `VisitCheckedInEvent` (gửi lại tới khi thành công); `appointment-service` nhận sự kiện, chuyển lịch hẹn sang `CHECKED_IN` và ghi 1 dòng lịch sử (`CONFIRMED` → `CHECKED_IN`) trong giao dịch riêng của mình. Hai CSDL khác nhau nên không ghi chung một giao dịch; độ trễ chỉ vài trăm mili giây và lịch vẫn được tính là chiếm chỗ của khung giờ.
 
 ### 8.2. Luồng tiếp nhận khách vãng lai (Walk-in Visit - Không đặt trước)
@@ -500,9 +500,9 @@ Mọi hàng đợi (danh sách chờ phân công, hàng đợi của từng Bác
 Cài đặt (v4.0): mỗi hàng đợi là một Sorted Set trên Redis, `score = (2 − priority) × 10^13 + thời điểm nộp tiền (ms)`, đọc tăng dần là đúng thứ tự trên. Số in trên phiếu (`ticket_no`) do bộ đếm Redis cấp, đánh lại từ 1 mỗi ngày theo từng loại hàng đợi.
 
 ### 8.5. Thu phí khám & Phát phiếu xếp hàng (thanh toán tách khỏi khám)
-1. Sau khi tiếp đón, ca hiện ở mục *"Chờ thu phí khám"* của màn hình Thu ngân (Lễ tân kiêm Thu ngân).
-2. Khách nộp phí khám (tiền mặt / chuyển khoản ngoài quầy); Thu ngân bấm **"Xác nhận thanh toán"**.
-3. Hóa đơn phí khám → `PAID` (giao dịch của `clinical-service`, kèm sự kiện thanh toán ghi vào outbox). Ngay sau đó (thường dưới 1 giây) hệ thống phát **phiếu `DOCTOR`** trên Redis (Bác sĩ đã chọn hoặc danh sách chờ phân công, `priority = 0`, số thứ tự tiếp theo trong ngày, người phát = Thu ngân) và hiển thị / in **số phòng + số thứ tự**. Đã thu tiền thì chắc chắn có phiếu, kể cả khi hệ thống trục trặc ngay sau khi thu.
+1. Sau khi tiếp đón, ca hiện ở mục *"Chờ thu phí khám"* của màn hình Thu tiền của Lễ tân.
+2. Khách nộp phí khám (tiền mặt / chuyển khoản ngoài quầy); Lễ tân bấm **"Xác nhận thanh toán"**.
+3. Hóa đơn phí khám → `PAID` (giao dịch của `clinical-service`, kèm sự kiện thanh toán ghi vào outbox). Ngay sau đó (thường dưới 1 giây) hệ thống phát **phiếu `DOCTOR`** trên Redis (Bác sĩ đã chọn hoặc danh sách chờ phân công, `priority = 0`, số thứ tự tiếp theo trong ngày, người phát = Lễ tân) và hiển thị / in **số phòng + số thứ tự**. Đã thu tiền thì chắc chắn có phiếu, kể cả khi hệ thống trục trặc ngay sau khi thu.
 4. Ca xuất hiện trên màn hình hàng đợi của Bác sĩ (mỗi dòng có nút "Gọi" và "Bắt đầu"). Ca chưa nộp phí khám **không hiện** trên màn hình Bác sĩ.
 5. Khách bỏ về trước khi khám (EX-03): phiếu bị hủy; phí khám chưa nộp thì hủy hóa đơn, **đã nộp thì không hoàn**.
 
@@ -677,7 +677,7 @@ Quy trình khám chữa bệnh tại phòng khám thú y **không phải là m�
                       │ Bác sĩ chốt chuyên môn & kê đơn
                       ↓
              ┌──────────────────┐
-             │ WAITING_PAYMENT  │ (Thu ngân thu các hóa đơn còn lại: dịch vụ làm tại phòng)
+             │ WAITING_PAYMENT  │ (Lễ tân thu các hóa đơn còn lại: dịch vụ làm tại phòng)
              └────────┬─────────┘
                       │ Mọi hóa đơn dịch vụ đã PAID / CANCELLED / REFUNDED
                       ↓  (không phụ thuộc việc mua thuốc)
@@ -706,7 +706,7 @@ Nhánh hủy / kết thúc đặc biệt:
 
 Sau khi tiếp nhận tại quầy (từ lịch hẹn hoặc khách vãng lai):
 - `Visit.status = WAITING`, hóa đơn phí khám đã lập.
-- **Chưa nộp phí khám:** ca chỉ hiện ở mục "Chờ thu phí khám" của Thu ngân, chưa có phiếu, chưa hiện trên màn hình Bác sĩ.
+- **Chưa nộp phí khám:** ca chỉ hiện ở mục "Chờ thu phí khám" của Lễ tân, chưa có phiếu, chưa hiện trên màn hình Bác sĩ.
 - **Đã nộp phí khám:** ca có phiếu xếp hàng trong hàng đợi riêng của Bác sĩ được chọn (hoặc danh sách chờ phân công nếu Lễ tân chưa chọn Bác sĩ), số thứ tự hiển thị trên màn hình sảnh. Thú cưng và chủ nuôi ngồi chờ trước phòng Bác sĩ. Chưa phát sinh hoạt động chuyên môn.
 
 ---
@@ -728,7 +728,7 @@ Sau khi tiếp nhận tại quầy (từ lịch hẹn hoặc khách vãng lai):
 
 ## 17.1. WAITING_RESULTS – Chờ kết quả cận lâm sàng & Quản lý 2 Hàng đợi chuyên môn độc lập
 
-Khi Bác sĩ xác nhận gửi chỉ định, ca khám chuyển sang trạng thái `WAITING_RESULTS`. Dịch vụ kỹ thuật **chưa vào hàng đợi phòng** mà hiện ở mục *"Chờ thu tiền cận lâm sàng"* của Thu ngân. Khách nộp tiền xong, hệ thống **tự phát phiếu vào 2 Hàng đợi Cận lâm sàng độc lập** tương ứng với 2 phòng chuyên môn riêng biệt (không cần ai xếp; dịch vụ cùng phòng gộp một phiếu), theo thứ tự: phiếu cấp cứu trước, còn lại theo giờ phát phiếu (giờ nộp tiền). Khách chỉ nộp tiền một phần thì chỉ phòng có dịch vụ đã nộp được phát phiếu; dịch vụ khách không làm thì hủy kèm hóa đơn chưa thu. Ca cấp cứu được phát phiếu ngay, thu sau.
+Khi Bác sĩ xác nhận gửi chỉ định, ca khám chuyển sang trạng thái `WAITING_RESULTS`. Dịch vụ kỹ thuật **chưa vào hàng đợi phòng** mà hiện ở mục *"Chờ thu tiền cận lâm sàng"* của Lễ tân. Khách nộp tiền xong, hệ thống **tự phát phiếu vào 2 Hàng đợi Cận lâm sàng độc lập** tương ứng với 2 phòng chuyên môn riêng biệt (không cần ai xếp; dịch vụ cùng phòng gộp một phiếu), theo thứ tự: phiếu cấp cứu trước, còn lại theo giờ phát phiếu (giờ nộp tiền). Khách chỉ nộp tiền một phần thì chỉ phòng có dịch vụ đã nộp được phát phiếu; dịch vụ khách không làm thì hủy kèm hóa đơn chưa thu. Ca cấp cứu được phát phiếu ngay, thu sau.
 
 ### 1. Phân tách 2 Phòng chuyên môn & 2 Hàng đợi độc lập
 Hệ thống thiết kế theo mô hình phòng khám quy chuẩn:
@@ -788,7 +788,7 @@ Khi gọi số vào phòng mà khách không có mặt (khách ra ngoài, cho th
 - **Kịch bản:** Thú cưng đã làm xong Xét nghiệm máu (`COMPLETED`), nhưng khi sang phòng CĐHA thì thú cưng quá giãy giụa hoặc chủ nuôi đổi ý xin hủy không siêu âm nữa (hoặc máy siêu âm hỏng).
 - **Xử lý:** Bác sĩ CĐHA chọn thao tác **"Hủy dịch vụ"** kèm lý do $\rightarrow$ Dịch vụ Siêu âm chuyển sang `CANCELLED` và rời phiếu.
 - **Kích hoạt ca khám:** Hệ thống kiểm tra: Tất cả các dịch vụ cận lâm sàng của ca khám này đều đã đạt `COMPLETED` hoặc `CANCELLED` $\rightarrow$ Tự động chuyển ca khám sang `pet_visits.status = 'RESULTS_READY'` để trả về cho Bác sĩ khám chính đọc kết quả xét nghiệm máu đã làm.
-- **Hóa đơn:** Siêu âm đã nộp tiền trước. Khách tự xin hủy → hóa đơn **giữ `PAID`, không hoàn tiền**. Phòng khám không làm được (máy hỏng) → hóa đơn chuyển `REFUNDED`, Thu ngân trả lại tiền. Nếu khách chưa nộp tiền siêu âm (chỉ nộp xét nghiệm) thì hóa đơn siêu âm chuyển `CANCELLED`.
+- **Hóa đơn:** Siêu âm đã nộp tiền trước. Khách tự xin hủy → hóa đơn **giữ `PAID`, không hoàn tiền**. Phòng khám không làm được (máy hỏng) → hóa đơn chuyển `REFUNDED`, Lễ tân trả lại tiền. Nếu khách chưa nộp tiền siêu âm (chỉ nộp xét nghiệm) thì hóa đơn siêu âm chuyển `CANCELLED`.
 
 > **Cơ chế kích hoạt tự động sang cấp độ Đợt khám (`pet_visits`):**  
 > Mỗi khi một dịch vụ chuyển sang `COMPLETED` hoặc `CANCELLED`, hệ thống tự động kiểm tra: Nếu **không còn dịch vụ nào ở trạng thái `PENDING` hoặc `IN_PROGRESS`**, hệ thống tự động cập nhật `pet_visits.status = 'RESULTS_READY'`, phát phiếu ưu tiên (`priority = 1`, không thu tiền) vào hàng đợi của Bác sĩ khám chính (sau ca cấp cứu) và thông báo cho Bác sĩ.
@@ -1015,7 +1015,7 @@ Nhằm bảo toàn tính pháp lý và lịch sử bệnh án:
 - **Snapshot Tham chiếu:** Khi lưu kết quả xét nghiệm, hệ thống sao chép `min_value` và `max_value` của loài tại thời điểm đó vào `lab_test_results.min_value_snapshot` / `max_value_snapshot`. Nếu sau này Quản trị viên điều chỉnh cấu hình tham chiếu, các kết quả cũ vẫn giữ nguyên đánh giá gốc.
 - **Bảng giá có lịch sử (v4.0):** giá dịch vụ (`service_prices`) và giá thuốc (`medicine_prices`) lưu thành từng dòng có thời điểm bắt đầu / kết thúc hiệu lực. Đổi giá = đóng dòng đang áp dụng và thêm dòng mới; không sửa, không xóa dòng giá cũ, nên luôn tra được giá ở mọi thời điểm và đặt trước được giá cho ngày sau.
 - **Snapshot Đơn giá dịch vụ:** Đơn giá và thuế suất của dòng giá đang hiệu lực được chụp vào **hóa đơn dịch vụ** (`service_invoices.unit_price`, `vat_rate`) tại thời điểm Bác sĩ chỉ định (phí khám: thời điểm tiếp đón).
-- **Snapshot Đơn giá thuốc:** Đơn giá và thuế suất của dòng giá thuốc đang hiệu lực được chụp vào **chi tiết hóa đơn thuốc** (`medicine_invoice_items.unit_price`, `vat_rate`); khi Thu ngân xác nhận thu tiền, giá được cập nhật theo dòng giá hiện hành một lần cuối. Đơn thuốc của Bác sĩ không chứa giá.
+- **Snapshot Đơn giá thuốc:** Đơn giá và thuế suất của dòng giá thuốc đang hiệu lực được chụp vào **chi tiết hóa đơn thuốc** (`medicine_invoice_items.unit_price`, `vat_rate`); khi Lễ tân xác nhận thu tiền, giá được cập nhật theo dòng giá hiện hành một lần cuối. Đơn thuốc của Bác sĩ không chứa giá.
 
 ---
 
@@ -1185,12 +1185,12 @@ Visit
 - Đơn giá và thuế suất snapshot lúc chỉ định.
 - Giảm giá.
 - Trạng thái thanh toán (`PENDING`, `PAID`, `CANCELLED`, `REFUNDED` – đã hoàn tiền khi phòng khám không thực hiện được dịch vụ đã thu).
-- Thu ngân xác nhận và thời điểm thanh toán.
+- Lễ tân xác nhận và thời điểm thanh toán.
 
 **Hóa đơn thuốc (`medicine_invoices` + `medicine_invoice_items`, thuộc `billing-pharmacy-service`) lưu:**
 - Mã hóa đơn (`MINV-YYYY-XXXX`), đơn thuốc tương ứng (tối đa 1 hóa đơn / đơn thuốc – liên kết duy nhất sang phân hệ khám), đợt khám, tên khách / thú cưng / Bác sĩ chụp lại để in hóa đơn.
 - Từng thuốc: **trỏ thẳng tới thuốc trong danh mục** (không trỏ tới dòng đơn thuốc), số lượng kê (để đối chiếu), số lượng khách mua (khác số kê được; không vượt tồn kho), đơn giá và thuế suất snapshot.
-- Giảm giá, trạng thái thanh toán, thu ngân, thời điểm thanh toán.
+- Giảm giá, trạng thái thanh toán, người thu (Lễ tân), thời điểm thanh toán.
 
 **Không lưu:** tổng tiền dịch vụ, tổng tiền thuốc, tổng phải thanh toán (tính được, xem mục 28) và **phương thức thanh toán** (khách trả ngoài quầy, hệ thống không tích hợp VietQR / máy POS trong phạm vi đồ án).
 
@@ -1203,9 +1203,9 @@ Visit
 
 ## 30. Thanh toán hóa đơn dịch vụ
 
-Khách hàng thanh toán bên ngoài quầy (trả tiền mặt hoặc tự chuyển khoản ngân hàng riêng). **Quy trình thanh toán tách khỏi quy trình khám**: màn hình Thu ngân có 3 mục, ứng với 3 lần thu tiền của một đợt khám:
+Khách hàng thanh toán bên ngoài quầy (trả tiền mặt hoặc tự chuyển khoản ngân hàng riêng). **Quy trình thanh toán tách khỏi quy trình khám**: màn hình Thu tiền có 3 mục, ứng với 3 lần thu tiền của một đợt khám:
 
-| Mục trên màn hình Thu ngân | Thu gì | Kết quả |
+| Mục trên màn hình Thu tiền | Thu gì | Kết quả |
 | :--- | :--- | :--- |
 | **Chờ thu phí khám** | Hóa đơn phí khám (lập lúc tiếp đón) | Phát phiếu hàng đợi Bác sĩ (mục 8.5) |
 | **Chờ thu tiền cận lâm sàng** | Hóa đơn Xét nghiệm / CĐHA vừa chỉ định | Phát phiếu hàng đợi phòng XN / CĐHA (mục 17.1) |
@@ -1217,17 +1217,17 @@ Các bước thu tiền giống nhau ở cả 3 mục:
 2. Hệ thống hiển thị bảng kê các hóa đơn dịch vụ của ca và tổng số tiền cần thu (tính từ các hóa đơn `PENDING`; hóa đơn đã hủy hiển thị mờ, không tính tiền).
 3. Nếu có ưu đãi, nhập giảm giá trên từng hóa đơn (giảm giá không vượt số tiền của chính hóa đơn đó – EX-14).
 4. Khách hàng thanh toán tiền bên ngoài quầy.
-5. Sau khi nhận đủ tiền, Thu ngân nhấn **"Xác nhận thanh toán"** (không chọn phương thức thanh toán).
+5. Sau khi nhận đủ tiền, Lễ tân nhấn **"Xác nhận thanh toán"** (không chọn phương thức thanh toán).
 6. Trong một giao dịch, hệ thống chuyển các hóa đơn sang `PAID`, ghi `paid_at`, `cashier_id` và ghi sự kiện thanh toán vào outbox; ngay sau đó, với phí khám / Xét nghiệm / CĐHA hệ thống **phát phiếu xếp hàng** trên Redis và hiển thị số thứ tự. Nếu đợt khám đang `WAITING_PAYMENT` và **mọi hóa đơn dịch vụ của ca đều `PAID`, `CANCELLED` hoặc `REFUNDED`**, đợt khám chuyển `COMPLETED` ngay trong giao dịch đó.
 7. In phiếu thu.
 
-**Hoàn tiền:** phí khám đã nộp **không hoàn** trong mọi trường hợp; khách tự bỏ về hoặc tự hủy dịch vụ đã nộp cũng không được hoàn. Chỉ khi **phòng khám không thực hiện được** dịch vụ Xét nghiệm / CĐHA đã thu (máy hỏng, không lấy được mẫu, Bác sĩ hủy chỉ định trước khi làm), hóa đơn chuyển `REFUNDED` và Thu ngân trả lại tiền cho khách. Nếu ca có đơn thuốc, màn hình Thu ngân hiện sẵn **hóa đơn thuốc nháp** để hỏi khách có mua tại phòng khám không (mục 31).
+**Hoàn tiền:** phí khám đã nộp **không hoàn** trong mọi trường hợp; khách tự bỏ về hoặc tự hủy dịch vụ đã nộp cũng không được hoàn. Chỉ khi **phòng khám không thực hiện được** dịch vụ Xét nghiệm / CĐHA đã thu (máy hỏng, không lấy được mẫu, Bác sĩ hủy chỉ định trước khi làm), hóa đơn chuyển `REFUNDED` và Lễ tân trả lại tiền cho khách. Nếu ca có đơn thuốc, màn hình Thu tiền hiện sẵn **hóa đơn thuốc nháp** để hỏi khách có mua tại phòng khám không (mục 31).
 
 ---
 
 ## 31. Bán thuốc theo đơn (tùy chọn)
 
-Khách hàng **không bắt buộc** mua thuốc tại phòng khám. Từ v4.0, khi Bác sĩ chốt ca, phân hệ khám phát sự kiện "đã có đơn thuốc" và quầy thuốc **tự tạo hóa đơn thuốc nháp** (`PENDING`) đúng theo đơn, giá lấy từ bảng giá hiện hành; Thu ngân không phải nhập lại từng thuốc.
+Khách hàng **không bắt buộc** mua thuốc tại phòng khám. Từ v4.0, khi Bác sĩ chốt ca, phân hệ khám phát sự kiện "đã có đơn thuốc" và quầy thuốc **tự tạo hóa đơn thuốc nháp** (`PENDING`) đúng theo đơn, giá lấy từ bảng giá hiện hành; Lễ tân không phải nhập lại từng thuốc.
 
 ```text
 Bác sĩ chốt ca ──→ Hóa đơn thuốc nháp (PENDING, đủ các thuốc trong đơn, số lượng = số kê)
@@ -1241,7 +1241,7 @@ Bác sĩ chốt ca ──→ Hóa đơn thuốc nháp (PENDING, đủ các thu�
                    ↓
             Lấy thuốc từ tủ, kiểm tra hạn dùng, dán nhãn
                    ↓
-            Khách trả tiền → Thu ngân "Xác nhận thanh toán & Xuất thuốc"
+            Khách trả tiền → Lễ tân "Xác nhận thanh toán & Xuất thuốc"
                    ↓
             MỘT giao dịch: trừ tồn kho có điều kiện + ghi nhật ký EXPORT_SALE + hóa đơn PAID
 ```
@@ -1255,7 +1255,7 @@ Sau khi bán: 90 viên (4 viên còn lại khách tự mua ngoài nếu cần)
 ```
 
 **Đảm bảo an toàn:**
-- **Không bán âm kho:** trừ kho trên bảng tồn kho riêng bằng `UPDATE medicine_stocks ... WHERE quantity_on_hand >= :qty`; nếu thiếu (do quầy khác vừa bán), toàn bộ giao dịch bị hoàn tác, hóa đơn giữ `PENDING`; Thu ngân sửa chính hóa đơn đó (giảm số lượng / bỏ thuốc thiếu) rồi xác nhận lại, hoặc hủy để khách mua ngoài (EX-15). Vì chưa có khoản nào được ghi nhận đã thu, không phát sinh hoàn tiền.
+- **Không bán âm kho:** trừ kho trên bảng tồn kho riêng bằng `UPDATE medicine_stocks ... WHERE quantity_on_hand >= :qty`; nếu thiếu (do quầy khác vừa bán), toàn bộ giao dịch bị hoàn tác, hóa đơn giữ `PENDING`; Lễ tân sửa chính hóa đơn đó (giảm số lượng / bỏ thuốc thiếu) rồi xác nhận lại, hoặc hủy để khách mua ngoài (EX-15). Vì chưa có khoản nào được ghi nhận đã thu, không phát sinh hoàn tiền.
 - **Không bán trùng:** mỗi đơn thuốc chỉ có tối đa một hóa đơn thuốc (`prescription_id UNIQUE`, kể cả hóa đơn đã hủy; sự kiện đến 2 lần cũng không tạo hóa đơn thứ hai); muốn đổi số lượng thì sửa hóa đơn đang `PENDING`; hóa đơn đã `PAID` không xác nhận lại được (EX-16).
 - **Không ảnh hưởng đợt khám:** bán thuốc không làm thay đổi trạng thái đợt khám.
 
@@ -1567,7 +1567,7 @@ Nhánh hủy / đóng ca đặc biệt:
      LỄ TÂN CHỌN BÁC SĨ (gợi ý bác sĩ ít người chờ nhất)
                        │
                        ↓
-     THU NGÂN THU PHÍ KHÁM ──→ PHÁT PHIẾU XẾP HÀNG
+     LỄ TÂN THU PHÍ KHÁM ──→ PHÁT PHIẾU XẾP HÀNG
           (ca cấp cứu: phát phiếu ngay, thu sau)
                        │
              ┌─────────┼─────────┐
@@ -1745,7 +1745,7 @@ USER
 
 | Vị trí | Bản cũ | Bản mới | Lý do |
 | :--- | :--- | :--- | :--- |
-| Mục 0, 3.1, 3.2, 5.3, 8.4, 8.5, 9, 14, 17, 19, 21, 23, 25–27, 29–31, 37–40, 41 (BR-13, 18, 25, 26, 31, 32, 35; thêm BR-37 → BR-41), 43, 44 (**v4.0, 18/11/2026**) | `users` chứa họ tên, phòng; phiếu xếp hàng là bảng `queue_tickets` phát trong giao dịch thu tiền; thông tin đợt khám gộp sinh hiệu + chuyên môn; giá nằm trên `services` / `medicines`; `medicines` gồm cả hoạt chất, giá, tồn; đơn thuốc ở billing; hóa đơn thuốc do Thu ngân lập, dòng trỏ `prescription_items`; báo cáo tổng gọi API từng service; 27 bảng | Hồ sơ người dùng tách theo loại, nhiều vai trò; phiếu trên Redis, phát ngay sau thu tiền qua sự kiện, lịch sử phiếu ở MySQL; đợt khám tách `pet_visits` / `vital_signs` / `medical_records`; bảng giá có lịch sử; thuốc tách thông tin / thành phần / giá / tồn; đơn thuốc ở clinical, hóa đơn thuốc nháp tự tạo khi chốt ca, dòng trỏ `medicines`; phân hệ báo cáo riêng; xóa mềm; 52 bảng | Nhận xét chi tiết của GVHD (Notes.pdf + góp ý bổ sung) |
+| Mục 0, 3.1, 3.2, 5.3, 8.4, 8.5, 9, 14, 17, 19, 21, 23, 25–27, 29–31, 37–40, 41 (BR-13, 18, 25, 26, 31, 32, 35; thêm BR-37 → BR-41), 43, 44 (**v4.0, 18/11/2026**) | `users` chứa họ tên, phòng; phiếu xếp hàng là bảng `queue_tickets` phát trong giao dịch thu tiền; thông tin đợt khám gộp sinh hiệu + chuyên môn; giá nằm trên `services` / `medicines`; `medicines` gồm cả hoạt chất, giá, tồn; đơn thuốc ở billing; hóa đơn thuốc do Lễ tân lập, dòng trỏ `prescription_items`; báo cáo tổng gọi API từng service; 27 bảng | Hồ sơ người dùng tách theo loại, nhiều vai trò; phiếu trên Redis, phát ngay sau thu tiền qua sự kiện, lịch sử phiếu ở MySQL; đợt khám tách `pet_visits` / `vital_signs` / `medical_records`; bảng giá có lịch sử; thuốc tách thông tin / thành phần / giá / tồn; đơn thuốc ở clinical, hóa đơn thuốc nháp tự tạo khi chốt ca, dòng trỏ `medicines`; phân hệ báo cáo riêng; xóa mềm; 52 bảng | Nhận xét chi tiết của GVHD (Notes.pdf + góp ý bổ sung) |
 | Mục 1, 43 (luồng tổng thể) | Thanh toán → Xuất thuốc → Hoàn tất | Thanh toán hóa đơn dịch vụ → Hoàn tất; mua thuốc là nhánh tùy chọn | Khách được mua thuốc ngoài (góp ý GVHD) |
 | Mục 2.2, 14 | Cân nặng trên hồ sơ thú cưng; Visit lưu phòng, thời gian bắt đầu / kết thúc | Cân nặng lấy từ lần khám gần nhất; phòng suy ra từ Bác sĩ; thời điểm lấy từ lịch sử | Bỏ thuộc tính trùng lặp / dẫn xuất |
 | Mục 3.5, 8 (sơ đồ) | Lễ tân cân đo sinh hiệu ban đầu | Lễ tân không cân đo; Bác sĩ đo trong phòng khám | Mâu thuẫn với mục 8.1, 8.2, 17 |
@@ -1776,4 +1776,4 @@ USER
 | Mục 2, 4, 5.3, 8, 9, 10, 11, 12, 15, 16, 17, 17.1, 17.2, 17.3, 42.2, 41 (rà soát 11/11) | Một hàng đợi chung ở sảnh; Lễ tân chỉ phân công khi bác sĩ rảnh, phân xong bác sĩ thành `BUSY`; Khóa ưu tiên chặn Lễ tân; phòng CLS "Tạm hoãn" sang tab riêng rồi "Recall" ghim "Ưu tiên kế tiếp"; GĐ 2 hoãn ngược `IN_PROGRESS → RESULTS_READY` | Mỗi bác sĩ có hàng đợi riêng, Lễ tân xếp ca ngay khi tiếp nhận (gợi ý bác sĩ ít người chờ); bác sĩ / KTV "Gọi số tiếp theo"; gọi không thấy thì "Đẩy lùi 1 bậc"; ca có kết quả tự lên đầu hàng đợi bác sĩ; trạng thái bác sĩ còn `AVAILABLE` / `BUSY`; sửa BR-11, BR-12, thêm BR-34 | Lễ tân không phải chờ bác sĩ rảnh; một cơ chế hàng đợi cho phòng khám, Xét nghiệm, CĐHA |
 | Mục 3, 5.3, 8, 9, 15, 17, BR-09, BR-12, BR-34 (cập nhật 13/11) | "Gọi số tiếp theo" + "Đẩy lùi 1 bậc" (ca vắng xuống ngay sau người kế tiếp, đếm số lần lùi, ca cấp cứu bị lùi mất ưu tiên); mỗi dịch vụ CLS là một dòng hàng đợi | "Gọi" theo từng dòng (không đổi thứ tự), khách vắng thì gọi ca khác, khách quay lại thì gọi lại; ca cấp cứu luôn giữ ưu tiên; dịch vụ cùng đợt khám, cùng phòng gộp thành một ca | Đẩy lùi 1 bậc làm hai ca đầu hàng đổi chỗ mãi mãi (ca thứ 3, 4 không được gọi); gọi theo từng dòng giống thực tế phòng khám |
 | Mục bán thuốc, BR-32 (cập nhật 13/11) | Số lượng mua mỗi thuốc không vượt số lượng bác sĩ kê | Số kê chỉ tham khảo; mua nhiều hơn / ít hơn / bằng, không vượt tồn kho; màn hình bán thuốc hiện tồn kho | Khách thực tế có thể cần khác đơn; ràng buộc đúng là tồn kho |
-| Mục 0, 1, 3.5, 5.3, 8 (thêm 8.5), 9, 10, 11, 12, 14, 15, 16, 17, 17.1, 17.2, 17.3, 19, 20, 23, 26, 28, 29, 30, 32, 33, 40, 41 (BR-09, 11, 17, 25, 27, 28, 33, 34, thêm BR-35, BR-36), 42.2, 43, 44 (cập nhật 17/11) | Ca vào hàng đợi Bác sĩ ngay khi tiếp đón; phí khám tạo lúc "Bắt đầu khám"; dịch vụ CLS tự vào hàng đợi phòng khi chỉ định; thu tiền một lần khi chốt ca; hàng đợi đọc `queue_order` trên `pet_visits` / `visit_service_details`; không hoàn tiền | Phí khám lập lúc tiếp đón, **nộp xong mới phát phiếu vào hàng đợi Bác sĩ**; dịch vụ làm tại phòng làm ngay, thu khi chốt ca; **Xét nghiệm / CĐHA nộp tiền xong mới phát phiếu phòng**; màn hình Thu ngân 3 mục (3 lần thu tiền); hàng đợi là bảng phiếu xếp hàng `queue_tickets` (+ `queue_ticket_items`), 27 bảng; ca có kết quả nhận phiếu ưu tiên; cấp cứu khám trước thu sau; phí khám không hoàn, chỉ hoàn (`REFUNDED`) khi phòng khám không làm được | Góp ý GVHD: tách quy trình thanh toán khỏi quy trình khám như bệnh viện; tách dữ liệu hay thay đổi (hàng đợi) khỏi dữ liệu ít thay đổi (hồ sơ khám) |
+| Mục 0, 1, 3.5, 5.3, 8 (thêm 8.5), 9, 10, 11, 12, 14, 15, 16, 17, 17.1, 17.2, 17.3, 19, 20, 23, 26, 28, 29, 30, 32, 33, 40, 41 (BR-09, 11, 17, 25, 27, 28, 33, 34, thêm BR-35, BR-36), 42.2, 43, 44 (cập nhật 17/11) | Ca vào hàng đợi Bác sĩ ngay khi tiếp đón; phí khám tạo lúc "Bắt đầu khám"; dịch vụ CLS tự vào hàng đợi phòng khi chỉ định; thu tiền một lần khi chốt ca; hàng đợi đọc `queue_order` trên `pet_visits` / `visit_service_details`; không hoàn tiền | Phí khám lập lúc tiếp đón, **nộp xong mới phát phiếu vào hàng đợi Bác sĩ**; dịch vụ làm tại phòng làm ngay, thu khi chốt ca; **Xét nghiệm / CĐHA nộp tiền xong mới phát phiếu phòng**; màn hình Thu tiền 3 mục (3 lần thu tiền); hàng đợi là bảng phiếu xếp hàng `queue_tickets` (+ `queue_ticket_items`), 27 bảng; ca có kết quả nhận phiếu ưu tiên; cấp cứu khám trước thu sau; phí khám không hoàn, chỉ hoàn (`REFUNDED`) khi phòng khám không làm được | Góp ý GVHD: tách quy trình thanh toán khỏi quy trình khám như bệnh viện; tách dữ liệu hay thay đổi (hàng đợi) khỏi dữ liệu ít thay đổi (hồ sơ khám) |

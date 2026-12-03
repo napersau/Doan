@@ -666,7 +666,7 @@ Tách tồn kho khỏi `medicines` nên dòng bị cập nhật liên tục khi 
 
 ### 8.2. Mẫu chuẩn: Hóa đơn thuốc nháp từ đơn thuốc & Thu tiền + Trừ kho (`billing-pharmacy-service`)
 1. **Tạo nháp (listener):** nhận `PrescriptionCreatedEvent` (phát khi Bác sĩ chốt ca) → tạo `medicine_invoices` `PENDING` + các dòng theo đơn (`prescribedQuantity = quantity` = số kê; giá từ `MedicinePriceBook`). Không có API tạo hóa đơn thuốc.
-2. **Sửa nháp (UC-36):** Thu ngân đổi số lượng theo khách (được nhiều hơn / ít hơn số kê, không vượt tồn kho – BR-32) hoặc bỏ dòng; cập nhật lại giá theo dòng giá hiện hành.
+2. **Sửa nháp (UC-36):** Lễ tân đổi số lượng theo khách (được nhiều hơn / ít hơn số kê, không vượt tồn kho – BR-32) hoặc bỏ dòng; cập nhật lại giá theo dòng giá hiện hành.
 3. **Thu tiền:** trong **một giao dịch**: trừ `medicine_stocks` có điều kiện → ghi `inventory_transactions` (`EXPORT_SALE`, âm) → `PAID` → outbox `MedicineInvoicePaidEvent` (+ `MedicineLowStockEvent`). Thiếu kho ở bất kỳ dòng nào thì rollback toàn bộ (EX-15).
 
 ```java

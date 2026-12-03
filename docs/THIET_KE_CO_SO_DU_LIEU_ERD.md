@@ -435,7 +435,7 @@ erDiagram
         tinyint priority "2 cấp cứu / 1 quay lại có kết quả CLS / 0 thường"
         varchar(20) final_status "DONE / CANCELLED"
         timestamp issued_at "Thời điểm phát phiếu"
-        binary(16) issued_by "Thu ngân phát (NULL = hệ thống tự phát) (Logical FK → pet_clinic_auth_db.users(id))"
+        binary(16) issued_by "Lễ tân phát (NULL = hệ thống tự phát) (Logical FK → pet_clinic_auth_db.users(id))"
         smallint called_count "Số lần được gọi"
         timestamp started_at "Thời điểm bắt đầu phục vụ"
         timestamp ended_at "Thời điểm kết thúc / hủy"
@@ -537,7 +537,7 @@ erDiagram
         decimal(4,2) vat_rate "Thuế suất chụp từ service_prices lúc chỉ định"
         decimal(12,2) discount_amount "Số tiền giảm giá"
         varchar(20) payment_status "PENDING / PAID / CANCELLED / REFUNDED"
-        binary(16) cashier_id "Thu ngân thu tiền (Logical FK → pet_clinic_auth_db.users(id))"
+        binary(16) cashier_id "Lễ tân thu tiền (Logical FK → pet_clinic_auth_db.users(id))"
         timestamp paid_at "Thời điểm thanh toán"
         timestamp created_at "Thời điểm lập hóa đơn"
         bigint version "Khóa lạc quan (@Version), chống ghi đè đồng thời"
@@ -628,7 +628,7 @@ erDiagram
         varchar(150) doctor_name_snapshot "Bác sĩ kê đơn"
         decimal(12,2) discount_amount "Số tiền giảm giá"
         varchar(20) payment_status "PENDING (nháp) / PAID / CANCELLED"
-        binary(16) cashier_id "Thu ngân bán thuốc (Logical FK → pet_clinic_auth_db.users(id))"
+        binary(16) cashier_id "Lễ tân bán thuốc (Logical FK → pet_clinic_auth_db.users(id))"
         timestamp paid_at "Thời điểm thanh toán"
         timestamp created_at "Thời điểm tạo nháp (nhận sự kiện)"
         bigint version "Khóa lạc quan (@Version), chống ghi đè đồng thời"
@@ -700,7 +700,7 @@ erDiagram
         binary(16) visit_id "Đợt khám"
         binary(16) doctor_id "Bác sĩ phụ trách ca"
         varchar(150) doctor_name "Tên Bác sĩ"
-        binary(16) cashier_id "Thu ngân"
+        binary(16) cashier_id "Lễ tân"
         date business_date "Ngày ghi nhận doanh thu"
         timestamp occurred_at "Thời điểm thu / hoàn"
         int quantity "Số lượng"
@@ -778,7 +778,7 @@ erDiagram
 
 ## 3. Hàng đợi trên Redis (nhận xét #4 và góp ý "queue nên dùng cơ chế linh động hơn DB")
 
-Phiếu xếp hàng thay đổi liên tục (phát, gọi, gọi lại, bắt đầu, xong, hủy) và chỉ có ý nghĩa trong ngày. v3.0 lưu ở bảng `queue_tickets` có khóa lạc quan: hai thu ngân phát phiếu cùng lúc hoặc Bác sĩ bấm "Gọi" khi phiếu đang được cập nhật sẽ gặp lỗi xung đột phiên bản. v4.0 chuyển phiếu đang chạy sang Redis:
+Phiếu xếp hàng thay đổi liên tục (phát, gọi, gọi lại, bắt đầu, xong, hủy) và chỉ có ý nghĩa trong ngày. v3.0 lưu ở bảng `queue_tickets` có khóa lạc quan: hai lễ tân phát phiếu cùng lúc hoặc Bác sĩ bấm "Gọi" khi phiếu đang được cập nhật sẽ gặp lỗi xung đột phiên bản. v4.0 chuyển phiếu đang chạy sang Redis:
 
 | Khóa Redis | Kiểu | Nội dung |
 | :--- | :--- | :--- |
@@ -1229,7 +1229,7 @@ Cấu trúc giống hệt bảng `outbox_events` ở Mục 4.1.
 | `vat_rate` | DECIMAL(4, 2) | NOT NULL, DEFAULT 0.00 | Thuế suất chụp từ service_prices lúc chỉ định |
 | `discount_amount` | DECIMAL(12, 2) | NOT NULL, DEFAULT 0.00 | Số tiền giảm giá |
 | `payment_status` | VARCHAR(20) | NOT NULL, DEFAULT 'PENDING' | PENDING / PAID / CANCELLED / REFUNDED |
-| `cashier_id` | BINARY(16) | NULL | **Logical FK** → `pet_clinic_auth_db.users(id)`. Thu ngân thu tiền |
+| `cashier_id` | BINARY(16) | NULL | **Logical FK** → `pet_clinic_auth_db.users(id)`. Lễ tân thu tiền |
 | `paid_at` | TIMESTAMP | NULL | Thời điểm thanh toán |
 | `created_at` | TIMESTAMP | NOT NULL, DEFAULT NOW() | Thời điểm lập hóa đơn |
 | `version` | BIGINT | NOT NULL, DEFAULT 0 | Khóa lạc quan (@Version), chống ghi đè đồng thời |
@@ -1276,7 +1276,7 @@ Cấu trúc giống hệt bảng `outbox_events` ở Mục 4.1.
 | `priority` | TINYINT | NOT NULL, DEFAULT 0 | 2 cấp cứu / 1 quay lại có kết quả CLS / 0 thường |
 | `final_status` | VARCHAR(20) | NOT NULL | DONE / CANCELLED |
 | `issued_at` | TIMESTAMP | NOT NULL | Thời điểm phát phiếu |
-| `issued_by` | BINARY(16) | NULL | **Logical FK** → `pet_clinic_auth_db.users(id)`. Thu ngân phát (NULL = hệ thống tự phát) |
+| `issued_by` | BINARY(16) | NULL | **Logical FK** → `pet_clinic_auth_db.users(id)`. Lễ tân phát (NULL = hệ thống tự phát) |
 | `called_count` | SMALLINT | NOT NULL, DEFAULT 0 | Số lần được gọi |
 | `started_at` | TIMESTAMP | NULL | Thời điểm bắt đầu phục vụ |
 | `ended_at` | TIMESTAMP | NOT NULL | Thời điểm kết thúc / hủy |
@@ -1390,7 +1390,7 @@ Cấu trúc giống hệt bảng `processed_events` ở Mục 4.2.
 | `doctor_name_snapshot` | VARCHAR(150) | NOT NULL | Bác sĩ kê đơn |
 | `discount_amount` | DECIMAL(12, 2) | NOT NULL, DEFAULT 0.00 | Số tiền giảm giá |
 | `payment_status` | VARCHAR(20) | NOT NULL, DEFAULT 'PENDING' | PENDING (nháp) / PAID / CANCELLED |
-| `cashier_id` | BINARY(16) | NULL | **Logical FK** → `pet_clinic_auth_db.users(id)`. Thu ngân bán thuốc |
+| `cashier_id` | BINARY(16) | NULL | **Logical FK** → `pet_clinic_auth_db.users(id)`. Lễ tân bán thuốc |
 | `paid_at` | TIMESTAMP | NULL | Thời điểm thanh toán |
 | `created_at` | TIMESTAMP | NOT NULL, DEFAULT NOW() | Thời điểm tạo nháp (nhận sự kiện) |
 | `version` | BIGINT | NOT NULL, DEFAULT 0 | Khóa lạc quan (@Version), chống ghi đè đồng thời |
@@ -1475,7 +1475,7 @@ Cấu trúc giống hệt bảng `processed_events` ở Mục 4.2.
 | `visit_id` | BINARY(16) | NOT NULL | Đợt khám |
 | `doctor_id` | BINARY(16) | NULL | Bác sĩ phụ trách ca |
 | `doctor_name` | VARCHAR(150) | NULL | Tên Bác sĩ |
-| `cashier_id` | BINARY(16) | NULL | Thu ngân |
+| `cashier_id` | BINARY(16) | NULL | Lễ tân |
 | `business_date` | DATE | NOT NULL | Ngày ghi nhận doanh thu |
 | `occurred_at` | TIMESTAMP | NOT NULL | Thời điểm thu / hoàn |
 | `quantity` | INT | NOT NULL | Số lượng |
@@ -1553,7 +1553,7 @@ Cột `PRIMARY KEY`, `UNIQUE` và khóa ngoại vật lý được MySQL tự t�
 | Giá dịch vụ / thuốc đang áp dụng | Dòng giá có `effective_from <= NOW()` và (`effective_to IS NULL` hoặc `> NOW()`) | VIEW `v_current_service_prices`, `v_current_medicine_prices` |
 | Tiền phải trả của 1 hóa đơn dịch vụ | `quantity × unit_price × (1 + vat_rate) − discount_amount` | VIEW `v_service_invoice_amounts` |
 | Tiền phải trả của 1 hóa đơn thuốc | `SUM(quantity × unit_price × (1 + vat_rate)) − discount_amount` | VIEW `v_medicine_invoice_amounts` |
-| Tổng tiền của một đợt khám | Tổng hóa đơn dịch vụ + hóa đơn thuốc (nếu có) | Tầng ứng dụng (màn hình thu ngân) |
+| Tổng tiền của một đợt khám | Tổng hóa đơn dịch vụ + hóa đơn thuốc (nếu có) | Tầng ứng dụng (màn hình Thu tiền) |
 | Cân nặng hiện tại của thú cưng | `weight_kg` của dòng `vital_signs` mới nhất | Truy vấn |
 | Số năm kinh nghiệm của Bác sĩ | Năm hiện tại − `career_start_year` | Tầng ứng dụng |
 | Đánh giá chỉ số xét nghiệm | `LOW` / `NORMAL` / `HIGH` so với `min/max_value_snapshot` | Tầng ứng dụng |

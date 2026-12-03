@@ -67,7 +67,7 @@
   | `$U_TIEN` | `bs_tien` | VETERINARIAN | P101 | Bác sĩ Nguyễn Văn Tiến – có `veterinarian_profiles` (CCHN-HN-0102) |
   | `$U_AN` | `bs_an` | VETERINARIAN | P102 | Bác sĩ Trần Bình An |
   | `$U_MAI` | `bs_mai` | VETERINARIAN | P103 | Bác sĩ Lê Thị Mai |
-  | `$U_HOA` | `letan_hoa` | RECEPTIONIST | – | Lễ tân / Thu ngân |
+  | `$U_HOA` | `letan_hoa` | RECEPTIONIST | – | Lễ tân |
   | `$U_MINH` | `ktv_lab_minh` | LAB_TECHNICIAN | P201 | Phòng Xét nghiệm |
   | `$U_DUNG` | `ktv_cdha_dung` | IMAGING_TECHNICIAN | P202 | Phòng CĐHA |
   | `$U_LAN` | `khach_lan` | PET_OWNER | – | Chủ của thú cưng `$PET_LU` "Lu" (Mèo) và `$PET_MILO` "Milo" (Chó) |
@@ -329,7 +329,7 @@
   - Sau commit: `OutboxRelay` gửi `VisitCheckedInEvent`; ca cấp cứu → `QueueIssuerListener` phát phiếu `DOCTOR` `priority = 2` trên Redis. `appointment-service` (consumer, idempotent) chuyển lịch `CONFIRMED → CHECKED_IN` và ghi lịch sử. **Không** gọi Feign để ghi sang `appointment-service`.
 - [ ] **3.2.2** Khách vãng lai (EX-02) dùng cùng endpoint với `appointmentId = null`. Khách đến sau khi lịch đã `NO_SHOW` cũng tiếp nhận như vãng lai (FR-18).
 - [ ] **3.2.3** API Hàng đợi (FR-21, EX-04): `GET /api/v1/clinical/pet-visits/queue` (Lễ tân) trả **danh sách chờ phân công** (Sorted Set `queue:{ngày}:DOCTOR:UNASSIGNED`) và **hàng đợi của từng Bác sĩ** (kèm `waitingCount` = `ZCARD`, `suggestedDoctorId` = Bác sĩ ít phiếu chờ nhất); `GET /api/v1/clinical/pet-visits/my-queue` (Bác sĩ) trả phiếu của chính mình. Thứ tự theo `score` của Sorted Set (Quy chuẩn 9.3, `QueueRedisRepository`); tên thú cưng / chủ nuôi lấy từ Hash phiếu (snapshot).
-- [ ] **3.2.3b** API Thu ngân (FR-55, FR-59): `GET /api/v1/clinical/cashier/pending?section=EXAM_FEE` (ca `WAITING` chưa có phiếu) và `POST /api/v1/clinical/pet-visits/{id}/service-invoices/confirm-payment` (Quy chuẩn 8.3): thu hóa đơn phí khám → `PAID` + outbox `ServiceInvoicePaidEvent` trong cùng giao dịch; `QueueIssuerListener` nhận sự kiện, chạy `issue_ticket.lua` phát **phiếu `DOCTOR`** (số phiếu `INCR` theo ngày, người phát = Thu ngân, chống trùng theo `eventId`) rồi gửi `QueueTicketIssuedEvent`.
+- [ ] **3.2.3b** API thu tiền (FR-55, FR-59): `GET /api/v1/clinical/cashier/pending?section=EXAM_FEE` (ca `WAITING` chưa có phiếu) và `POST /api/v1/clinical/pet-visits/{id}/service-invoices/confirm-payment` (Quy chuẩn 8.3): thu hóa đơn phí khám → `PAID` + outbox `ServiceInvoicePaidEvent` trong cùng giao dịch; `QueueIssuerListener` nhận sự kiện, chạy `issue_ticket.lua` phát **phiếu `DOCTOR`** (số phiếu `INCR` theo ngày, người phát = Lễ tân, chống trùng theo `eventId`) rồi gửi `QueueTicketIssuedEvent`.
 - [ ] **3.2.4** API Hủy tiếp nhận (`POST /api/v1/clinical/pet-visits/{id}/cancel`, body `{"reason": "..."}`, EX-03): `WAITING → CANCELLED`, **lý do ghi vào `pet_visit_status_histories.notes`** (không có cột `cancel_reason`); phiếu `WAITING` → `CANCELLED`; dịch vụ khám → `CANCELLED`; hóa đơn phí khám chưa thu → `CANCELLED`, **đã thu → giữ `PAID`** (không hoàn).
 - [ ] **3.2.5** Consumer `VisitCheckedInEvent` trong `appointment-service`: idempotent, retry 3 lần rồi vào DLQ.
 
@@ -346,7 +346,7 @@
 >    - Sau ≤ 1 giây: `SELECT status FROM pet_clinic_appointment_db.appointments WHERE id = 1;` → `CHECKED_IN`, kèm 1 dòng lịch sử `CONFIRMED → CHECKED_IN` (user 5).
 > 3. Gọi check-in lần nữa cho thú cưng 1 → `409`, mã lỗi `CLIN_1306`.
 > 4. Check-in vãng lai cho chó Milo (dùng ở Task 3.3 và 3.7): body `{"petId": "'$PET_MILO'", "appointmentId": null, "isEmergency": false, "reasonForVisit": "Ngứa, rụng lông"}` → ca `$VISIT_2` `WAITING`, hóa đơn phí khám `$INV_2` `PENDING`; `GET /api/v1/clinical/cashier/pending?section=EXAM_FEE` trả cả hai ca.
-> 5. Thu phí khám (Lễ tân kiêm Thu ngân):
+> 5. Thu phí khám (Lễ tân):
 >    ```bash
 >    curl -X POST http://localhost:8080/api/v1/clinical/pet-visits/$VISIT_1/service-invoices/confirm-payment \
 >      -H "Authorization: Bearer $TOKEN_REC" -H "Content-Type: application/json" -d '{"invoiceIds": ["'$INV_1'"]}'
@@ -519,7 +519,7 @@
 
 ### Task 3.9: Thu tiền Hóa đơn Dịch vụ & Hoàn tất Ca khám (`clinical-service`)
 - **Người thực hiện:** Lưu Minh Hiển (Phụ trách FR-55, FR-56, FR-57, FR-58, FR-59, FR-60, UC-34, UC-35, BR-27, BR-28, EX-14)
-- **Mục tiêu:** Thu ngân thu các hóa đơn dịch vụ còn lại khi chốt ca (chủ yếu dịch vụ làm tại phòng; phí khám, XN, CĐHA đã thu ở Task 3.2, 3.4); khi mọi hóa đơn dịch vụ `PAID` / `CANCELLED` / `REFUNDED`, ca `COMPLETED` **trong cùng giao dịch cục bộ** (T10). Không phụ thuộc việc mua thuốc.
+- **Mục tiêu:** Lễ tân thu các hóa đơn dịch vụ còn lại khi chốt ca (chủ yếu dịch vụ làm tại phòng; phí khám, XN, CĐHA đã thu ở Task 3.2, 3.4); khi mọi hóa đơn dịch vụ `PAID` / `CANCELLED` / `REFUNDED`, ca `COMPLETED` **trong cùng giao dịch cục bộ** (T10). Không phụ thuộc việc mua thuốc.
 - [ ] **3.9.1** API Bảng kê (`GET /api/v1/clinical/pet-visits/{id}/service-invoices`): danh sách hóa đơn + số tiền từ VIEW `v_service_invoice_amounts`, tổng cần thu = tổng các hóa đơn `PENDING`. Danh sách ca chờ thu cuối ca: `GET /api/v1/clinical/cashier/pending?section=FINAL` (ca `WAITING_PAYMENT`) và `GET /api/v1/clinical/pet-visits/with-debt` (ca `COMPLETED` còn hóa đơn `PENDING`).
 - [ ] **3.9.2** API Giảm giá (`POST /api/v1/clinical/service-invoices/{id}/discount`, body `{"discountAmount": 30000}`): `discountAmount ≤ quantity × unit_price × (1 + vat_rate)` của **chính hóa đơn đó** (`BILL_1402`, EX-14).
 - [ ] **3.9.3** API Xác nhận thanh toán (`POST /api/v1/clinical/pet-visits/{id}/service-invoices/confirm-payment`, body `{"invoiceIds": [...]}`, Quy chuẩn 8.3): dịch vụ thuộc nhóm thu trước (`service_categories.requires_prepayment`) thu được bất cứ lúc nào (phiếu phát qua `ServiceInvoicePaidEvent`); dịch vụ làm tại phòng chỉ thu khi ca `WAITING_PAYMENT` hoặc `COMPLETED` có công nợ (`BILL_1409`); hóa đơn `PAID`, `paid_at`, `cashier_id`; mọi `invoiceIds` phải thuộc ca (`BILL_1401`), đang `PENDING` (`BILL_1403` nếu đã thu, `BILL_1408` nếu đã hủy); `@Version` chống thu trùng (`SYS_1005`); nếu hết hóa đơn `PENDING` và ca `WAITING_PAYMENT` → `COMPLETED` + lịch sử; outbox `ServiceInvoicePaidEvent`, `VisitCompletedEvent` (reporting ghi doanh thu, notification). Không lưu phương thức thanh toán (FR-57).
@@ -581,7 +581,7 @@
 - **Người thực hiện:** Lưu Minh Hiển (Phụ trách FR-56, FR-61, FR-62, UC-36, BR-26, BR-31, BR-32, EX-14, EX-19)
 - **Mục tiêu:** Chốt ca có đơn thuốc thì quầy thuốc tự có hóa đơn nháp; khách mua thì sửa số lượng và thu, mua ngoài thì hủy.
 - [ ] **4.3.1** Listener `billing.prescription-created` (Quy chuẩn 8.2 `createDraft`, `IdempotentConsumer`): tạo `medicine_invoices` `PENDING` (mã `MINV-YYYY-XXXX`, snapshot khách / thú cưng / Bác sĩ) + một dòng mỗi thuốc (`prescribed_quantity` = `quantity` = số kê, giá từ `medicine_prices` hiện hành); đã có hóa đơn `PENDING` (chốt lại sau T14) thì dựng lại dòng; đã `PAID` / `CANCELLED` thì chỉ ghi log.
-- [ ] **4.3.2** `GET /api/v1/billing/medicine-invoices?visitId=` cho màn hình Thu ngân.
+- [ ] **4.3.2** `GET /api/v1/billing/medicine-invoices?visitId=` cho màn hình Thu tiền.
 - [ ] **4.3.3** `PUT /api/v1/billing/medicine-invoices/{id}/items` (Quy chuẩn 8.2 `updateItems`): chỉ khi `PENDING` (`BILL_1403` / `BILL_1408`); `quantity = 0` để bỏ dòng; `quantity ≤` tồn kho (`PHARM_1406`), được khác số kê; còn ít nhất 1 dòng; kiểm tra lại giảm giá (`BILL_1402`).
 - [ ] **4.3.4** `POST /api/v1/billing/medicine-invoices/{id}/cancel` (khách mua ngoài): `PENDING → CANCELLED`, kho không đổi; in đơn thuốc `GET /api/v1/clinical/pet-visits/{id}/prescription/print`.
 
@@ -639,7 +639,7 @@
 - [ ] **5.1.2** Listener `AppointmentBookedEvent`, `AppointmentStatusChangedEvent`, `AppointmentNoShowEvent` → Email / thông báo Portal cho chủ nuôi.
 - [ ] **5.1.3** Listener (mỗi listener một queue, `IdempotentConsumer` với các sự kiện gửi mail) `VisitCheckedInEvent` (mục chờ thu phí khám), `QueueTicketIssuedEvent` (làm mới hàng đợi Bác sĩ / Lab / CĐHA, gửi số phiếu cho chủ nuôi), `PatientCalledEvent` → màn hình gọi số ở sảnh.
 - [ ] **5.1.4** Listener `ParaclinicalResultsReadyEvent` → huy hiệu "Có kết quả" và làm mới hàng đợi trên `/topic/doctor/{doctorId}`.
-- [ ] **5.1.5** Listener `VisitCompletedEvent`, `MedicineInvoicePaidEvent` → gửi phiếu thu / hóa đơn thuốc điện tử; `PrescriptionCreatedEvent` → mục "Hóa đơn thuốc nháp" trên màn hình Thu ngân; `MedicineLowStockEvent` → cảnh báo `/topic/admin`; `UserStatusChangedEvent` (Bác sĩ bị khóa) → cảnh báo Lễ tân chuyển hàng đợi (EX-17).
+- [ ] **5.1.5** Listener `VisitCompletedEvent`, `MedicineInvoicePaidEvent` → gửi phiếu thu / hóa đơn thuốc điện tử; `PrescriptionCreatedEvent` → mục "Hóa đơn thuốc nháp" trên màn hình Thu tiền; `MedicineLowStockEvent` → cảnh báo `/topic/admin`; `UserStatusChangedEvent` (Bác sĩ bị khóa) → cảnh báo Lễ tân chuyển hàng đợi (EX-17).
 
 > **Hướng dẫn Kiểm thử Task 5.1:**
 > 1. Kết nối WebSocket `ws://localhost:8080/ws`, subscribe `/topic/doctor/$U_TIEN`.
@@ -676,7 +676,7 @@
 - [ ] **5.3.2** Tiếp đón Lễ tân: lịch hẹn trong ngày, nút Check-in một chạm (chọn Bác sĩ theo gợi ý), tiếp nhận vãng lai, **bảng điều phối**: mục chờ thu phí khám + danh sách chờ phân công + một cột hàng đợi (phiếu) cho mỗi Bác sĩ (trạng thái, số phiếu chờ, phiếu cấp cứu), nút Xếp / Chuyển / Gỡ phân công luôn dùng được.
 - [ ] **5.3.3** Bệnh án Bác sĩ 2 Pha: GĐ 1 (thêm lần đo sinh hiệu, bệnh sử, kết quả khám, chẩn đoán sơ bộ, dịch vụ tại phòng, chỉ định CLS) → kết quả Lab / CĐHA tô màu Vàng / Xanh / Đỏ → đơn thuốc (cảnh báo tồn kho) → chốt ca; màn hình hàng đợi của Bác sĩ với số phiếu, giờ gọi và nút "Gọi" / "Bắt đầu" trên từng phiếu (phím tắt "Gọi số tiếp theo"); nút mở lại hồ sơ.
 - [ ] **5.3.4** Hàng đợi Cận lâm sàng: chỉ hiện phiếu đã nộp tiền; nút "Gọi" / "Gọi lại" trên từng phiếu (phím tắt "Gọi số tiếp theo"), bắt đầu cả phiếu, "Đã lấy mẫu", form nhập chỉ số theo gói, form CĐHA multipart, huy hiệu liên phòng.
-- [ ] **5.3.5** Thu ngân: 3 mục (chờ thu phí khám / chờ thu tiền CLS / chờ thanh toán cuối ca), bảng kê hóa đơn dịch vụ (giảm giá từng hóa đơn, xác nhận thanh toán, **in phiếu số thứ tự**, in phiếu thu, thu công nợ, hoàn tiền) và màn hình **Hóa đơn thuốc nháp** (tự có khi Bác sĩ chốt ca có đơn; sửa số lượng khách mua, xác nhận thanh toán & xuất thuốc, hoặc hủy nháp và in đơn cho khách mua ngoài).
+- [ ] **5.3.5** Thu tiền (Lễ tân): 3 mục (chờ thu phí khám / chờ thu tiền CLS / chờ thanh toán cuối ca), bảng kê hóa đơn dịch vụ (giảm giá từng hóa đơn, xác nhận thanh toán, **in phiếu số thứ tự**, in phiếu thu, thu công nợ, hoàn tiền) và màn hình **Hóa đơn thuốc nháp** (tự có khi Bác sĩ chốt ca có đơn; sửa số lượng khách mua, xác nhận thanh toán & xuất thuốc, hoặc hủy nháp và in đơn cho khách mua ngoài).
 - [ ] **5.3.6** Quản trị (ADMIN): tạo nhân viên kèm hồ sơ chuyên môn Bác sĩ, gán nhiều vai trò, khóa / ngừng; đổi giá dịch vụ / thuốc theo ngày hiệu lực và xem lịch sử giá; màn hình báo cáo đọc `/api/v1/reports/**`.
 
 > **Hướng dẫn Kiểm thử Task 5.3:**
@@ -695,8 +695,8 @@
 - [ ] **5.4.5** Bước 5: Bác sĩ bấm "Bắt đầu" (phiếu `IN_SERVICE`), cân 4,6 kg, đo 39,2°C, chỉ định CBC + X-quang (2 hóa đơn 250.000 và 180.000) → ca `WAITING_RESULTS`, Bác sĩ `AVAILABLE`; phòng Lab / CĐHA **chưa thấy** ca.
 - [ ] **5.4.6** Bước 6: Khách nộp 430.000 → in phiếu **Xét nghiệm số 001** và **CĐHA số 001**; KTV Lab gọi, lấy mẫu, bấm "Đã lấy mẫu", nhập 4 chỉ số → KTV CĐHA gọi, chụp X-quang, nhập kết luận và tải ảnh.
 - [ ] **5.4.7** Bước 7: Ca `RESULTS_READY`, hệ thống phát **phiếu ưu tiên** cho Bác sĩ Tiến (không thu tiền) → Bác sĩ "Gọi số tiếp theo", bấm "Bắt đầu GĐ 2", cho tẩy giun tại phòng (50.000, làm ngay không thu trước), kê 10 viên Clavamox, ghi chẩn đoán xác định, chốt chuyên môn → `WAITING_PAYMENT`; quầy thuốc tự có **hóa đơn thuốc nháp** 10 viên.
-- [ ] **5.4.8** Bước 8: Thu ngân xác nhận thanh toán **hóa đơn tẩy giun 50.000đ** (3 hóa đơn còn lại đã thu trước, tổng dịch vụ 580.000đ) → **ca khám `COMPLETED` ngay**, dữ liệu vào lịch sử bệnh án.
-- [ ] **5.4.9** Bước 9 (tùy chọn): Khách mua thuốc tại phòng khám → Thu ngân mở hóa đơn nháp **157.500đ** (10 × 15.000 × 1,05) → xác nhận thanh toán & xuất thuốc → hóa đơn thuốc `PAID`, `medicine_stocks` Clavamox 200 → 190, có dòng `EXPORT_SALE -10`. *(Biến thể: khách mua ngoài → hủy hóa đơn nháp (`CANCELLED`), in đơn thuốc, kho không đổi, ca vẫn `COMPLETED`.)*
+- [ ] **5.4.8** Bước 8: Lễ tân xác nhận thanh toán **hóa đơn tẩy giun 50.000đ** (3 hóa đơn còn lại đã thu trước, tổng dịch vụ 580.000đ) → **ca khám `COMPLETED` ngay**, dữ liệu vào lịch sử bệnh án.
+- [ ] **5.4.9** Bước 9 (tùy chọn): Khách mua thuốc tại phòng khám → Lễ tân mở hóa đơn nháp **157.500đ** (10 × 15.000 × 1,05) → xác nhận thanh toán & xuất thuốc → hóa đơn thuốc `PAID`, `medicine_stocks` Clavamox 200 → 190, có dòng `EXPORT_SALE -10`. *(Biến thể: khách mua ngoài → hủy hóa đơn nháp (`CANCELLED`), in đơn thuốc, kho không đổi, ca vẫn `COMPLETED`.)*
 - [ ] **5.4.10** Bước 10: ADMIN mở báo cáo ngày → dịch vụ 580.000, thuốc 157.500 (khớp hai VIEW); `queue_ticket_histories` có đủ 5 phiếu `DONE` của ca.
 
 > **Hướng dẫn Kiểm thử Task 5.4:**
@@ -722,7 +722,7 @@
 - [ ] **5.5.12 [EX-12]** Chốt ca khi thiếu chẩn đoán → `400 CLIN_1307`.
 - [ ] **5.5.13 [EX-13]** Kê vượt tồn kho → lưu đơn thành công kèm `stockWarnings` (không chặn).
 - [ ] **5.5.14 [EX-14]** Giảm giá vượt số tiền của một hóa đơn (dịch vụ hoặc thuốc) → `400 BILL_1402`.
-- [ ] **5.5.15 [EX-15]** Thiếu kho đúng lúc xác nhận bán thuốc → `409 PHARM_1406`, rollback toàn bộ, hóa đơn thuốc giữ `PENDING`, tồn kho không đổi; Thu ngân sửa hóa đơn (giảm số lượng) rồi xác nhận lại thành công, hoặc hủy để khách mua ngoài.
+- [ ] **5.5.15 [EX-15]** Thiếu kho đúng lúc xác nhận bán thuốc → `409 PHARM_1406`, rollback toàn bộ, hóa đơn thuốc giữ `PENDING`, tồn kho không đổi; Lễ tân sửa hóa đơn (giảm số lượng) rồi xác nhận lại thành công, hoặc hủy để khách mua ngoài.
 - [ ] **5.5.16 [EX-16]** Bán trùng: sự kiện `PrescriptionCreatedEvent` gửi lại không tạo hóa đơn thứ hai (`medicine_invoices.prescription_id` UNIQUE); xác nhận lại hóa đơn đã `PAID` → `409 BILL_1403`; bấm đúp đồng thời → một lần thành công, lần kia `409 SYS_1005`.
 - [ ] **5.5.17 [EX-17]** Khóa `bs_mai` khi hàng đợi của bác sĩ còn 2 phiếu → `UserStatusChangedEvent` → clinical gắn cờ hàng đợi, Lễ tân nhận cảnh báo; xếp ca mới cho `bs_mai` → `409 CLIN_1316`; Lễ tân chuyển 2 phiếu sang `bs_an` (giữ số, giữ `score`); `bs_mai` đăng nhập → `401 AUTH_1107`.
 - [ ] **5.5.18 [EX-18]** Dừng RabbitMQ (`docker stop rabbitmq`), thu phí khám một ca → `200 OK`, hóa đơn `PAID`, dòng outbox giữ `PENDING`, chưa có phiếu; bật lại → trong vài giây có phiếu, đúng một phiếu. Dừng Redis → API hàng đợi trả `503 CLIN_1318`, check-in / thu tiền vẫn chạy; bật lại → `QueueReconcileJob` phát bù phiếu còn thiếu; xóa sạch Redis (`FLUSHALL`) rồi chạy `QueueRebuildJob` → hàng đợi dựng lại từ CSDL đúng thứ tự.

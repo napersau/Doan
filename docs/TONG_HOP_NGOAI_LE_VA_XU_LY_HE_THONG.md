@@ -40,15 +40,15 @@
 | **EX-05** | Lễ tân xếp ca mới vào hàng đợi Bác sĩ đang có ca vừa có kết quả | Điều phối | hàng đợi Redis của phiếu, `priority` | Ca mới: phiếu `priority = 0`<br>Ca có kết quả: phiếu `priority = 1` | Không chặn Lễ tân. Ca có kết quả được phát phiếu ưu tiên (sau ca cấp cứu) nên vẫn được gọi trước ca mới. |
 | **EX-06** | Khách vắng mặt khi gọi vào phòng Xét nghiệm / CĐHA | Cận lâm sàng | `lastCalledAt` / `calledCount` của phiếu (Redis) | Phiếu giữ `WAITING`, dịch vụ giữ `PENDING`; không đổi thứ tự, không ghi lịch sử | Gọi 2–3 lần không vào $\rightarrow$ KTV bấm "Gọi" ở phiếu khác; phiếu vắng giữ nguyên vị trí; khách quay lại thì "Gọi lại". Thông báo qua ứng dụng. |
 | **EX-07** | Khách quay lại sau khi vắng mặt ở phòng máy | Cận lâm sàng | trạng thái phiếu (Redis)<br>`visit_service_details.status` | Phiếu `WAITING` $\rightarrow$ `IN_SERVICE`<br>`PENDING` $\rightarrow$ `IN_PROGRESS` | KTV bấm "Gọi lại" ở đúng phiếu đó rồi "Bắt đầu"; hệ thống không theo dõi việc khách quay lại. |
-| **EX-08** | Hủy 1 trong các dịch vụ cận lâm sàng (khách không nộp tiền / xin hủy, hoặc phòng khám không làm được) | Thu ngân / Cận lâm sàng | `visit_service_details.status`<br>`service_invoices.payment_status`<br>phiếu Redis, `queue_ticket_histories`<br>`pet_visits.status` | `PENDING` $\rightarrow$ `CANCELLED`<br>Hóa đơn: `PENDING` $\rightarrow$ `CANCELLED` / giữ `PAID` / `PAID` $\rightarrow$ `REFUNDED`<br>`WAITING_RESULTS` $\rightarrow$ `RESULTS_READY` | Chưa nộp tiền → hủy dịch vụ và hóa đơn. Đã nộp mà khách tự hủy → **không hoàn**. Đã nộp mà phòng khám không làm được → hoàn tiền (`REFUNDED`). Dịch vụ rời phiếu; nếu các dịch vụ còn lại đã xong thì ca chuyển sang có kết quả. |
+| **EX-08** | Hủy 1 trong các dịch vụ cận lâm sàng (khách không nộp tiền / xin hủy, hoặc phòng khám không làm được) | Lễ tân / Cận lâm sàng | `visit_service_details.status`<br>`service_invoices.payment_status`<br>phiếu Redis, `queue_ticket_histories`<br>`pet_visits.status` | `PENDING` $\rightarrow$ `CANCELLED`<br>Hóa đơn: `PENDING` $\rightarrow$ `CANCELLED` / giữ `PAID` / `PAID` $\rightarrow$ `REFUNDED`<br>`WAITING_RESULTS` $\rightarrow$ `RESULTS_READY` | Chưa nộp tiền → hủy dịch vụ và hóa đơn. Đã nộp mà khách tự hủy → **không hoàn**. Đã nộp mà phòng khám không làm được → hoàn tiền (`REFUNDED`). Dịch vụ rời phiếu; nếu các dịch vụ còn lại đã xong thì ca chuyển sang có kết quả. |
 | **EX-09** | CĐHA gọi số đúng lúc thú cưng đang lấy máu | Điều phối liên phòng | `visit_service_detail_histories.action` (dòng Lab: `START_PROCESSING` / `SAMPLE_COLLECTED`) | Dịch vụ CĐHA giữ `PENDING` | Hiện huy hiệu `[Đang lấy máu bên phòng Lab]` khi Lab chưa bấm "Đã lấy mẫu"; Bác sĩ CĐHA "Gọi" ca khác, thú cưng sang thì "Gọi lại". |
 | **EX-10** | Bác sĩ gọi số nhưng khách chưa vào phòng (GĐ 1 hoặc GĐ 2) | Khám / Tái khám GĐ 2 | `lastCalledAt` / `calledCount` của phiếu (Redis) | Phiếu giữ `WAITING`; đợt khám giữ `WAITING` / `RESULTS_READY`; thứ tự không đổi | Gọi 2–3 lần không vào $\rightarrow$ Bác sĩ bấm "Gọi" phiếu khác trong hàng đợi; phiếu vắng giữ nguyên vị trí; khách quay lại thì "Gọi lại". Không có bước chuyển trạng thái (bỏ T13). |
 | **EX-11** | Khách bỏ về hẳn không quay lại đọc kết quả | CLS / Hội chẩn GĐ 2 | `pet_visits.status`<br>`visit_service_details.status`<br>`service_invoices.payment_status`<br>trạng thái phiếu (Redis) | `RESULTS_READY` / `WAITING_RESULTS` $\rightarrow$ `COMPLETED` (T08 / T12)<br>Dịch vụ chưa làm $\rightarrow$ `CANCELLED`<br>Phiếu `WAITING` $\rightarrow$ `CANCELLED` | "Đóng ca / Khách bỏ về": lưu vĩnh viễn kết quả, **không tạo hóa đơn mới, không hoàn tiền**; hóa đơn đã làm mà chưa thu (ca cấp cứu) giữ `PENDING` làm công nợ. |
 | **EX-12** | Bấm chốt đợt khám khi chưa nhập đủ thông tin | Kê đơn / Chốt ca | *Validation chặn lại* | Không đổi trạng thái | Yêu cầu nhập `diagnosis` (và cân nặng, thân nhiệt; hoàn tất / hủy dịch vụ tại phòng) trước khi chuyển sang thanh toán. |
 | **EX-13** | Số lượng thuốc kê vượt quá tồn kho hiện tại | Kê đơn | *Cảnh báo, không chặn* | Đơn thuốc vẫn được lưu | Cảnh báo kho không đủ; Bác sĩ giữ nguyên (khách mua ngoài) hoặc đổi thuốc. |
 | **EX-14** | Nhập tiền giảm giá vượt quá số tiền của hóa đơn | Thanh toán | *Validation chặn lại* (`service_invoices.discount_amount`, `medicine_invoices.discount_amount`) | Không cập nhật giảm giá | Giảm giá nhập trên **từng hóa đơn**, phải ≤ số tiền trước giảm của chính hóa đơn đó. |
-| **EX-15** | Tồn kho thực tế bị thiếu tại thời điểm bán thuốc | Bán thuốc | *Database Transaction Rollback* (`medicines`, `inventory_transactions`, `medicine_invoices`) | Hóa đơn thuốc giữ `PENDING` | Rollback toàn bộ; Thu ngân sửa hóa đơn thuốc đang `PENDING` (giảm số lượng / bỏ thuốc thiếu) hoặc hủy để khách mua ngoài. Không phát sinh hoàn tiền. |
-| **EX-16** | Cố tình bán / xuất kho lặp lại cho một đơn thuốc | Quầy Thu ngân / Tủ thuốc | `medicine_invoices.prescription_id` (UNIQUE)<br>`medicine_invoices.payment_status`, `version` | Đã `PAID` $\rightarrow$ Chặn lại | Mỗi đơn thuốc chỉ có 1 hóa đơn thuốc (kể cả đã hủy); hóa đơn đã `PAID` không xác nhận lại được. |
+| **EX-15** | Tồn kho thực tế bị thiếu tại thời điểm bán thuốc | Bán thuốc | *Database Transaction Rollback* (`medicines`, `inventory_transactions`, `medicine_invoices`) | Hóa đơn thuốc giữ `PENDING` | Rollback toàn bộ; Lễ tân sửa hóa đơn thuốc đang `PENDING` (giảm số lượng / bỏ thuốc thiếu) hoặc hủy để khách mua ngoài. Không phát sinh hoàn tiền. |
+| **EX-16** | Cố tình bán / xuất kho lặp lại cho một đơn thuốc | Quầy Lễ tân / Tủ thuốc | `medicine_invoices.prescription_id` (UNIQUE)<br>`medicine_invoices.payment_status`, `version` | Đã `PAID` $\rightarrow$ Chặn lại | Mỗi đơn thuốc chỉ có 1 hóa đơn thuốc (kể cả đã hủy); hóa đơn đã `PAID` không xác nhận lại được. |
 | **EX-17** | Bác sĩ bị khóa / nghỉ việc khi còn ca đang chờ | Quản trị / Điều phối | `users.status`, `outbox_events`, `pet_visits.doctor_id`, `processed_events`, phiếu Redis | Phiếu của Bác sĩ $\rightarrow$ `UNASSIGNED` | Sự kiện `UserStatusChangedEvent`; phân công mới kiểm tra Bác sĩ `ACTIVE` qua Feign (`CLIN_1316`); không xóa cứng tài khoản |
 | **EX-18** | RabbitMQ / Redis gián đoạn ngay sau khi thu tiền | Thanh toán / Hàng đợi | `outbox_events.status`, phiếu Redis | Hóa đơn `PAID`, phiếu phát sau khi hồi phục | Transactional Outbox gửi lại; phiếu xếp theo thời điểm thu tiền; `QueueRebuildJob` |
 | **EX-19** | Một sự kiện được nhận hai lần | Mọi listener | `processed_events`, `medicine_invoices.prescription_id`, `revenue_facts` | Không đổi ở lần thứ hai | Idempotent theo `eventId`; khóa `UNIQUE`; khóa chống trùng Redis |
@@ -80,7 +80,7 @@
 - **Biến động CSDL:**
   - Bảng `pet_visits`: `appointment_id = NULL`, `status = 'WAITING'`, `checked_in_at = CURRENT_TIMESTAMP`, `receptionist_id` = Lễ tân tiếp đón, `doctor_id` = Bác sĩ được chọn (hoặc `NULL` nếu chưa xếp).
   - Bảng `visit_service_details` + `service_invoices`: dịch vụ khám `PENDING` + hóa đơn phí khám `PENDING`; khi thu xong hóa đơn → `PAID`.
-  - Phiếu (Redis; kết thúc thì ghi `queue_ticket_histories`): khi phí khám `PAID`, sự kiện `ServiceInvoicePaidEvent` (outbox) làm hệ thống phát phiếu `DOCTOR` trên Redis (`WAITING`, `priority = 0`, số phiếu tiếp theo trong ngày, người phát = Thu ngân) ngay sau khi thu.
+  - Phiếu (Redis; kết thúc thì ghi `queue_ticket_histories`): khi phí khám `PAID`, sự kiện `ServiceInvoicePaidEvent` (outbox) làm hệ thống phát phiếu `DOCTOR` trên Redis (`WAITING`, `priority = 0`, số phiếu tiếp theo trong ngày, người phát = Lễ tân) ngay sau khi thu.
   - Bảng `pet_visit_status_histories`: Ghi 01 dòng (`from_status = NULL`, `to_status = 'WAITING'`).
 
 ### EX-03: Khách hàng tự ý bỏ về khi đang ngồi chờ ở sảnh
@@ -148,9 +148,9 @@
 ### EX-08: Hủy 1 trong các dịch vụ cận lâm sàng giữa chừng
 - **Bối cảnh thực tế:** Bác sĩ chỉ định cả Xét nghiệm máu và Siêu âm bụng. Có 3 tình huống: (a) ra quầy, chủ nuôi chỉ đủ tiền làm xét nghiệm máu, không nộp tiền siêu âm; (b) đã nộp đủ, lấy máu xong nhưng khi sang phòng CĐHA thú cưng quá hoảng loạn nên chủ nuôi xin không siêu âm nữa; (c) đã nộp tiền nhưng máy siêu âm hỏng, phòng khám không làm được.
 - **Cơ chế xử lý nghiệp vụ:**
-  - (a) Thu ngân chỉ thu hóa đơn xét nghiệm máu → hệ thống phát phiếu phòng Xét nghiệm; dòng siêu âm vẫn "chờ nộp tiền" (chưa vào hàng đợi CĐHA). Thu ngân (hoặc Bác sĩ) chọn *"Hủy dịch vụ"* trên dòng siêu âm, nhập lý do: dịch vụ và hóa đơn siêu âm → `CANCELLED`.
+  - (a) Lễ tân chỉ thu hóa đơn xét nghiệm máu → hệ thống phát phiếu phòng Xét nghiệm; dòng siêu âm vẫn "chờ nộp tiền" (chưa vào hàng đợi CĐHA). Lễ tân (hoặc Bác sĩ) chọn *"Hủy dịch vụ"* trên dòng siêu âm, nhập lý do: dịch vụ và hóa đơn siêu âm → `CANCELLED`.
   - (b) Bác sĩ CĐHA chọn *"Hủy dịch vụ"* trên phiếu, chọn lý do "Khách xin hủy": dịch vụ → `CANCELLED`, hóa đơn **giữ `PAID`, không hoàn tiền** (khách tự hủy).
-  - (c) Bác sĩ CĐHA chọn lý do "Phòng khám không thực hiện được": dịch vụ → `CANCELLED`, hóa đơn `PAID` → `REFUNDED`; Thu ngân trả lại tiền siêu âm cho khách.
+  - (c) Bác sĩ CĐHA chọn lý do "Phòng khám không thực hiện được": dịch vụ → `CANCELLED`, hóa đơn `PAID` → `REFUNDED`; Lễ tân trả lại tiền siêu âm cho khách.
   - Trong **cùng một giao dịch** MySQL: dịch vụ và hóa đơn đổi trạng thái (kèm outbox `ServiceInvoiceRefundedEvent` ở trường hợp (c)); sau commit, dịch vụ rời phiếu CĐHA trên Redis; phiếu không còn dịch vụ nào chờ thì → `CANCELLED` (ghi lịch sử phiếu).
   - Hệ thống kiểm tra: tất cả dịch vụ cận lâm sàng còn lại của ca đều đã `COMPLETED` hoặc `CANCELLED` $\rightarrow$ ca tự động chuyển sang `RESULTS_READY` (T06) để Bác sĩ khám chính hội chẩn dựa trên kết quả xét nghiệm máu.
 - **Biến động CSDL:**
@@ -220,8 +220,8 @@
 
 ## 6. PHÂN HỆ 5: THANH TOÁN HÓA ĐƠN & BÁN THUỐC THEO ĐƠN
 
-### EX-14: Thu ngân nhập số tiền giảm giá lớn hơn số tiền của hóa đơn
-- **Bối cảnh thực tế:** Hóa đơn dịch vụ Siêu âm bụng có số tiền 300,000 VNĐ (đã gồm VAT) nhưng Thu ngân gõ nhầm số tiền giảm giá thành 350,000 VNĐ.
+### EX-14: Lễ tân nhập số tiền giảm giá lớn hơn số tiền của hóa đơn
+- **Bối cảnh thực tế:** Hóa đơn dịch vụ Siêu âm bụng có số tiền 300,000 VNĐ (đã gồm VAT) nhưng Lễ tân gõ nhầm số tiền giảm giá thành 350,000 VNĐ.
 - **Cơ chế xử lý nghiệp vụ:**
   - Giảm giá được nhập **trên từng hóa đơn** (từng hóa đơn dịch vụ, hoặc hóa đơn thuốc), không nhập một lần cho cả ca.
   - Điều kiện kiểm tra:
@@ -231,16 +231,16 @@
 - **Biến động CSDL:** Không cập nhật `discount_amount`; hóa đơn giữ nguyên trạng thái `PENDING`. CSDL có thêm ràng buộc `CHECK (discount_amount >= 0)`.
 
 ### EX-15: Tồn kho thực tế bị thiếu hụt tại thời điểm bán thuốc (Race Condition)
-- **Bối cảnh thực tế:** Lúc Thu ngân lập hóa đơn thuốc thì thuốc còn 2 lọ. Trong lúc khách đi lấy tiền, một quầy khác đã bán 2 lọ đó cho khách khác. Đến khi Thu ngân bấm *"Xác nhận thanh toán & Xuất thuốc"* thì kho đã hết.
+- **Bối cảnh thực tế:** Lúc Lễ tân lập hóa đơn thuốc thì thuốc còn 2 lọ. Trong lúc khách đi lấy tiền, một quầy khác đã bán 2 lọ đó cho khách khác. Đến khi Lễ tân bấm *"Xác nhận thanh toán & Xuất thuốc"* thì kho đã hết.
 - **Cơ chế xử lý nghiệp vụ (Database Transaction Rollback):**
   - Hệ thống thực thi việc bán thuốc trong **một giao dịch an toàn** (`@Transactional`, `billing-pharmacy-service`). Với mỗi dòng thuốc:
     - `UPDATE medicine_stocks SET quantity_on_hand = quantity_on_hand - :qty WHERE medicine_id = :id AND quantity_on_hand >= :qty`.
     - Nếu câu lệnh ảnh hưởng 0 dòng $\rightarrow$ thiếu hàng $\rightarrow$ kích hoạt `Rollback` toàn bộ giao dịch.
   - Hiển thị thông báo: *"Thuốc [Tên thuốc] hiện không đủ tồn kho. Vui lòng giảm số lượng hoặc bỏ thuốc này khỏi hóa đơn"*.
-  - Thu ngân xử lý theo lựa chọn của khách:
+  - Lễ tân xử lý theo lựa chọn của khách:
     - **Sửa hóa đơn thuốc đang `PENDING`** (`PUT /api/v1/billing/medicine-invoices/{id}/items`): giảm số lượng hoặc bỏ dòng thuốc thiếu, giữ nguyên snapshot giá của các dòng còn lại, kiểm tra lại giảm giá (EX-14), rồi xác nhận lại. Không lập hóa đơn mới, vì `prescription_id` là `UNIQUE`.
     - Hoặc hủy hóa đơn thuốc để khách mua ngoài theo đơn in. Hủy là thao tác kết thúc: đơn thuốc này không lập lại hóa đơn thuốc.
-  - **Không phát sinh hoàn tiền thuốc:** hóa đơn thuốc chưa từng ở trạng thái `PAID`, tiền dịch vụ nằm ở hóa đơn khác và đợt khám đã `COMPLETED` độc lập. Thu ngân chỉ thu theo số tiền mới hoặc trả lại khoản tiền thuốc vừa nhận.
+  - **Không phát sinh hoàn tiền thuốc:** hóa đơn thuốc chưa từng ở trạng thái `PAID`, tiền dịch vụ nằm ở hóa đơn khác và đợt khám đã `COMPLETED` độc lập. Lễ tân chỉ thu theo số tiền mới hoặc trả lại khoản tiền thuốc vừa nhận.
 - **Biến động CSDL:**
   - Bảng `medicine_stocks`: Cột `quantity_on_hand` giữ nguyên, không bị trừ âm (thêm lớp bảo vệ `CHECK (quantity_on_hand >= 0)`).
   - Bảng `medicine_invoices`: `payment_status` giữ nguyên `'PENDING'`.
@@ -271,11 +271,11 @@ Nhóm ngoại lệ này trả lời trực tiếp nhận xét #1, #2, #4 của G
 - **Biến động CSDL:** `users.status` (auth); `outbox_events`; `pet_visits.doctor_id` = `NULL` cho ca `WAITING` (clinical); `processed_events`; Redis: phiếu chuyển Sorted Set.
 
 ### EX-18: RabbitMQ hoặc Redis gián đoạn ngay sau khi thu tiền
-- **Bối cảnh thực tế:** Thu ngân xác nhận thu phí khám lúc 08:15:03; đúng lúc đó RabbitMQ khởi động lại (hoặc Redis mất kết nối 20 giây).
+- **Bối cảnh thực tế:** Lễ tân xác nhận thu phí khám lúc 08:15:03; đúng lúc đó RabbitMQ khởi động lại (hoặc Redis mất kết nối 20 giây).
 - **Cơ chế xử lý nghiệp vụ:**
   - Giao dịch thu tiền chỉ ghi MySQL: hóa đơn `PAID` + dòng `outbox_events` (`ServiceInvoicePaidEvent`, `PENDING`) cùng commit, nên thu tiền **vẫn thành công**, in phiếu thu bình thường.
   - `OutboxRelay` gửi lỗi thì tăng `attempt_count`, thử lại với thời gian chờ tăng dần cho tới khi RabbitMQ xác nhận. Nếu Redis lỗi, listener phát phiếu ném ngoại lệ, RabbitMQ thử lại (rồi vào DLQ nếu quá số lần).
-  - Khi hệ thống hồi phục, phiếu được phát với `score` theo **thời điểm thu tiền** (`paidAt` trong sự kiện), nên khách không bị tụt hạng. Màn hình Thu ngân hiện "Đang cấp số thứ tự…" cho tới khi có phiếu.
+  - Khi hệ thống hồi phục, phiếu được phát với `score` theo **thời điểm thu tiền** (`paidAt` trong sự kiện), nên khách không bị tụt hạng. Màn hình Thu tiền hiện "Đang cấp số thứ tự…" cho tới khi có phiếu.
   - Mất hẳn dữ liệu Redis: `QueueRebuildJob` dựng lại toàn bộ hàng đợi từ MySQL (ca `WAITING` đã thu phí khám, ca `RESULTS_READY`, dịch vụ CLS `PENDING` đã thu).
 - **Biến động CSDL:** `outbox_events.status`: `PENDING` → `PUBLISHED` (hoặc `FAILED` sau 10 lần, Quản trị viên gửi lại). Không có dữ liệu nghiệp vụ nào bị mất hay ghi hai lần.
 
@@ -292,7 +292,7 @@ Nhóm ngoại lệ này trả lời trực tiếp nhận xét #1, #2, #4 của G
 - **Cơ chế xử lý nghiệp vụ:**
   - Đổi giá = đóng dòng `service_prices` đang mở (`effective_to = 10:00`) và thêm dòng mới; không sửa số tiền của dòng cũ (BR-38). Thời điểm hiệu lực mới phải sau thời điểm bắt đầu của giá đang áp dụng (`BILL_1410`).
   - Hóa đơn dịch vụ đã chụp `unit_price = 200.000` lúc chỉ định nên khách vẫn trả 200.000 đ; chỉ định mới từ 10:00 dùng 220.000 đ.
-  - Hóa đơn thuốc nháp được cập nhật theo giá hiện hành **một lần khi Thu ngân xác nhận thu** (giá thuốc chốt lúc bán, BR-26); màn hình báo nếu giá đã khác lúc tạo nháp.
+  - Hóa đơn thuốc nháp được cập nhật theo giá hiện hành **một lần khi Lễ tân xác nhận thu** (giá thuốc chốt lúc bán, BR-26); màn hình báo nếu giá đã khác lúc tạo nháp.
   - Báo cáo vẫn biết giá niêm yết của từng giai đoạn nhờ lịch sử giá.
 - **Biến động CSDL:** `service_prices` / `medicine_prices`: 1 dòng được đóng, 1 dòng mới; `service_invoices` không đổi; `medicine_invoice_items.unit_price` cập nhật khi thu.
 
