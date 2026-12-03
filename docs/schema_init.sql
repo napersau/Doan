@@ -221,7 +221,7 @@ CREATE INDEX idx_outbox_pending ON outbox_events(status, next_attempt_at, id);
 INSERT INTO roles (code, name, description, is_system) VALUES
 ('ADMIN', 'Quản trị viên', 'Toàn quyền cấu hình hệ thống, quản lý danh mục, bảng giá và xem báo cáo', TRUE),
 ('VETERINARIAN', 'Bác sĩ thú y khám chính', 'Khám lâm sàng, chỉ định cận lâm sàng, chẩn đoán xác định và kê đơn', TRUE),
-('RECEPTIONIST', 'Lễ tân / Thu ngân', 'Tiếp đón, phân công bác sĩ, thu ngân và bán thuốc', TRUE),
+('RECEPTIONIST', 'Lễ tân', 'Tiếp đón, phân công bác sĩ, thu tiền và bán thuốc', TRUE),
 ('LAB_TECHNICIAN', 'Bác sĩ / KTV Xét nghiệm', 'Tiếp nhận mẫu bệnh phẩm, phân tích và nhập chỉ số kết quả', TRUE),
 ('IMAGING_TECHNICIAN', 'Bác sĩ / KTV Chẩn đoán hình ảnh', 'Siêu âm, chụp X-quang, tải tệp ảnh và kết luận hình thái học', TRUE),
 ('PET_OWNER', 'Chủ thú cưng', 'Đặt lịch trực tuyến, theo dõi hồ sơ bệnh án và đơn thuốc', TRUE);
@@ -935,7 +935,7 @@ CREATE INDEX idx_mi_cashier ON medicine_invoices(cashier_id);
 -- 44. MEDICINE_INVOICE_ITEMS (DÒNG THUỐC TRÊN HÓA ĐƠN - TRỎ THẲNG MEDICINES)
 -- prescribed_quantity: số lượng kê lấy từ sự kiện (giá trị, không phải khóa ngoại), chỉ để đối chiếu.
 -- quantity: số lượng khách mua, được nhiều hơn / ít hơn / bằng số kê nhưng không vượt tồn kho (BR-32);
---           Thu ngân sửa trước khi thu, bỏ dòng = xóa dòng.
+--           Lễ tân sửa trước khi thu, bỏ dòng = xóa dòng.
 -- unit_price, vat_rate: snapshot từ medicine_prices đang hiệu lực lúc thu tiền.
 CREATE TABLE IF NOT EXISTS medicine_invoice_items (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

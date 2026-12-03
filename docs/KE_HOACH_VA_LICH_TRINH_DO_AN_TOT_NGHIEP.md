@@ -195,7 +195,7 @@
     * Nghiên cứu và thiết kế Kiến trúc hệ thống Microservices: Phân rã 5 service nghiệp vụ + 2 service hạ tầng (Gateway, Eureka), cơ chế giao tiếp OpenFeign / RabbitMQ.
     * Hoàn thiện tài liệu kiến trúc: `THIET_KE_KIEN_TRUC_MICROSERVICES.md`.
   - **Vũ Hồng Linh:**
-    * Hoàn thành 100% bản thiết kế giao diện UI/UX trên Figma: Màn hình Portal khách hàng, Màn hình Tiếp đón Lễ tân, Màn hình Bệnh án Bác sĩ 2 pha, Màn hình KTV Lab, Màn hình KTV CĐHA, Màn hình Thu ngân (hóa đơn dịch vụ & bán thuốc theo đơn), Màn hình Quản trị Admin.
+    * Hoàn thành 100% bản thiết kế giao diện UI/UX trên Figma: Màn hình Portal khách hàng, Màn hình Tiếp đón Lễ tân, Màn hình Bệnh án Bác sĩ 2 pha, Màn hình KTV Lab, Màn hình KTV CĐHA, Màn hình Thu tiền (hóa đơn dịch vụ & bán thuốc theo đơn), Màn hình Quản trị Admin.
 - **Kết quả đầu ra (Deliverables):**
   - File hoàn chỉnh: `THIET_KE_CO_SO_DU_LIEU_ERD.md`, `DANH_SACH_KIEU_ENUM_HE_THONG.md`, `schema_init.sql`.
   - File hoàn chỉnh: `THIET_KE_KIEN_TRUC_MICROSERVICES.md`.
@@ -300,7 +300,7 @@
     * Phối hợp với Hiển hoàn thiện phần Thiết kế Kiến trúc và CSDL trong **Chương 3 Báo cáo**.
   - **Vũ Hồng Linh:**
     * Cắt và ghép API các màn hình tài chính & dược:
-      - Màn hình Thu ngân – Hóa đơn dịch vụ: Bảng kê từng hóa đơn dịch vụ, giảm giá từng hóa đơn, xác nhận thanh toán, in phiếu thu, danh sách công nợ.
+      - Màn hình Thu tiền – Hóa đơn dịch vụ: Bảng kê từng hóa đơn dịch vụ, giảm giá từng hóa đơn, xác nhận thanh toán, in phiếu thu, danh sách công nợ.
       - Màn hình Bán thuốc theo đơn: Chọn thuốc / số lượng khách mua (số kê chỉ tham khảo; không vượt tồn kho), lập hóa đơn thuốc, xác nhận thanh toán & xuất thuốc, in đơn cho khách mua ngoài.
       - Màn hình Quản trị kho dược (Admin): Danh sách thuốc, nhập kho, kiểm kê tồn kho, cảnh báo thuốc sắp hết.
       - Tích hợp WebSocket client: Nhận chuông và popup thông báo thời gian thực.
@@ -319,7 +319,7 @@
       - **Khởi:** `JwtAuthenticationFilter` ở Gateway luôn xóa `X-User-Id` / `X-User-Roles` từ client rồi gắn lại từ JWT, sai / hết hạn token trả 401 `SYS_1002` ngay tại Gateway, CORS chỉ ở Gateway, không định tuyến `/internal/**`; ổn định `docker-compose.yml` (healthcheck, Gateway khởi động sau cùng, JVM chạy UTC, `mem_limit`).
       - **Hiển:** kiểm thử tranh chấp đồng thời với MySQL thật: EX-15 (thiếu kho), EX-16 (thu trùng đồng thời), đặt khung giờ cuối cùng đồng thời, `RESULTS_READY` khi hủy một trong hai dịch vụ CLS và khi hai KTV hoàn tất cùng lúc.
     * **Cập nhật bộ tài liệu thiết kế lên v3.0 theo góp ý GVHD:** ERD (hóa đơn riêng cho từng dịch vụ, hóa đơn thuốc tùy chọn, bỏ thuộc tính dẫn xuất), State Machine, Activity, Use Case, Ngoại lệ, FR/NFR, Mô tả nghiệp vụ, Kiến trúc, Quy chuẩn Backend, Lộ trình & Kế hoạch; điều chỉnh mã nguồn tương ứng.
-    * **Kiểm thử luồng nghiệp vụ chính (Happy Path Testing):** Khách đặt lịch $\rightarrow$ Lễ tân check-in $\rightarrow$ Phân công Bác sĩ $\rightarrow$ Bác sĩ khám & chỉ định $\rightarrow$ Lab & CĐHA trả kết quả $\rightarrow$ Bác sĩ kê đơn & chốt ca $\rightarrow$ Thu ngân thu tiền hóa đơn dịch vụ (ca `COMPLETED`) $\rightarrow$ (tùy chọn) Bán thuốc theo đơn.
+    * **Kiểm thử luồng nghiệp vụ chính (Happy Path Testing):** Khách đặt lịch $\rightarrow$ Lễ tân check-in $\rightarrow$ Phân công Bác sĩ $\rightarrow$ Bác sĩ khám & chỉ định $\rightarrow$ Lab & CĐHA trả kết quả $\rightarrow$ Bác sĩ kê đơn & chốt ca $\rightarrow$ Lễ tân thu tiền hóa đơn dịch vụ (ca `COMPLETED`) $\rightarrow$ (tùy chọn) Bán thuốc theo đơn.
     * **Kiểm thử các tình huống ngoại lệ (Edge Cases Testing):**
       - Test khách vắng mặt khi được gọi tại phòng khám hoặc phòng CLS $\rightarrow$ Bấm "Gọi" ở ca khác $\rightarrow$ ca vắng giữ nguyên vị trí; khách quay lại thì "Gọi lại".
       - Test khách xin hủy dịch vụ chụp X-quang giữa chừng $\rightarrow$ Hóa đơn X-quang chuyển `CANCELLED`, chỉ còn thu hóa đơn khám và xét nghiệm máu.
@@ -342,9 +342,9 @@
 - **Công việc chi tiết từng ngày:**
   - **Ngày 16/11 – 17/11 (Cập nhật theo góp ý GVHD lần 2):**
     * Hiển, Khởi cập nhật 15 tài liệu thiết kế theo nghiệp vụ mới: khách **nộp phí khám xong mới được phát phiếu vào hàng đợi Bác sĩ**; dịch vụ làm tại phòng (tiêm vắc-xin…) làm ngay, thu khi chốt ca; **Xét nghiệm / CĐHA nộp tiền xong mới được phát phiếu vào hàng đợi phòng**; tách hàng đợi khỏi hồ sơ khám thành bảng `queue_tickets` (+ `queue_ticket_items`); phí khám không hoàn, chỉ hoàn khi phòng khám không làm được dịch vụ đã thu.
-    * Hiển điều chỉnh `clinical-service`: phát phiếu khi thu tiền xong (`TicketIssuer`, `QueueTicketService`), gọi số theo phiếu, API thu ngân 3 mục (`EXAM_FEE` / `PARACLINIC` / `FINAL`).
+    * Hiển điều chỉnh `clinical-service`: phát phiếu khi thu tiền xong (`TicketIssuer`, `QueueTicketService`), gọi số theo phiếu, API thu tiền 3 mục (`EXAM_FEE` / `PARACLINIC` / `FINAL`).
     * Khởi thêm bảng `queue_tickets` + `queue_ticket_items` vào `schema_init.sql`; `QueueTicketIssuedEvent`, `PatientCalledEvent` → `notification-service` đẩy thông báo gọi số.
-    * Linh điều chỉnh màn hình Thu ngân, hàng đợi Bác sĩ / Lab / CĐHA theo phiếu.
+    * Linh điều chỉnh màn hình Thu tiền, hàng đợi Bác sĩ / Lab / CĐHA theo phiếu.
   - **Ngày 18/11 (Cập nhật theo nhận xét chi tiết của GVHD – tài liệu v4.0):**
     * Khởi phân tích Notes của GVHD (6 rủi ro) và các góp ý bổ sung, cập nhật 15 tài liệu lên v4.0: khóa UUIDv7 (`BINARY(16)`), `BIGINT` chỉ cho dữ liệu nhiều – đơn giản; tách `users` / `user_roles` / `user_profiles` / `staff_profiles` / `veterinarian_profiles` / `pet_owner_profiles`; bảng danh mục thay ENUM cứng; dịch vụ và thuốc tách thông tin – giá (`service_prices`, `medicine_prices` có lịch sử) – tồn kho (`medicine_stocks`); tách `pet_visits` / `vital_signs` / `medical_records`; đơn thuốc chuyển về `clinical-service`, hóa đơn thuốc nháp tạo từ `PrescriptionCreatedEvent`, bỏ liên kết `prescription_item` ↔ `medicine_invoice_item`; hàng đợi chuyển sang **Redis** (MySQL chỉ lưu lịch sử phiếu); **Transactional Outbox** + consumer idempotent; thêm **`reporting-service`** (CQRS) cho báo cáo; tệp ảnh lưu `file_key` + URL ký tạm. Lược đồ: **52 bảng, 40 khóa ngoại, 4 VIEW**; thêm EX-17 → EX-20, NFR-09, NFR-10, BR-37 → BR-41.
     * Việc còn lại sau khi GVHD xác nhận: cập nhật mã nguồn theo lược đồ v4.0 (Lộ trình Task 1.2, 1.3.5, 2.4, 3.x, 4.x, 4.5) và Chương 3 Báo cáo.
@@ -419,7 +419,7 @@ gantt
     section TUẦN 11: SPRINT 3 - BILLING & STOCK (02/11 - 08/11)
     Thu tiền HĐ dịch vụ & Bán thuốc · Trừ kho nguyên tử (Hiển) :done, t11_1, 2026-11-02, 2026-11-07
     notification-service · WebSocket STOMP · Email (Khởi) :done, t11_2, 2026-11-02, 2026-11-06
-    UI Thu ngân · Bán thuốc · Kho dược (Linh) :done, t11_3, 2026-11-03, 2026-11-08
+    UI Thu tiền · Bán thuốc · Kho dược (Linh) :done, t11_3, 2026-11-03, 2026-11-08
     Viết Báo cáo Chương 3 (Hiển + Khởi) :done, t11_4, 2026-11-04, 2026-11-08
 
     section TUẦN 12: SPRINT 4 - INTEGRATION & REPORT (09/11 - 15/11)
@@ -430,7 +430,7 @@ gantt
     Viết Báo cáo Chương 4 · 5 & Soát lỗi (Nhóm) :done, t12_3, 2026-11-10, 2026-11-15
 
     section TUẦN 13: VỀ ĐÍCH & NGHIỆM THU GVHD (16/11 - 20/11)
-    Phiếu xếp hàng - phát phiếu, thu ngân 3 mục (Hiển) :done, t13_0a, 2026-11-16, 2026-11-17
+    Phiếu xếp hàng - phát phiếu, thu tiền 3 mục (Hiển) :done, t13_0a, 2026-11-16, 2026-11-17
     Phiếu xếp hàng - bảng phiếu, thông báo gọi số (Khởi) :done, t13_0b, 2026-11-16, 2026-11-17
     Tài liệu v4.0 theo nhận xét chi tiết GVHD (Khởi) :active, t13_v4, 2026-11-18, 2026-11-19
     Thiết kế Slide Thuyết trình (Linh) :active, t13_1, 2026-11-16, 2026-11-18

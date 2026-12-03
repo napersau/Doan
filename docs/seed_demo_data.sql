@@ -61,7 +61,7 @@ INSERT INTO staff_profiles (user_id, employee_code, position_title, department, 
 (@u_bs_tien, 'NV0002', 'Bác sĩ thú y', 'Khám bệnh', 'P101', '2026-01-02'),
 (@u_bs_an, 'NV0003', 'Bác sĩ thú y', 'Khám bệnh', 'P102', '2026-01-02'),
 (@u_bs_mai, 'NV0004', 'Bác sĩ thú y', 'Khám bệnh', 'P103', '2026-01-02'),
-(@u_letan_hoa, 'NV0005', 'Lễ tân / Thu ngân', 'Tiếp đón', NULL, '2026-01-02'),
+(@u_letan_hoa, 'NV0005', 'Lễ tân', 'Tiếp đón', NULL, '2026-01-02'),
 (@u_ktv_lab_minh, 'NV0006', 'KTV xét nghiệm', 'Xét nghiệm', 'P201', '2026-01-02'),
 (@u_ktv_cdha_dung, 'NV0007', 'KTV chẩn đoán hình ảnh', 'Chẩn đoán hình ảnh', 'P202', '2026-01-02');
 -- Hồ sơ chuyên môn của Bác sĩ (bắt buộc với vai trò VETERINARIAN)
