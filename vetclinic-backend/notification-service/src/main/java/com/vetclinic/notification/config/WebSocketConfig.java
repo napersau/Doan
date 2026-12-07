@@ -25,7 +25,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final String[] allowedOriginPatterns;
     private final JwtTokenVerifier tokenVerifier;
 
-    public WebSocketConfig(@Value("${vetclinic.websocket.allowed-origin-patterns:http://localhost:5173}") String[] allowedOriginPatterns,
+    public WebSocketConfig(@Value("${vetclinic.websocket.allowed-origin-patterns:http://localhost:3000}") String[] allowedOriginPatterns,
                            JwtTokenVerifier tokenVerifier) {
         this.allowedOriginPatterns = allowedOriginPatterns;
         this.tokenVerifier = tokenVerifier;

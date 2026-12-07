@@ -228,8 +228,14 @@ services:
     environment:
       <<: *spring-env
       JWT_SECRET: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}   # kiểm tra JWT trong STOMP CONNECT
-      MAIL_HOST: mailpit
-      MAIL_PORT: "1025"
+      # Mặc định gửi vào Mailpit (SMTP giả để demo). Muốn gửi thư thật: đặt MAIL_* trong .env (xem .env.example)
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@vetclinic.local}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
     depends_on:
       service-registry:
         condition: service_healthy

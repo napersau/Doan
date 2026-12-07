@@ -35,6 +35,9 @@ spring:
     properties:
       mail:
         smtp:
+          auth: ${MAIL_SMTP_AUTH:false}            # Gmail / SMTP thật: true; Mailpit: false
+          starttls:
+            enable: ${MAIL_STARTTLS:false}         # cổng 587: true
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
@@ -44,7 +47,7 @@ vetclinic:
     public-paths:
       - /ws/**                      # JWT được kiểm tra trong STOMP CONNECT (StompAuthChannelInterceptor), không phải ở HTTP
   websocket:
-    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   notification:
     jwt-secret: ${JWT_SECRET}       # cùng khóa với auth-service và Gateway, tối thiểu 32 byte
     mail-from: ${MAIL_FROM:no-reply@vetclinic.local}
