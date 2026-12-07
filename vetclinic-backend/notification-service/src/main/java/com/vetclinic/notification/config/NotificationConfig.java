@@ -11,6 +11,6 @@ public class NotificationConfig {
     /** Mọi mốc thời gian của thông báo đi qua Clock này (JVM chạy UTC; múi giờ phòng khám chỉ dùng khi hiển thị). */
     @Bean
     public Clock notificationClock(NotificationProperties properties) {
-        return Clock.system(properties.zoneId());
+        return Clock.system(properties.getZoneId());
     }
 }

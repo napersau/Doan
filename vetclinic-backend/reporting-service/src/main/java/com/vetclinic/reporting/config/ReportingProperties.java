@@ -14,7 +14,7 @@ public record ReportingProperties(String zone) {
         }
     }
 
-    public ZoneId zoneId() {
+    public ZoneId getZoneId() {
         return ZoneId.of(zone);
     }
 }

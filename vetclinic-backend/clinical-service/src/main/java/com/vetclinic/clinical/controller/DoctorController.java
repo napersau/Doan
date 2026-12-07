@@ -25,14 +25,14 @@ public class DoctorController {
     /** Bảng điều phối của Lễ tân: trạng thái BUSY / AVAILABLE của từng Bác sĩ. */
     @GetMapping("/status")
     @PreAuthorize("hasAnyRole('RECEPTIONIST','ADMIN')")
-    public ResponseEntity<ApiResponse<List<DoctorStatusResponse>>> board() {
-        return ResponseEntity.ok(ApiResponse.success(doctorStatusService.board()));
+    public ResponseEntity<ApiResponse<List<DoctorStatusResponse>>> getStatusBoard() {
+        return ResponseEntity.ok(ApiResponse.success(doctorStatusService.getStatusBoard()));
     }
 
     /** Ca của Bác sĩ đang đăng nhập: chờ vào phòng, đang khám, chờ tái khám, xếp theo thứ tự hàng đợi. */
     @GetMapping("/me/visits")
     @PreAuthorize("hasRole('VETERINARIAN')")
-    public ResponseEntity<ApiResponse<List<VisitResponse>>> myVisits() {
-        return ResponseEntity.ok(ApiResponse.success(visitService.myVisits()));
+    public ResponseEntity<ApiResponse<List<VisitResponse>>> getMyVisits() {
+        return ResponseEntity.ok(ApiResponse.success(visitService.getMyVisits()));
     }
 }

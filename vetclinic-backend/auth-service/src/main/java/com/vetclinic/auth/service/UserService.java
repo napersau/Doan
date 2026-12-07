@@ -21,7 +21,7 @@ public interface UserService {
     // --- Người dùng hiện tại ---
     UserResponse getMe();
 
-    UserResponse updateMe(UpdateProfileRequest request);
+    UserResponse updateMyProfile(UpdateProfileRequest request);
 
     /** Đổi mật khẩu và thu hồi mọi Refresh Token (đăng xuất khỏi tất cả thiết bị). */
     void changePassword(ChangePasswordRequest request);

@@ -11,6 +11,6 @@ public class BillingConfig {
     /** Mọi phép tính "bây giờ / năm hiện tại" theo giờ phòng khám đi qua Clock này (JVM chạy UTC, xem TimeZones). */
     @Bean
     public Clock billingClock(BillingProperties properties) {
-        return Clock.system(properties.zoneId());
+        return Clock.system(properties.getZoneId());
     }
 }

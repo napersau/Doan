@@ -25,13 +25,13 @@ public class NotificationDispatcher {
     private final SimpMessagingTemplate messagingTemplate;
     private final NotificationHistory history;
 
-    public void toUser(UUID userId, NotificationMessage message) {
+    public void sendToUser(UUID userId, NotificationMessage message) {
         history.addForUser(userId, message);
         messagingTemplate.convertAndSendToUser(String.valueOf(userId), USER_DESTINATION, message);
         log.debug("Thông báo {} -> người dùng {}", message.type(), userId);
     }
 
-    public void toRole(RoleCode role, NotificationMessage message) {
+    public void sendToRole(RoleCode role, NotificationMessage message) {
         history.addForRole(role, message);
         messagingTemplate.convertAndSend(ROLE_DESTINATION_PREFIX + role.name(), message);
         log.debug("Thông báo {} -> vai trò {}", message.type(), role);

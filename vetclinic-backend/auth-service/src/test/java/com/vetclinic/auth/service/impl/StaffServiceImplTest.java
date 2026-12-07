@@ -79,7 +79,7 @@ class StaffServiceImplTest {
         for (RoleCode code : RoleCode.values()) {
             lenient().when(roleRepository.findByCode(code)).thenReturn(Optional.of(role(code)));
         }
-        lenient().when(staffProfileRepository.nextEmployeeNumber()).thenReturn(8L);
+        lenient().when(staffProfileRepository.fetchNextEmployeeNumber()).thenReturn(8L);
     }
 
     private static UUID uid(long n) {
@@ -142,7 +142,7 @@ class StaffServiceImplTest {
         assertThat(staff.getVetProfile().getSpecialty()).isEqualTo("Nội khoa");
         assertThat(response.roomNumber()).isEqualTo("P05");
         assertThat(response.vetProfile()).isNotNull();
-        verify(events).profileUpdated(user);
+        verify(events).publishProfileUpdated(user);
     }
 
     @Test
@@ -150,7 +150,7 @@ class StaffServiceImplTest {
         assertError(ErrorCode.VET_PROFILE_REQUIRED, () -> service.create(createRequest(Set.of(RoleCode.VETERINARIAN), "P05", null)));
 
         verify(userRepository, never()).saveAndFlush(any());
-        verify(events, never()).profileUpdated(any());
+        verify(events, never()).publishProfileUpdated(any());
     }
 
     @Test
@@ -216,7 +216,7 @@ class StaffServiceImplTest {
         assertThat(doctor.getStaffProfile().getRoomNumber()).isEqualTo("P02");
         assertThat(doctor.getStaffProfile().getPositionTitle()).isEqualTo("Trưởng khoa");
         assertThat(response.roomNumber()).isEqualTo("P02");
-        verify(events).profileUpdated(doctor);
+        verify(events).publishProfileUpdated(doctor);
     }
 
     @Test
@@ -228,7 +228,7 @@ class StaffServiceImplTest {
 
         assertThat(doctor.getStaffProfile().getEmploymentType()).isEqualTo(com.vetclinic.auth.constant.EmploymentType.PART_TIME);
         assertThat(doctor.getStaffProfile().getNotes()).isEqualTo("ghi chú");
-        verify(events, never()).profileUpdated(any());
+        verify(events, never()).publishProfileUpdated(any());
     }
 
     @Test

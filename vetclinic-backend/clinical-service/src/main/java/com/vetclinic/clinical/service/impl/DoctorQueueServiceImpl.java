@@ -36,7 +36,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Không @Transactional ở mức class: board() gọi OpenFeign lấy danh sách Bác sĩ NGOÀI transaction, phần đọc CSDL chạy trong một
+ * Không @Transactional ở mức class: getQueueBoard() gọi OpenFeign lấy danh sách Bác sĩ NGOÀI transaction, phần đọc CSDL chạy trong một
  * transaction chỉ đọc riêng.
  */
 @Service
@@ -63,7 +63,7 @@ public class DoctorQueueServiceImpl implements DoctorQueueService {
     }
 
     @Override
-    public QueueBoardResponse board() {
+    public QueueBoardResponse getQueueBoard() {
         ApiResponse<List<UserSummaryResponse>> response = authClient.getActiveDoctors();
         if (response == null || response.getData() == null) {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
@@ -73,11 +73,11 @@ public class DoctorQueueServiceImpl implements DoctorQueueService {
 
         // Hàng đợi đọc từ Redis (Sorted Set theo score) NGOÀI transaction MySQL: Redis lỗi thì CLIN_1318, không giữ kết nối CSDL
         LocalDate today = LocalDate.now(clock);
-        List<TicketView> unassigned = redis.waitingViews(today, QueueType.DOCTOR, null);
+        List<TicketView> unassigned = redis.findWaitingTickets(today, QueueType.DOCTOR, null);
         Map<UUID, List<TicketView>> byDoctor = new java.util.LinkedHashMap<>();   // giữ nguyên thứ tự phiếu bên trong mỗi Bác sĩ
         List<TicketView> assigned = new ArrayList<>();
         for (UUID doctorId : doctorIds) {
-            List<TicketView> tickets = redis.waitingViews(today, QueueType.DOCTOR, doctorId);
+            List<TicketView> tickets = redis.findWaitingTickets(today, QueueType.DOCTOR, doctorId);
             byDoctor.put(doctorId, tickets);
             assigned.addAll(tickets);
         }
@@ -88,10 +88,10 @@ public class DoctorQueueServiceImpl implements DoctorQueueService {
             // Mục "chờ thu phí khám": ca WAITING còn hóa đơn phí khám PENDING (chưa nộp phí, không phải cấp cứu); đọc từ MySQL nên đúng cả khi Redis
             // chậm / sập. Ca đã nộp phí nhưng phiếu chưa kịp phát (vài trăm ms) tạm không hiện ở đâu, rồi xuất hiện ở hàng đợi.
             List<PetVisit> waitingVisits = visitRepository.findByStatusOrderByIdAsc(VisitStatus.WAITING);
-            Set<UUID> unpaid = support.visitsAwaitingExamFee(waitingVisits);
+            Set<UUID> unpaid = support.findVisitsAwaitingExamFee(waitingVisits);
             List<PetVisit> awaitingPayment = waitingVisits.stream().filter(v -> unpaid.contains(v.getId())).toList();
 
-            Map<UUID, VisitResponse> byVisit = visitsOf(unassigned, assigned, awaitingPayment);
+            Map<UUID, VisitResponse> byVisit = findVisits(unassigned, assigned, awaitingPayment);
 
             List<DoctorQueueResponse> queues = doctors.stream().map(d -> {
                 List<VisitResponse> visits = withTickets(byDoctor.getOrDefault(d.id(), List.of()), byVisit).stream()
@@ -100,13 +100,13 @@ public class DoctorQueueServiceImpl implements DoctorQueueService {
                 return new DoctorQueueResponse(d.id(), d.fullName(), d.roomNumber(), status, visits.size(), visits);
             }).toList();
 
-            return new QueueBoardResponse(withTickets(unassigned, byVisit), queues, suggest(queues),
+            return new QueueBoardResponse(withTickets(unassigned, byVisit), queues, suggestDoctorId(queues),
                     awaitingPayment.stream().map(v -> byVisit.get(v.getId())).toList());
         });
     }
 
     /** Gợi ý Bác sĩ ÍT PHIẾU CHỜ NHẤT; hòa thì ưu tiên Bác sĩ đang rảnh, rồi theo id. Chỉ là gợi ý, Lễ tân quyết định. */
-    static UUID suggest(List<DoctorQueueResponse> queues) {
+    static UUID suggestDoctorId(List<DoctorQueueResponse> queues) {
         return queues.stream()
                 .min(Comparator.comparingInt(DoctorQueueResponse::waitingCount)
                         .thenComparingInt(q -> q.status() == DoctorStatus.BUSY ? 1 : 0)
@@ -115,28 +115,28 @@ public class DoctorQueueServiceImpl implements DoctorQueueService {
     }
 
     @Override
-    public List<VisitResponse> myQueue() {
+    public List<VisitResponse> getMyQueue() {
         UUID doctorId = SecurityUtils.getCurrentUserId();
-        List<TicketView> tickets = redis.waitingViews(LocalDate.now(clock), QueueType.DOCTOR, doctorId);
-        return readTx.execute(s -> withTickets(tickets, visitsOf(tickets, List.of(), List.of())));
+        List<TicketView> tickets = redis.findWaitingTickets(LocalDate.now(clock), QueueType.DOCTOR, doctorId);
+        return readTx.execute(s -> withTickets(tickets, findVisits(tickets, List.of(), List.of())));
     }
 
     // ================================================================== helper
 
-    private Map<UUID, VisitResponse> visitsOf(List<TicketView> a, List<TicketView> b, List<PetVisit> extra) {
+    private Map<UUID, VisitResponse> findVisits(List<TicketView> a, List<TicketView> b, List<PetVisit> extra) {
         Set<UUID> ids = new LinkedHashSet<>();
         a.forEach(t -> ids.add(t.visitId()));
         b.forEach(t -> ids.add(t.visitId()));
         List<PetVisit> visits = new ArrayList<>(ids.isEmpty() ? List.of() : visitRepository.findWithPetByIdIn(ids));
         extra.stream().filter(v -> !ids.contains(v.getId())).forEach(visits::add);
-        return assembler.summaries(visits).stream().collect(Collectors.toMap(VisitResponse::id, Function.identity()));
+        return assembler.toSummaries(visits).stream().collect(Collectors.toMap(VisitResponse::id, Function.identity()));
     }
 
     /** Mỗi phiếu thành một dòng hàng đợi: ca khám kèm số phiếu, mức ưu tiên, giờ gọi gần nhất (giữ thứ tự phiếu). */
     private static List<VisitResponse> withTickets(List<TicketView> tickets, Map<UUID, VisitResponse> byVisit) {
         return tickets.stream()
                 .filter(t -> byVisit.containsKey(t.visitId()))
-                .map(t -> byVisit.get(t.visitId()).withTicket(t.info()))
+                .map(t -> byVisit.get(t.visitId()).withTicket(t.toInfo()))
                 .toList();
     }
 }

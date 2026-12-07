@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** Không @Transactional: board() gọi OpenFeign, các truy vấn đọc tự chạy trong transaction riêng của repository; {@code waitingCount} = ZCARD trên Redis. */
+/** Không @Transactional: getStatusBoard() gọi OpenFeign, các truy vấn đọc tự chạy trong transaction riêng của repository; {@code waitingCount} = ZCARD trên Redis. */
 @Service
 @RequiredArgsConstructor
 public class DoctorStatusServiceImpl implements DoctorStatusService {
@@ -32,13 +32,13 @@ public class DoctorStatusServiceImpl implements DoctorStatusService {
     private final Clock clock;
 
     @Override
-    public DoctorStatus statusOf(UUID doctorId) {
+    public DoctorStatus getStatus(UUID doctorId) {
         return visitRepository.existsByDoctorIdAndStatus(doctorId, VisitStatus.IN_PROGRESS)
                 ? DoctorStatus.BUSY : DoctorStatus.AVAILABLE;
     }
 
     @Override
-    public List<DoctorStatusResponse> board() {
+    public List<DoctorStatusResponse> getStatusBoard() {
         ApiResponse<List<UserSummaryResponse>> response = authClient.getActiveDoctors();
         if (response == null || response.getData() == null) {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
@@ -49,7 +49,7 @@ public class DoctorStatusServiceImpl implements DoctorStatusService {
         return response.getData().stream().map(d -> {
             DoctorStatus status = busy.contains(d.id()) ? DoctorStatus.BUSY : DoctorStatus.AVAILABLE;
             // số phiếu DOCTOR đang chờ của Bác sĩ (ca chưa nộp phí khám không có phiếu nên không tính)
-            int waiting = (int) redis.waitingCount(today, QueueType.DOCTOR, d.id());
+            int waiting = (int) redis.countWaiting(today, QueueType.DOCTOR, d.id());
             return new DoctorStatusResponse(d.id(), d.fullName(), d.roomNumber(), status, waiting);
         }).toList();
     }

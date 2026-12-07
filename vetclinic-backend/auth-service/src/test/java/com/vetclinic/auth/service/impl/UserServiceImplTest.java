@@ -87,7 +87,7 @@ class UserServiceImplTest {
         for (RoleCode code : RoleCode.values()) {
             lenient().when(roleRepository.findByCode(code)).thenReturn(Optional.of(role(code)));
         }
-        lenient().when(petOwnerProfileRepository.nextCustomerNumber()).thenReturn(7L);
+        lenient().when(petOwnerProfileRepository.fetchNextCustomerNumber()).thenReturn(7L);
     }
 
     @AfterEach
@@ -224,7 +224,7 @@ class UserServiceImplTest {
 
         assertThat(doctor.getProfile().getFullName()).isEqualTo("BS Tên Mới");
         assertThat(response.fullName()).isEqualTo("BS Tên Mới");
-        verify(events).profileUpdated(doctor);
+        verify(events).publishProfileUpdated(doctor);
     }
 
     @Test
@@ -236,7 +236,7 @@ class UserServiceImplTest {
         service.updateProfile(uid(7), new UpdateUserProfileRequest(null, null, null, "Số 1 Hà Nội", null, null));
 
         assertThat(doctor.getProfile().getAddress()).isEqualTo("Số 1 Hà Nội");
-        verify(events, never()).profileUpdated(any());
+        verify(events, never()).publishProfileUpdated(any());
     }
 
     @Test
@@ -264,7 +264,7 @@ class UserServiceImplTest {
 
         assertError(ErrorCode.PHONE_NUMBER_ALREADY_EXISTS,
                 () -> service.updateProfile(uid(7), new UpdateUserProfileRequest(null, "0966666661", null, null, null, null)));
-        verify(events, never()).profileUpdated(any());
+        verify(events, never()).publishProfileUpdated(any());
     }
 
     // ================================================================== vai trò
@@ -318,7 +318,7 @@ class UserServiceImplTest {
         service.setRoles(uid(7), Set.of(RoleCode.RECEPTIONIST));
 
         assertThat(doctor.getStaffProfile().getRoomNumber()).isNull();
-        verify(events).profileUpdated(doctor);   // phòng nằm trong snapshot của service khác
+        verify(events).publishProfileUpdated(doctor);   // phòng nằm trong snapshot của service khác
     }
 
     @Test
@@ -330,7 +330,7 @@ class UserServiceImplTest {
         service.setRoles(uid(7), Set.of(RoleCode.IMAGING_TECHNICIAN));
 
         assertThat(tech.getStaffProfile().getRoomNumber()).isEqualTo("LAB01");
-        verify(events, never()).profileUpdated(any());
+        verify(events, never()).publishProfileUpdated(any());
     }
 
     @Test
@@ -360,7 +360,7 @@ class UserServiceImplTest {
         assertThat(doctor.getStatus()).isEqualTo(UserStatus.LOCKED);
         assertThat(response.status()).isEqualTo(UserStatus.LOCKED);
         verify(refreshTokenRepository).revokeAllUserTokens(uid(7));
-        verify(events).statusChanged(doctor, UserStatus.ACTIVE, UserStatus.LOCKED);
+        verify(events).publishStatusChanged(doctor, UserStatus.ACTIVE, UserStatus.LOCKED);
     }
 
     @Test
@@ -374,7 +374,7 @@ class UserServiceImplTest {
 
         assertThat(doctor.getStatus()).isEqualTo(UserStatus.ACTIVE);
         verify(refreshTokenRepository, never()).revokeAllUserTokens(any());
-        verify(events).statusChanged(doctor, UserStatus.LOCKED, UserStatus.ACTIVE);
+        verify(events).publishStatusChanged(doctor, UserStatus.LOCKED, UserStatus.ACTIVE);
     }
 
     @Test
@@ -389,7 +389,7 @@ class UserServiceImplTest {
         assertThat(doctor.getStatus()).isEqualTo(UserStatus.INACTIVE);
         verify(userRepository, never()).delete(any(User.class));
         verify(refreshTokenRepository).revokeAllUserTokens(uid(7));
-        verify(events).statusChanged(doctor, UserStatus.LOCKED, UserStatus.INACTIVE);
+        verify(events).publishStatusChanged(doctor, UserStatus.LOCKED, UserStatus.INACTIVE);
     }
 
     @Test
@@ -403,7 +403,7 @@ class UserServiceImplTest {
 
         doctor.setStatus(UserStatus.INACTIVE);
         assertError(ErrorCode.INVALID_INPUT_DATA, () -> service.lock(uid(7)));
-        verify(events, never()).statusChanged(any(), any(), any());
+        verify(events, never()).publishStatusChanged(any(), any(), any());
         verify(refreshTokenRepository, never()).revokeAllUserTokens(any());
     }
 

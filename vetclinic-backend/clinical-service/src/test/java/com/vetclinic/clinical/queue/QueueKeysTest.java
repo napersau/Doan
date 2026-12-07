@@ -18,31 +18,31 @@ class QueueKeysTest {
 
     @Test
     void keysFollowTheDocumentedLayout() {
-        assertThat(QueueKeys.queue(DAY, QueueType.DOCTOR, DOCTOR)).isEqualTo("queue:20261121:DOCTOR:" + DOCTOR);
-        assertThat(QueueKeys.queue(DAY, QueueType.DOCTOR, null)).isEqualTo("queue:20261121:DOCTOR:UNASSIGNED");
-        assertThat(QueueKeys.queue(DAY, QueueType.LABORATORY, null)).isEqualTo("queue:20261121:LABORATORY:ALL");
-        assertThat(QueueKeys.queue(DAY, QueueType.IMAGING, DOCTOR)).isEqualTo("queue:20261121:IMAGING:ALL");   // phòng XN / CĐHA bỏ qua doctorId
-        assertThat(QueueKeys.seq(DAY, QueueType.IMAGING)).isEqualTo("queue:seq:20261121:IMAGING");
-        assertThat(QueueKeys.dedupe("evt:DOCTOR")).isEqualTo("queue:dedupe:evt:DOCTOR");
-        assertThat(QueueKeys.visit(VISIT)).isEqualTo("queue:visit:" + VISIT);
-        assertThat(QueueKeys.ticket(VISIT)).isEqualTo("ticket:" + VISIT);
-        assertThat(QueueKeys.busy(DOCTOR)).isEqualTo("queue:busy:" + DOCTOR);
-        assertThat(QueueKeys.meta(DAY)).isEqualTo("queue:meta:20261121");
+        assertThat(QueueKeys.buildQueueKey(DAY, QueueType.DOCTOR, DOCTOR)).isEqualTo("queue:20261121:DOCTOR:" + DOCTOR);
+        assertThat(QueueKeys.buildQueueKey(DAY, QueueType.DOCTOR, null)).isEqualTo("queue:20261121:DOCTOR:UNASSIGNED");
+        assertThat(QueueKeys.buildQueueKey(DAY, QueueType.LABORATORY, null)).isEqualTo("queue:20261121:LABORATORY:ALL");
+        assertThat(QueueKeys.buildQueueKey(DAY, QueueType.IMAGING, DOCTOR)).isEqualTo("queue:20261121:IMAGING:ALL");   // phòng XN / CĐHA bỏ qua doctorId
+        assertThat(QueueKeys.buildSequenceKey(DAY, QueueType.IMAGING)).isEqualTo("queue:seq:20261121:IMAGING");
+        assertThat(QueueKeys.buildDedupeKey("evt:DOCTOR")).isEqualTo("queue:dedupe:evt:DOCTOR");
+        assertThat(QueueKeys.buildVisitKey(VISIT)).isEqualTo("queue:visit:" + VISIT);
+        assertThat(QueueKeys.buildTicketKey(VISIT)).isEqualTo("ticket:" + VISIT);
+        assertThat(QueueKeys.buildBusyKey(DOCTOR)).isEqualTo("queue:busy:" + DOCTOR);
+        assertThat(QueueKeys.buildMetaKey(DAY)).isEqualTo("queue:meta:20261121");
     }
 
     @Test
     void scoreMakesPriorityBeatArrivalTimeAndKeepsFifoWithinAPriority() {
         long early = Instant.parse("2026-11-21T01:00:00Z").toEpochMilli();
         long late = Instant.parse("2026-11-21T09:00:00Z").toEpochMilli();
-        assertThat(QueueKeys.score(0, early)).isEqualTo(2 * 10_000_000_000_000L + early);
-        assertThat(QueueKeys.score(2, late)).isLessThan(QueueKeys.score(1, early));     // cấp cứu đến muộn vẫn trước ca có kết quả
-        assertThat(QueueKeys.score(1, late)).isLessThan(QueueKeys.score(0, early));     // ca có kết quả đến muộn vẫn trước ca thường đến sớm
-        assertThat(QueueKeys.score(0, early)).isLessThan(QueueKeys.score(0, late));     // cùng mức: đến trước phục vụ trước
+        assertThat(QueueKeys.calculateScore(0, early)).isEqualTo(2 * 10_000_000_000_000L + early);
+        assertThat(QueueKeys.calculateScore(2, late)).isLessThan(QueueKeys.calculateScore(1, early));     // cấp cứu đến muộn vẫn trước ca có kết quả
+        assertThat(QueueKeys.calculateScore(1, late)).isLessThan(QueueKeys.calculateScore(0, early));     // ca có kết quả đến muộn vẫn trước ca thường đến sớm
+        assertThat(QueueKeys.calculateScore(0, early)).isLessThan(QueueKeys.calculateScore(0, late));     // cùng mức: đến trước phục vụ trước
     }
 
     @Test
     void scoreRejectsAnUnknownPriority() {
-        assertThatThrownBy(() -> QueueKeys.score(3, 1L)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> QueueKeys.score(-1, 1L)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> QueueKeys.calculateScore(3, 1L)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> QueueKeys.calculateScore(-1, 1L)).isInstanceOf(IllegalArgumentException.class);
     }
 }

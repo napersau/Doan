@@ -141,6 +141,6 @@ class OutboxRelayTest {
     @Test
     void cleanupDeletesPublishedRowsOlderThanTheRetention() {
         when(repository.deleteByStatusAndPublishedAtBefore(OutboxStatus.PUBLISHED, NOW.minusSeconds(7 * 24 * 3600))).thenReturn(3);
-        assertThat(relay.cleanup()).isEqualTo(3);
+        assertThat(relay.deletePublishedEvents()).isEqualTo(3);
     }
 }

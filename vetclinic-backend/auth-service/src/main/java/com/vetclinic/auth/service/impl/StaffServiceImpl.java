@@ -45,7 +45,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.vetclinic.auth.service.AccountRules.blankToNull;
+import static com.vetclinic.auth.service.AccountRules.convertBlankToNull;
 import static com.vetclinic.auth.service.AccountRules.hasText;
 import static com.vetclinic.auth.service.AccountRules.requireEncodablePassword;
 
@@ -83,8 +83,8 @@ public class StaffServiceImpl implements StaffService {
 
         String phone = request.phoneNumber().trim();
         String username = hasText(request.username()) ? request.username().trim() : phone;
-        String email = blankToNull(request.email());
-        String citizenId = blankToNull(request.citizenId());
+        String email = convertBlankToNull(request.email());
+        String citizenId = convertBlankToNull(request.citizenId());
         if (userProfileRepository.existsByPhoneNumber(phone)) {
             throw new AppException(ErrorCode.PHONE_NUMBER_ALREADY_EXISTS);
         }
@@ -123,29 +123,29 @@ public class StaffServiceImpl implements StaffService {
                 .fullName(request.fullName().trim())
                 .phoneNumber(phone)
                 .email(email)
-                .address(blankToNull(request.address()))
+                .address(convertBlankToNull(request.address()))
                 .gender(Gender.parse(request.gender()))
                 .dateOfBirth(request.dateOfBirth())
                 .build());
         StaffProfile staff = StaffProfile.builder()
                 .user(user)
-                .employeeCode(String.format("NV%04d", staffProfileRepository.nextEmployeeNumber()))
+                .employeeCode(String.format("NV%04d", staffProfileRepository.fetchNextEmployeeNumber()))
                 .citizenId(citizenId)
                 .positionTitle(hasText(request.positionTitle()) ? request.positionTitle().trim() : primaryRole.getName())
-                .department(hasText(request.department()) ? request.department().trim() : AccountRules.departmentOf(primary))
+                .department(hasText(request.department()) ? request.department().trim() : AccountRules.resolveDepartment(primary))
                 .roomNumber(room)
                 .employmentType(hasText(request.employmentType()) ? EmploymentType.parse(request.employmentType()) : EmploymentType.FULL_TIME)
                 .hireDate(request.hireDate() != null ? request.hireDate() : LocalDate.now(clock.withZone(CLINIC_ZONE)))
-                .emergencyContactName(blankToNull(request.emergencyContactName()))
-                .emergencyContactPhone(blankToNull(request.emergencyContactPhone()))
-                .notes(blankToNull(request.notes()))
+                .emergencyContactName(convertBlankToNull(request.emergencyContactName()))
+                .emergencyContactPhone(convertBlankToNull(request.emergencyContactPhone()))
+                .notes(convertBlankToNull(request.notes()))
                 .build();
         user.setStaffProfile(staff);
         if (request.vetProfile() != null) {
             staff.setVetProfile(toEntity(staff, request.vetProfile()));
         }
         User saved = saveAndFlush(user);
-        events.profileUpdated(saved);   // các service khác lấy tên / phòng của nhân sự mới (snapshot)
+        events.publishProfileUpdated(saved);   // các service khác lấy tên / phòng của nhân sự mới (snapshot)
         log.info("Tạo nhân sự userId={}, vai trò={}, bác sĩ có hồ sơ chuyên môn={}", saved.getId(), roleCodes, request.vetProfile() != null);
         return userMapper.toStaff(saved);
     }
@@ -155,7 +155,7 @@ public class StaffServiceImpl implements StaffService {
     public PageResponse<StaffResponse> search(RoleCode role, UserStatus status, String keyword, int page, int size) {
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 Sort.by(Sort.Direction.DESC, "id"));
-        Page<User> result = userRepository.findAll(UserSpecifications.staff(role, status, keyword), pageable);
+        Page<User> result = userRepository.findAll(UserSpecifications.filterStaff(role, status, keyword), pageable);
         return PageResponse.of(result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
                 result.getTotalPages(), result.isLast(), userMapper::toStaff);
     }
@@ -175,7 +175,7 @@ public class StaffServiceImpl implements StaffService {
 
         if (request.roomNumber() != null) {
             Set<RoleCode> roles = EnumSet.noneOf(RoleCode.class);
-            roles.addAll(UserMapper.rolesOf(user));
+            roles.addAll(UserMapper.extractRoles(user));
             String room = AccountRules.normalizeRoom(request.roomNumber(), roles);
             if (room != null && staffProfileRepository.existsByRoomNumberAndUserIdNot(room, user.getId())) {
                 throw new AppException(ErrorCode.ROOM_NUMBER_ALREADY_ASSIGNED);
@@ -186,7 +186,7 @@ public class StaffServiceImpl implements StaffService {
             staff.setPositionTitle(request.positionTitle().trim());
         }
         if (request.department() != null) {
-            staff.setDepartment(blankToNull(request.department()));
+            staff.setDepartment(convertBlankToNull(request.department()));
         }
         if (hasText(request.employmentType())) {
             staff.setEmploymentType(EmploymentType.parse(request.employmentType()));
@@ -201,24 +201,24 @@ public class StaffServiceImpl implements StaffService {
             throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Ngày nghỉ việc không được trước ngày vào làm");
         }
         if (request.citizenId() != null) {
-            String citizenId = blankToNull(request.citizenId());
+            String citizenId = convertBlankToNull(request.citizenId());
             if (citizenId != null && staffProfileRepository.existsByCitizenIdAndUserIdNot(citizenId, user.getId())) {
                 throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Số CCCD đã tồn tại");
             }
             staff.setCitizenId(citizenId);
         }
         if (request.emergencyContactName() != null) {
-            staff.setEmergencyContactName(blankToNull(request.emergencyContactName()));
+            staff.setEmergencyContactName(convertBlankToNull(request.emergencyContactName()));
         }
         if (request.emergencyContactPhone() != null) {
-            staff.setEmergencyContactPhone(blankToNull(request.emergencyContactPhone()));
+            staff.setEmergencyContactPhone(convertBlankToNull(request.emergencyContactPhone()));
         }
         if (request.notes() != null) {
-            staff.setNotes(blankToNull(request.notes()));
+            staff.setNotes(convertBlankToNull(request.notes()));
         }
         saveAndFlush(user);
         if (!Objects.equals(roomBefore, staff.getRoomNumber())) {
-            events.profileUpdated(user);   // phòng làm việc nằm trong snapshot của service khác
+            events.publishProfileUpdated(user);   // phòng làm việc nằm trong snapshot của service khác
         }
         return userMapper.toStaff(user);
     }
@@ -238,10 +238,10 @@ public class StaffServiceImpl implements StaffService {
             vet.setLicenseIssuedBy(request.licenseIssuedBy().trim());
             vet.setLicenseExpiryDate(request.licenseExpiryDate());
             vet.setAcademicDegree(request.academicDegree().trim());
-            vet.setSpecialty(blankToNull(request.specialty()));
-            vet.setGraduatedFrom(blankToNull(request.graduatedFrom()));
+            vet.setSpecialty(convertBlankToNull(request.specialty()));
+            vet.setGraduatedFrom(convertBlankToNull(request.graduatedFrom()));
             vet.setCareerStartYear(request.careerStartYear());
-            vet.setBiography(blankToNull(request.biography()));
+            vet.setBiography(convertBlankToNull(request.biography()));
         }
         saveAndFlush(user);
         return userMapper.toStaff(user);
@@ -280,10 +280,10 @@ public class StaffServiceImpl implements StaffService {
                 .licenseIssuedBy(request.licenseIssuedBy().trim())
                 .licenseExpiryDate(request.licenseExpiryDate())
                 .academicDegree(request.academicDegree().trim())
-                .specialty(blankToNull(request.specialty()))
-                .graduatedFrom(blankToNull(request.graduatedFrom()))
+                .specialty(convertBlankToNull(request.specialty()))
+                .graduatedFrom(convertBlankToNull(request.graduatedFrom()))
                 .careerStartYear(request.careerStartYear())
-                .biography(blankToNull(request.biography()))
+                .biography(convertBlankToNull(request.biography()))
                 .build();
     }
 

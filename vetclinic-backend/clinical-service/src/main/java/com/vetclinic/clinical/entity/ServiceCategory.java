@@ -57,18 +57,18 @@ public class ServiceCategory {
     @Builder.Default
     private boolean active = true;
 
-    public boolean is(String categoryCode) {
+    public boolean hasCode(String categoryCode) {
         return code.equals(categoryCode);
     }
 
     /** Loại hàng đợi của nhóm; null nếu dịch vụ làm tại phòng. */
-    public QueueType queueTypeOrNull() {
+    public QueueType parseQueueTypeOrNull() {
         return queueType == null ? null : QueueType.valueOf(queueType);
     }
 
     /** Cận lâm sàng: đi qua hàng đợi phòng Xét nghiệm / CĐHA. */
     public boolean isParaclinical() {
-        QueueType type = queueTypeOrNull();
+        QueueType type = parseQueueTypeOrNull();
         return type == QueueType.LABORATORY || type == QueueType.IMAGING;
     }
 

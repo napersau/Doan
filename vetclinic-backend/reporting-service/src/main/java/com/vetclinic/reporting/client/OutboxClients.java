@@ -21,21 +21,21 @@ public final class OutboxClients {
     @FeignClient(name = "auth-service", contextId = "authOutbox", path = "/internal/outbox")
     public interface Auth {
         @GetMapping("/events")
-        ApiResponse<List<OutboxReplayItem>> events(@RequestParam("since") String since, @RequestParam("routingKeys") List<String> routingKeys,
+        ApiResponse<List<OutboxReplayItem>> fetchEvents(@RequestParam("since") String since, @RequestParam("routingKeys") List<String> routingKeys,
                                                    @RequestParam("afterId") long afterId, @RequestParam("limit") int limit);
     }
 
     @FeignClient(name = "clinical-service", contextId = "clinicalOutbox", path = "/internal/outbox")
     public interface Clinical {
         @GetMapping("/events")
-        ApiResponse<List<OutboxReplayItem>> events(@RequestParam("since") String since, @RequestParam("routingKeys") List<String> routingKeys,
+        ApiResponse<List<OutboxReplayItem>> fetchEvents(@RequestParam("since") String since, @RequestParam("routingKeys") List<String> routingKeys,
                                                    @RequestParam("afterId") long afterId, @RequestParam("limit") int limit);
     }
 
     @FeignClient(name = "billing-pharmacy-service", contextId = "billingOutbox", path = "/internal/outbox")
     public interface Billing {
         @GetMapping("/events")
-        ApiResponse<List<OutboxReplayItem>> events(@RequestParam("since") String since, @RequestParam("routingKeys") List<String> routingKeys,
+        ApiResponse<List<OutboxReplayItem>> fetchEvents(@RequestParam("since") String since, @RequestParam("routingKeys") List<String> routingKeys,
                                                    @RequestParam("afterId") long afterId, @RequestParam("limit") int limit);
     }
 }

@@ -46,7 +46,7 @@ public class AppointmentController {
     /** Tình trạng 14 khung giờ của một ngày (Còn N chỗ / Đã kín lịch). CÔNG KHAI: không cần đăng nhập (Portal, FR-13). */
     @GetMapping("/slots")
     @PreAuthorize("permitAll()")
-    public ResponseEntity<ApiResponse<List<SlotAvailabilityResponse>>> slots(
+    public ResponseEntity<ApiResponse<List<SlotAvailabilityResponse>>> getSlots(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ResponseEntity.ok(ApiResponse.success(slotService.getSlots(date)));
     }
@@ -93,7 +93,7 @@ public class AppointmentController {
     /** Audit Trail vòng đời lịch hẹn. */
     @GetMapping("/{id}/history")
     @PreAuthorize("hasAnyRole('RECEPTIONIST','ADMIN')")
-    public ResponseEntity<ApiResponse<List<AppointmentHistoryResponse>>> history(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<List<AppointmentHistoryResponse>>> getHistory(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.success(appointmentService.getHistory(id)));
     }
 
@@ -123,16 +123,16 @@ public class AppointmentController {
     /** EX-01: lễ tân xác nhận khách vắng mặt (ngoài tiến trình quét tự động). */
     @PostMapping("/{id}/no-show")
     @PreAuthorize("hasRole('RECEPTIONIST')")
-    public ResponseEntity<ApiResponse<AppointmentResponse>> noShow(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<AppointmentResponse>> markNoShow(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.success("Đã đánh dấu khách vắng mặt", enricher.enrich(appointmentService.markNoShow(id))));
     }
 
     /** FR-70: thống kê lịch hẹn theo trạng thái và kênh đặt, tỉ lệ bỏ hẹn (NO_SHOW) và tỉ lệ hủy. */
     @GetMapping("/reports/summary")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<AppointmentReportResponse>> report(
+    public ResponseEntity<ApiResponse<AppointmentReportResponse>> getReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
-        return ResponseEntity.ok(ApiResponse.success(reportService.summary(fromDate, toDate)));
+        return ResponseEntity.ok(ApiResponse.success(reportService.getSummary(fromDate, toDate)));
     }
 }

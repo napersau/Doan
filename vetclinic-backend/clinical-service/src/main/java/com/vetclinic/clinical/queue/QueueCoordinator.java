@@ -59,12 +59,12 @@ public class QueueCoordinator {
      * Một đợt khám có tối đa một phiếu DOCTOR cho mỗi giai đoạn: lần đầu (đã nộp phí / cấp cứu) và lần quay lại với kết quả CLS ({@code results = true}).
      * Cùng một khóa cho sự kiện, ca cấp cứu và việc dựng lại / đối soát, nên một phiếu không bao giờ bị phát hai lần dù được nhiều đường cùng kích hoạt.
      */
-    public static String doctorKey(UUID visitId, boolean results) {
+    public static String buildDoctorKey(UUID visitId, boolean results) {
         return "visit:" + visitId + ":DOCTOR:" + (results ? "RESULTS" : "FIRST");
     }
 
     /** Phiếu phòng XN / CĐHA: khóa theo đợt khám + phòng + dịch vụ có id nhỏ nhất của nhóm (nhóm khác nhau của cùng phòng có khóa khác nhau). */
-    public static String roomKey(UUID visitId, QueueType type, java.util.Collection<UUID> detailIds) {
+    public static String buildRoomKey(UUID visitId, QueueType type, java.util.Collection<UUID> detailIds) {
         UUID first = detailIds.stream().min(UUID::compareTo).orElseThrow();
         return "visit:" + visitId + ":" + type.name() + ":" + first;
     }
@@ -72,18 +72,18 @@ public class QueueCoordinator {
     // ================================================================== đọc
 
     /** Phiếu đang mở (chờ hoặc đang phục vụ) của một đợt khám. */
-    public List<TicketView> openTicketsOf(UUID visitId) {
-        return redis.ticketsOf(visitId);
+    public List<TicketView> findOpenTickets(UUID visitId) {
+        return redis.findTickets(visitId);
     }
 
     /** Phiếu DOCTOR còn hiệu lực của đợt khám (chờ hoặc đang phục vụ). */
-    public Optional<TicketView> activeDoctorTicket(UUID visitId) {
-        return openTicketsOf(visitId).stream().filter(t -> t.queueType() == QueueType.DOCTOR).findFirst();
+    public Optional<TicketView> findActiveDoctorTicket(UUID visitId) {
+        return findOpenTickets(visitId).stream().filter(t -> t.queueType() == QueueType.DOCTOR).findFirst();
     }
 
     /** Phiếu phòng XN / CĐHA đang mở chứa dịch vụ này (rỗng nếu dịch vụ chưa có phiếu: khách chưa nộp tiền, hoặc dịch vụ không cần phiếu). */
-    public Optional<TicketView> roomTicketOf(UUID visitId, UUID detailId) {
-        return openTicketsOf(visitId).stream().filter(t -> t.queueType() != QueueType.DOCTOR && t.vsdIds().contains(detailId)).findFirst();
+    public Optional<TicketView> findRoomTicket(UUID visitId, UUID detailId) {
+        return findOpenTickets(visitId).stream().filter(t -> t.queueType() != QueueType.DOCTOR && t.vsdIds().contains(detailId)).findFirst();
     }
 
     // ================================================================== phát phiếu (gọi từ QueueIssuerListener hoặc ca cấp cứu)
@@ -91,7 +91,7 @@ public class QueueCoordinator {
     /** Phát phiếu ngay (không cần giao dịch): gửi QueueTicketIssuedEvent nếu là phiếu mới. */
     public IssuedTicket issue(PetVisit visit, QueueType type, UUID doctorId, int priority, Instant at, UUID issuedBy, List<UUID> vsdIds,
                               String dedupeKey, String roomNumber) {
-        return doIssue(requestOf(visit, type, doctorId, priority, at, issuedBy, vsdIds, dedupeKey, roomNumber), visit.getVisitCode(), visit.getPet().getId());
+        return issueNewTicket(buildIssueRequest(visit, type, doctorId, priority, at, issuedBy, vsdIds, dedupeKey, roomNumber), visit.getVisitCode(), visit.getPet().getId());
     }
 
     /**
@@ -99,13 +99,13 @@ public class QueueCoordinator {
      * được chụp NGAY (trong giao dịch) vì sau commit không còn tải lười được. Lỗi Redis chỉ ghi log (6.3 dựng lại).
      */
     public void issueAfterCommit(PetVisit visit, QueueType type, int priority, Instant at, List<UUID> vsdIds, String dedupeKey) {
-        IssueTicketRequest request = requestOf(visit, type, null, priority, at, null, vsdIds, dedupeKey, null);
+        IssueTicketRequest request = buildIssueRequest(visit, type, null, priority, at, null, vsdIds, dedupeKey, null);
         String visitCode = visit.getVisitCode();
         UUID petId = visit.getPet().getId();
-        afterCommit(() -> doIssue(request, visitCode, petId));
+        runAfterCommit(() -> issueNewTicket(request, visitCode, petId));
     }
 
-    private IssueTicketRequest requestOf(PetVisit visit, QueueType type, UUID doctorId, int priority, Instant at, UUID issuedBy,
+    private IssueTicketRequest buildIssueRequest(PetVisit visit, QueueType type, UUID doctorId, int priority, Instant at, UUID issuedBy,
                                          List<UUID> vsdIds, String dedupeKey, String roomNumber) {
         return new IssueTicketRequest(dedupeKey, type, LocalDate.now(clock), type == QueueType.DOCTOR ? doctorId : null, visit.getId(), priority, at,
                 issuedBy, vsdIds, visit.getPet().getName(), visit.getPet().getOwnerNameSnapshot(), roomNumber);
@@ -116,15 +116,15 @@ public class QueueCoordinator {
      * (queue_type, service_date, ticket_no) của queue_ticket_histories. Bộ đếm còn thì chỉ tốn một lệnh EXISTS.
      */
     void ensureSequence(LocalDate date, QueueType type) {
-        if (!redis.seqExists(date, type)) {
+        if (!redis.isSequenceInitialized(date, type)) {
             Integer max = histories.findMaxTicketNo(type, date);
             if (max != null && max > 0) {
-                redis.ensureSeqAtLeast(date, type, max);
+                redis.ensureSequenceAtLeast(date, type, max);
             }
         }
     }
 
-    private IssuedTicket doIssue(IssueTicketRequest request, String visitCode, UUID petId) {
+    private IssuedTicket issueNewTicket(IssueTicketRequest request, String visitCode, UUID petId) {
         ensureSequence(request.serviceDate(), request.queueType());
         IssuedTicket ticket = redis.issue(request);
         if (!ticket.duplicate()) {
@@ -143,10 +143,10 @@ public class QueueCoordinator {
      * thanh toán tách khỏi khám (BR-35), thiếu phiếu thì CLIN_1314. Phiếu -> IN_SERVICE bằng {@code start_ticket.lua} SAU KHI giao dịch commit.
      */
     public TicketView startDoctorTicket(UUID visitId, UUID doctorId) {
-        TicketView ticket = openTicketsOf(visitId).stream()
+        TicketView ticket = findOpenTickets(visitId).stream()
                 .filter(t -> t.queueType() == QueueType.DOCTOR && t.status() == TicketStatus.WAITING).findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.NO_QUEUE_TICKET));
-        afterCommit(() -> {
+        runAfterCommit(() -> {
             QueueOutcome outcome = redis.start(ticket.id());
             if (outcome == QueueOutcome.UNASSIGNED) {   // phiếu còn nằm ở danh sách chờ phân công (phân công vừa commit): chuyển rồi bắt đầu lại
                 redis.move(ticket.id(), doctorId);
@@ -161,21 +161,21 @@ public class QueueCoordinator {
 
     /** T04 / T05 / T09: Bác sĩ rời ca -> phiếu DOCTOR đang phục vụ DONE (ghi lịch sử trong giao dịch). Không có phiếu (mở lại hồ sơ, T14) thì bỏ qua. */
     public void finishDoctorTicket(UUID visitId) {
-        openTicketsOf(visitId).stream()
+        findOpenTickets(visitId).stream()
                 .filter(t -> t.queueType() == QueueType.DOCTOR && t.status() == TicketStatus.IN_SERVICE)
-                .forEach(t -> end(t, TicketStatus.DONE, null));
+                .forEach(t -> endTicket(t, TicketStatus.DONE, null));
     }
 
     /** Lễ tân đổi / gỡ Bác sĩ (Q3, EX-17): phiếu DOCTOR đang chờ đi theo bằng {@code move_ticket.lua} sau commit, GIỮ NGUYÊN số phiếu và score. */
     public void reassignDoctorTicket(UUID visitId, UUID doctorId) {
-        afterCommit(() -> openTicketsOf(visitId).stream()
+        runAfterCommit(() -> findOpenTickets(visitId).stream()
                 .filter(t -> t.queueType() == QueueType.DOCTOR && t.status() == TicketStatus.WAITING)
                 .forEach(t -> redis.move(t.id(), doctorId)));
     }
 
     /** Khách bỏ về / hủy ca (T03, T08, T11, T12): mọi phiếu còn hiệu lực của ca -> CANCELLED (lịch sử trong giao dịch, xóa khỏi Redis sau commit). */
     public void cancelActiveTickets(UUID visitId, String reason) {
-        openTicketsOf(visitId).forEach(t -> end(t, TicketStatus.CANCELLED, reason));
+        findOpenTickets(visitId).forEach(t -> endTicket(t, TicketStatus.CANCELLED, reason));
     }
 
     // ================================================================== vòng đời phiếu phòng XN / CĐHA
@@ -185,21 +185,21 @@ public class QueueCoordinator {
      * (IN_SERVICE) mà mọi dịch vụ đã xong / hủy -> DONE (kể cả khi dịch vụ bị hủy giữa chừng).
      */
     public void refreshRoomTicketOf(UUID visitId, UUID detailId) {
-        roomTicketOf(visitId, detailId).ifPresent(ticket -> {
+        findRoomTicket(visitId, detailId).ifPresent(ticket -> {
             List<VisitServiceDetail> details = detailRepository.findAllById(ticket.vsdIds());
             boolean anyPending = details.stream().anyMatch(d -> d.getStatus() == ServiceDetailStatus.PENDING);
             boolean anyOpen = details.stream().anyMatch(d -> ServiceDetailStatus.OPEN.contains(d.getStatus()));
             if (ticket.status() == TicketStatus.WAITING && !anyPending) {
-                end(ticket, TicketStatus.CANCELLED, "Mọi dịch vụ của phiếu đã bị hủy");
+                endTicket(ticket, TicketStatus.CANCELLED, "Mọi dịch vụ của phiếu đã bị hủy");
             } else if (ticket.status() == TicketStatus.IN_SERVICE && !anyOpen) {
-                end(ticket, TicketStatus.DONE, null);
+                endTicket(ticket, TicketStatus.DONE, null);
             }
         });
     }
 
     /** Dịch vụ XN / CĐHA của phiếu vừa chuyển sang đang thực hiện: sau commit chạy {@code start_ticket.lua} (phiếu IN_SERVICE, rời hàng đợi chờ). */
     public void startRoomTicketAfterCommit(UUID ticketId) {
-        afterCommit(() -> {
+        runAfterCommit(() -> {
             QueueOutcome outcome = redis.start(ticketId);
             if (outcome != QueueOutcome.OK) {
                 log.warn("start_ticket.lua phiếu phòng {}: {} (MySQL đã chuyển dịch vụ sang đang thực hiện)", ticketId, outcome);
@@ -209,9 +209,9 @@ public class QueueCoordinator {
 
     // ================================================================== kết thúc phiếu: lịch sử (trong giao dịch) + xóa khỏi Redis (sau commit)
 
-    private void end(TicketView t, TicketStatus finalStatus, String reason) {
+    private void endTicket(TicketView t, TicketStatus finalStatus, String reason) {
         recordHistory(t, finalStatus, reason);
-        afterCommit(() -> redis.finish(t.id()));
+        runAfterCommit(() -> redis.finish(t.id()));
     }
 
     /** Ghi một dòng lịch sử cho phiếu kết thúc; {@code ticket_id UNIQUE} + kiểm tra tồn tại chặn ghi trùng khi thử lại. */
@@ -247,21 +247,21 @@ public class QueueCoordinator {
 
     // ================================================================== sau commit
 
-    private void afterCommit(Runnable action) {
+    private void runAfterCommit(Runnable action) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    safely(action);
+                    runIgnoringErrors(action);
                 }
             });
         } else {
-            safely(action);
+            runIgnoringErrors(action);
         }
     }
 
     /** Sau commit không được ném lỗi ngược lên người gọi (giao dịch đã xong): chỉ ghi log. */
-    private static void safely(Runnable action) {
+    private static void runIgnoringErrors(Runnable action) {
         try {
             action.run();
         } catch (RuntimeException e) {

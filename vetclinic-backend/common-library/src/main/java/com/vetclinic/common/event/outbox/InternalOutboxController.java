@@ -42,7 +42,7 @@ public class InternalOutboxController {
 
     @GetMapping("/events")
     @Transactional(readOnly = true)
-    public ApiResponse<List<OutboxReplayItem>> events(
+    public ApiResponse<List<OutboxReplayItem>> getEvents(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant since,
             @RequestParam(required = false) List<String> routingKeys,
             @RequestParam(defaultValue = "0") long afterId,

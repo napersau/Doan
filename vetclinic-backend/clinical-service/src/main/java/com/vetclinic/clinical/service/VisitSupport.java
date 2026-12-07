@@ -87,10 +87,10 @@ public class VisitSupport {
         }
         visit.setStatus(to);
         visitRepository.save(visit);
-        record(visit.getId(), from, to, actorId, note);
+        recordVisitHistory(visit.getId(), from, to, actorId, note);
     }
 
-    public void record(UUID visitId, VisitStatus from, VisitStatus to, UUID actorId, String note) {
+    public void recordVisitHistory(UUID visitId, VisitStatus from, VisitStatus to, UUID actorId, String note) {
         historyRepository.save(PetVisitStatusHistory.builder()
                 .visitId(visitId)
                 .fromStatus(from)
@@ -101,7 +101,7 @@ public class VisitSupport {
     }
 
     /** Audit trail tiến độ một chỉ định. action: ORDERED, START_PROCESSING, SAMPLE_COLLECTED, COMPLETED, CANCELLED. */
-    public void recordDetail(UUID detailId, ServiceDetailStatus from, ServiceDetailStatus to, ServiceDetailAction action,
+    public void recordDetailHistory(UUID detailId, ServiceDetailStatus from, ServiceDetailStatus to, ServiceDetailAction action,
                              UUID actorId, String reason) {
         detailHistoryRepository.save(VisitServiceDetailHistory.builder()
                 .visitServiceDetailId(detailId)
@@ -119,10 +119,10 @@ public class VisitSupport {
      */
     public ServiceInvoice createInvoice(VisitServiceDetail detail, ClinicService service) {
         // Giá và thuế suất lấy từ dòng service_prices đang hiệu lực (CLIN_1315 nếu chưa có) rồi chụp vào hóa đơn: bảng giá đổi sau đó không ảnh hưởng (EX-20)
-        ServicePrice price = priceBook.current(service.getId());
+        ServicePrice price = priceBook.getCurrentPrice(service.getId());
         // Khóa là UUID nên mã hiển thị không dựa vào id: SINV-YYYY-XXXXXX (đuôi ngẫu nhiên), tính duy nhất do UNIQUE(invoice_code) bảo đảm
         return invoiceRepository.saveAndFlush(ServiceInvoice.builder()
-                .invoiceCode(String.format("SINV-%d-%s", LocalDate.now(clock).getYear(), Codes.randomSuffix(6)))
+                .invoiceCode(String.format("SINV-%d-%s", LocalDate.now(clock).getYear(), Codes.generateRandomSuffix(6)))
                 .visitServiceDetailId(detail.getId())
                 .unitPrice(price.getPrice())
                 .vatRate(price.getVatRate())
@@ -154,8 +154,8 @@ public class VisitSupport {
                     ClinicService service = detail.getService();
                     String visitCode = visitRepository.findById(detail.getVisitId()).map(PetVisit::getVisitCode).orElse(null);
                     outboxWriter.write(OUTBOX_AGGREGATE, detail.getVisitId(), new ServiceInvoiceRefundedEvent(UuidV7.generate(clock), clock.instant(),
-                            currentUserOrNull(), detail.getVisitId(), visitCode, invoice.getId(), invoice.getInvoiceCode(), detail.getId(), service.getId(),
-                            service.getName(), service.getCategory().getCode(), InvoiceAmounts.payable(detail.getQuantity(), invoice.getUnitPrice(),
+                            getCurrentUserOrNull(), detail.getVisitId(), visitCode, invoice.getId(), invoice.getInvoiceCode(), detail.getId(), service.getId(),
+                            service.getName(), service.getCategory().getCode(), InvoiceAmounts.calculatePayable(detail.getQuantity(), invoice.getUnitPrice(),
                             invoice.getVatRate(), invoice.getDiscountAmount()), "Phòng khám không thực hiện được dịch vụ"));
                 }
                 default -> { }   // đã CANCELLED / REFUNDED: không đổi
@@ -163,7 +163,7 @@ public class VisitSupport {
         });
     }
 
-    private static UUID currentUserOrNull() {
+    private static UUID getCurrentUserOrNull() {
         try {
             return SecurityUtils.getCurrentUserId();
         } catch (RuntimeException e) {
@@ -175,15 +175,15 @@ public class VisitSupport {
      * Ca WAITING còn hóa đơn phí khám PENDING (chưa nộp phí khám, không phải cấp cứu): mục "chờ thu phí khám" của bảng điều phối. Đọc từ MySQL (nguồn sự thật),
      * không dựa vào việc đã có phiếu trên Redis hay chưa: phiếu phát sau khi thu tiền vài trăm ms, và Redis có thể đang sự cố.
      */
-    public java.util.Set<UUID> visitsAwaitingExamFee(Collection<PetVisit> visits) {
+    public java.util.Set<UUID> findVisitsAwaitingExamFee(Collection<PetVisit> visits) {
         List<UUID> ids = visits.stream().filter(v -> !v.isEmergency()).map(PetVisit::getId).toList();
         if (ids.isEmpty()) {
             return java.util.Set.of();
         }
         List<VisitServiceDetail> details = detailRepository.findByVisitIdInOrderByIdAsc(ids);
-        Map<UUID, ServiceInvoice> invoices = invoicesOf(details.stream().map(VisitServiceDetail::getId).toList());
+        Map<UUID, ServiceInvoice> invoices = findInvoices(details.stream().map(VisitServiceDetail::getId).toList());
         return details.stream()
-                .filter(d -> d.getStatus() == ServiceDetailStatus.PENDING && d.getService().getCategory().is(ServiceCategory.EXAMINATION))
+                .filter(d -> d.getStatus() == ServiceDetailStatus.PENDING && d.getService().getCategory().hasCode(ServiceCategory.EXAMINATION))
                 .filter(d -> invoices.containsKey(d.getId()) && invoices.get(d.getId()).getPaymentStatus() == PaymentStatus.PENDING)
                 .map(VisitServiceDetail::getVisitId).collect(Collectors.toSet());
     }
@@ -201,17 +201,17 @@ public class VisitSupport {
      */
     public void completeExamDetails(UUID visitId, UUID actorId) {
         for (VisitServiceDetail detail : detailRepository.findByVisitIdOrderByIdAsc(visitId)) {
-            if (detail.getService().getCategory().is(ServiceCategory.EXAMINATION)
+            if (detail.getService().getCategory().hasCode(ServiceCategory.EXAMINATION)
                     && detail.getStatus() == ServiceDetailStatus.IN_PROGRESS) {
                 detail.setStatus(ServiceDetailStatus.COMPLETED);
                 detailRepository.save(detail);
-                recordDetail(detail.getId(), ServiceDetailStatus.IN_PROGRESS, ServiceDetailStatus.COMPLETED, ServiceDetailAction.COMPLETED, actorId, null);
+                recordDetailHistory(detail.getId(), ServiceDetailStatus.IN_PROGRESS, ServiceDetailStatus.COMPLETED, ServiceDetailAction.COMPLETED, actorId, null);
             }
         }
     }
 
     /** Hóa đơn của nhiều dòng chỉ định theo lô (key = id dòng chỉ định). */
-    public Map<UUID, ServiceInvoice> invoicesOf(Collection<UUID> detailIds) {
+    public Map<UUID, ServiceInvoice> findInvoices(Collection<UUID> detailIds) {
         if (detailIds.isEmpty()) {
             return Map.of();
         }

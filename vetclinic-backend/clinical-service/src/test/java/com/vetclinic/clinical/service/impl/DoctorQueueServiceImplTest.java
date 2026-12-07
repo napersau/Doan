@@ -99,20 +99,20 @@ class DoctorQueueServiceImplTest {
         when(authClient.getActiveDoctors()).thenReturn(ApiResponse.success(List.of(
                 doctor(DOCTOR, "P101"), doctor(OTHER_DOCTOR, "P102"))));
         // Phiếu chưa có Bác sĩ (đã nộp phí, chờ Lễ tân phân công)
-        when(redis.waitingViews(TODAY, QueueType.DOCTOR, null)).thenReturn(List.of(doctorTicket(61L, 1L, null, 1, 0)));
+        when(redis.findWaitingTickets(TODAY, QueueType.DOCTOR, null)).thenReturn(List.of(doctorTicket(61L, 1L, null, 1, 0)));
         // Hàng đợi DOCTOR (Sorted Set theo score): phiếu ưu tiên của ca có kết quả (priority 1) đứng trước phiếu thường; OTHER_DOCTOR trống
-        when(redis.waitingViews(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of(
+        when(redis.findWaitingTickets(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of(
                 doctorTicket(63L, 3L, DOCTOR, 3, 1), doctorTicket(62L, 4L, DOCTOR, 2, 0)));
-        when(redis.waitingViews(TODAY, QueueType.DOCTOR, OTHER_DOCTOR)).thenReturn(List.of());
+        when(redis.findWaitingTickets(TODAY, QueueType.DOCTOR, OTHER_DOCTOR)).thenReturn(List.of());
         when(visitRepository.findDoctorIdsWithStatusIn(List.of(VisitStatus.IN_PROGRESS))).thenReturn(Set.of(DOCTOR));
         // Ca 1, 4, 5 đang WAITING; ca 5 còn hóa đơn phí khám PENDING (MySQL) -> chờ thu phí khám
         when(visitRepository.findByStatusOrderByIdAsc(VisitStatus.WAITING)).thenReturn(List.of(
                 visit(1L, VisitStatus.WAITING, null), visit(4L, VisitStatus.WAITING, DOCTOR), visit(5L, VisitStatus.WAITING, null)));
-        when(support.visitsAwaitingExamFee(anyCollection())).thenReturn(Set.of(lid(5L)));
+        when(support.findVisitsAwaitingExamFee(anyCollection())).thenReturn(Set.of(lid(5L)));
         when(visitRepository.findWithPetByIdIn(anyCollection())).thenReturn(List.of(
                 visit(1L, VisitStatus.WAITING, null), visit(3L, VisitStatus.RESULTS_READY, DOCTOR), visit(4L, VisitStatus.WAITING, DOCTOR)));
 
-        QueueBoardResponse board = service.board();
+        QueueBoardResponse board = service.getQueueBoard();
 
         assertThat(board.awaitingPayment()).extracting(VisitResponse::id).containsExactly(lid(5L));
         assertThat(board.awaitingPayment().get(0).ticket()).isNull();
@@ -137,27 +137,27 @@ class DoctorQueueServiceImplTest {
         var free = new DoctorQueueResponse(uid(2), "B", "P2", DoctorStatus.AVAILABLE, 0, List.of());
         var longer = new DoctorQueueResponse(uid(3), "C", "P3", DoctorStatus.AVAILABLE, 4, List.of());
 
-        assertThat(DoctorQueueServiceImpl.suggest(List.of(busy, free, longer))).isEqualTo(uid(2));   // hòa số chờ: ưu tiên bác sĩ rảnh
-        assertThat(DoctorQueueServiceImpl.suggest(List.of(longer, busy))).isEqualTo(uid(1));          // ít phiếu chờ hơn thắng dù đang bận
-        assertThat(DoctorQueueServiceImpl.suggest(List.of())).isNull();
+        assertThat(DoctorQueueServiceImpl.suggestDoctorId(List.of(busy, free, longer))).isEqualTo(uid(2));   // hòa số chờ: ưu tiên bác sĩ rảnh
+        assertThat(DoctorQueueServiceImpl.suggestDoctorId(List.of(longer, busy))).isEqualTo(uid(1));          // ít phiếu chờ hơn thắng dù đang bận
+        assertThat(DoctorQueueServiceImpl.suggestDoctorId(List.of())).isNull();
     }
 
     @Test
     void board_failsAsServiceUnavailableWhenAuthReturnsNothing() {
         when(authClient.getActiveDoctors()).thenReturn(null);
 
-        assertError(ErrorCode.SERVICE_UNAVAILABLE, () -> service.board());
+        assertError(ErrorCode.SERVICE_UNAVAILABLE, () -> service.getQueueBoard());
     }
 
     @Test
     void myQueue_isTheCurrentDoctorsWaitingTickets_inTicketOrder() {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
-        when(redis.waitingViews(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of(
+        when(redis.findWaitingTickets(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of(
                 doctorTicket(70L, 9L, DOCTOR, 7, 2), doctorTicket(63L, 3L, DOCTOR, 3, 1), doctorTicket(62L, 4L, DOCTOR, 2, 0)));
         when(visitRepository.findWithPetByIdIn(anyCollection())).thenReturn(List.of(
                 visit(3L, VisitStatus.RESULTS_READY, DOCTOR), visit(4L, VisitStatus.WAITING, DOCTOR), visit(9L, VisitStatus.WAITING, DOCTOR)));
 
-        List<VisitResponse> queue = service.myQueue();
+        List<VisitResponse> queue = service.getMyQueue();
 
         // cấp cứu (2) -> có kết quả (1) -> thường (0), dù số phiếu không theo thứ tự đó
         assertThat(queue).extracting(VisitResponse::id).containsExactly(lid(9L), lid(3L), lid(4L));

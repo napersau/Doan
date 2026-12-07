@@ -45,8 +45,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
     boolean existsByPetIdAndAppointmentDateAndStatusIn(UUID petId, LocalDate date,
                                                        Collection<AppointmentStatus> statuses);
 
-    boolean existsByPetIdAndAppointmentDateAndStatusInAndIdNot(UUID petId, LocalDate date,
-                                                               Collection<AppointmentStatus> statuses, UUID id);
+    /** Thú cưng còn lịch KHÁC (không tính lịch {@code excludedId}) trong ngày, ở một trong các trạng thái. */
+    @Query("select count(a) > 0 from Appointment a where a.petId = :petId and a.appointmentDate = :date "
+            + "and a.status in :statuses and a.id <> :excludedId")
+    boolean existsOtherForPetOnDate(@Param("petId") UUID petId, @Param("date") LocalDate date,
+                                    @Param("statuses") Collection<AppointmentStatus> statuses, @Param("excludedId") UUID excludedId);
 
     /**
      * Lịch hẹn ở trạng thái {@code status} có GIỜ BẮT ĐẦU trước mốc (cutoffDate, cutoffTime). Bảng appointments không còn cột

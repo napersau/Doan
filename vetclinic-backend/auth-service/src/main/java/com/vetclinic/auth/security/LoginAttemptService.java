@@ -30,22 +30,22 @@ public class LoginAttemptService {
     }
 
     public void assertNotBlocked(String username) {
-        Integer count = failures.getIfPresent(key(username));
+        Integer count = failures.getIfPresent(buildAttemptKey(username));
         if (count != null && count >= maxAttempts) {
             throw new AppException(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS);
         }
     }
 
     public void recordFailure(String username) {
-        failures.asMap().merge(key(username), 1, Integer::sum);
+        failures.asMap().merge(buildAttemptKey(username), 1, Integer::sum);
     }
 
-    public void reset(String username) {
-        failures.invalidate(key(username));
+    public void resetFailedAttempts(String username) {
+        failures.invalidate(buildAttemptKey(username));
     }
 
     // MySQL so sánh username không phân biệt hoa thường nên "Admin" và "admin" là cùng một tài khoản
-    private static String key(String username) {
+    private static String buildAttemptKey(String username) {
         return username.trim().toLowerCase(Locale.ROOT);
     }
 }

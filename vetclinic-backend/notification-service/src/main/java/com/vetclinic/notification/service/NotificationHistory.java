@@ -42,9 +42,9 @@ public class NotificationHistory {
     }
 
     /** Thông báo riêng của người dùng cộng thông báo chung của vai trò, mới nhất trước, kèm trạng thái đã đọc của người dùng đó. */
-    public List<NotificationMessage> recent(UUID userId, Set<RoleCode> roles, int limit) {
+    public List<NotificationMessage> findRecent(UUID userId, Set<RoleCode> roles, int limit) {
         Set<UUID> read = readByUser.getOrDefault(userId, Set.of());
-        return visibleTo(userId, roles)
+        return streamVisibleTo(userId, roles)
                 .sorted(Comparator.comparing(NotificationMessage::createdAt).reversed())
                 .limit(Math.max(limit, 0))
                 .map(m -> m.withRead(read.contains(m.id())))
@@ -56,7 +56,7 @@ public class NotificationHistory {
      * trả false nếu không có (id lạ, của người khác, hoặc đã trôi khỏi lịch sử).
      */
     public boolean markRead(UUID userId, Set<RoleCode> roles, UUID id) {
-        boolean visible = visibleTo(userId, roles).anyMatch(m -> m.id().equals(id));
+        boolean visible = streamVisibleTo(userId, roles).anyMatch(m -> m.id().equals(id));
         if (!visible) {
             return false;
         }
@@ -72,9 +72,9 @@ public class NotificationHistory {
     }
 
     /** Thông báo riêng của người dùng cộng thông báo chung của TỪNG vai trò họ có (một người có thể kiêm nhiều vai trò). */
-    private Stream<NotificationMessage> visibleTo(UUID userId, Set<RoleCode> roles) {
-        Stream<NotificationMessage> own = snapshot("user:" + userId).stream();
-        Stream<NotificationMessage> shared = roles.stream().flatMap(role -> snapshot("role:" + role.name()).stream());
+    private Stream<NotificationMessage> streamVisibleTo(UUID userId, Set<RoleCode> roles) {
+        Stream<NotificationMessage> own = copyMessages("user:" + userId).stream();
+        Stream<NotificationMessage> shared = roles.stream().flatMap(role -> copyMessages("role:" + role.name()).stream());
         return Stream.concat(own, shared).distinct();
     }
 
@@ -88,7 +88,7 @@ public class NotificationHistory {
         }
     }
 
-    private List<NotificationMessage> snapshot(String key) {
+    private List<NotificationMessage> copyMessages(String key) {
         Deque<NotificationMessage> bucket = buckets.get(key);
         if (bucket == null) {
             return List.of();

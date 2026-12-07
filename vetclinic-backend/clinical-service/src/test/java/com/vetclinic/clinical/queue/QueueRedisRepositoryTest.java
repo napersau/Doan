@@ -36,15 +36,15 @@ class QueueRedisRepositoryTest {
 
     @Test
     void issueKeys_areQueueSeqDedupeAndVisitSet() {
-        assertThat(QueueRedisRepository.issueKeys(request(0, DOCTOR))).containsExactly(
+        assertThat(QueueRedisRepository.buildIssueKeys(request(0, DOCTOR))).containsExactly(
                 "queue:20261121:DOCTOR:" + DOCTOR, "queue:seq:20261121:DOCTOR", "queue:dedupe:evt-1:DOCTOR", "queue:visit:" + VISIT);
-        assertThat(QueueRedisRepository.issueKeys(request(0, null)).get(0)).isEqualTo("queue:20261121:DOCTOR:UNASSIGNED");
+        assertThat(QueueRedisRepository.buildIssueKeys(request(0, null)).get(0)).isEqualTo("queue:20261121:DOCTOR:UNASSIGNED");
     }
 
     @Test
     void issueArgs_carryIdScoreTtlsAndEveryHashField() {
         UUID ticketId = UUID.fromString("019a9442-d850-7000-8000-000000000300");
-        List<String> args = QueueRedisRepository.issueArgs(request(1, DOCTOR), ticketId);
+        List<String> args = QueueRedisRepository.buildIssueArguments(request(1, DOCTOR), ticketId);
 
         assertThat(args.subList(0, 4)).containsExactly(ticketId.toString(), String.valueOf(10_000_000_000_000L + PAID_AT.toEpochMilli()),
                 String.valueOf(36 * 3600), String.valueOf(48 * 3600));
@@ -63,7 +63,7 @@ class QueueRedisRepositoryTest {
     @Test
     void issueArgs_useEmptyStringsForMissingValues() {
         IssueTicketRequest r = new IssueTicketRequest("k", QueueType.LABORATORY, LocalDate.of(2026, 11, 21), null, VISIT, 0, PAID_AT, null, null, null, null, null);
-        List<String> args = QueueRedisRepository.issueArgs(r, UUID.randomUUID());
+        List<String> args = QueueRedisRepository.buildIssueArguments(r, UUID.randomUUID());
         int doctor = args.indexOf("doctorId");
         assertThat(args.get(doctor + 1)).isEmpty();
         assertThat(args.get(args.indexOf("issuedBy") + 1)).isEmpty();
@@ -96,7 +96,7 @@ class QueueRedisRepositoryTest {
         assertThat(ticket.ticketNo()).isEqualTo(7);
         assertThat(ticket.duplicate()).isFalse();
         assertThat(calls).hasSize(1);
-        assertThat(calls.get(0).get(1)).isEqualTo(QueueRedisRepository.issueKeys(request(0, DOCTOR)));
+        assertThat(calls.get(0).get(1)).isEqualTo(QueueRedisRepository.buildIssueKeys(request(0, DOCTOR)));
     }
 
     @Test
@@ -151,11 +151,11 @@ class QueueRedisRepositoryTest {
         UUID ticket = UUID.randomUUID();
 
         for (Runnable call : List.<Runnable>of(() -> repo.issue(request(0, DOCTOR)), () -> repo.start(ticket), () -> repo.move(ticket, DOCTOR),
-                () -> repo.call(ticket), () -> repo.finish(ticket), () -> repo.waiting(LocalDate.of(2026, 11, 21), QueueType.DOCTOR, DOCTOR),
-                () -> repo.waitingCount(LocalDate.of(2026, 11, 21), QueueType.DOCTOR, DOCTOR), () -> repo.ticket(ticket),
-                () -> repo.openTicketsOf(VISIT), () -> repo.isDoctorBusy(DOCTOR),
-                () -> repo.seqExists(LocalDate.of(2026, 11, 21), QueueType.DOCTOR), () -> repo.ensureSeqAtLeast(LocalDate.of(2026, 11, 21), QueueType.DOCTOR, 5),
-                () -> repo.metaPresent(LocalDate.of(2026, 11, 21)), () -> repo.markMeta(LocalDate.of(2026, 11, 21), PAID_AT))) {
+                () -> repo.call(ticket), () -> repo.finish(ticket), () -> repo.findWaitingTicketIds(LocalDate.of(2026, 11, 21), QueueType.DOCTOR, DOCTOR),
+                () -> repo.countWaiting(LocalDate.of(2026, 11, 21), QueueType.DOCTOR, DOCTOR), () -> repo.findTicketFields(ticket),
+                () -> repo.findTicketIds(VISIT), () -> repo.isDoctorBusy(DOCTOR),
+                () -> repo.isSequenceInitialized(LocalDate.of(2026, 11, 21), QueueType.DOCTOR), () -> repo.ensureSequenceAtLeast(LocalDate.of(2026, 11, 21), QueueType.DOCTOR, 5),
+                () -> repo.isMetaPresent(LocalDate.of(2026, 11, 21)), () -> repo.markQueueInitialized(LocalDate.of(2026, 11, 21), PAID_AT))) {
             assertThatThrownBy(call::run).isInstanceOf(AppException.class)
                     .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.QUEUE_UNAVAILABLE);
         }

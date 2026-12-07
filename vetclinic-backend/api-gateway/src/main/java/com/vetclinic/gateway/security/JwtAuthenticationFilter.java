@@ -64,13 +64,13 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
         Optional<Claims> claims = extractToken(request).flatMap(jwtValidator::parse);
         if (claims.isEmpty()) {
-            return unauthorized(exchange.getResponse());
+            return rejectUnauthorized(exchange.getResponse());
         }
 
         Object userId = claims.get().get(SecurityConstants.CLAIM_USER_ID);
-        String roles = rolesOf(claims.get().get(SecurityConstants.CLAIM_ROLES));
+        String roles = extractRoles(claims.get().get(SecurityConstants.CLAIM_ROLES));
         if (userId == null || roles.isEmpty()) {
-            return unauthorized(exchange.getResponse());
+            return rejectUnauthorized(exchange.getResponse());
         }
 
         ServerHttpRequest authenticated = request.mutate()
@@ -86,7 +86,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     }
 
     /** Claim roles là danh sách (JWT v4.0); đưa vào header dạng chuỗi phân tách dấu phẩy. Claim thiếu / rỗng -> chuỗi rỗng. */
-    static String rolesOf(Object claim) {
+    static String extractRoles(Object claim) {
         if (!(claim instanceof Collection<?> roles)) {
             return "";
         }
@@ -107,7 +107,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         return Optional.empty();
     }
 
-    private Mono<Void> unauthorized(ServerHttpResponse response) {
+    private Mono<Void> rejectUnauthorized(ServerHttpResponse response) {
         ErrorCode errorCode = ErrorCode.UNAUTHORIZED;
         response.setStatusCode(errorCode.getHttpStatus());
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);

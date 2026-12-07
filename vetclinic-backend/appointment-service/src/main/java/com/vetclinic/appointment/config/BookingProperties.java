@@ -38,12 +38,12 @@ public record BookingProperties(
         slotStartTimes.forEach(LocalTime::parse);
     }
 
-    public ZoneId zoneId() {
+    public ZoneId getZoneId() {
         return ZoneId.of(zone);
     }
 
     /** Các giờ bắt đầu khung, đã sắp tăng dần. */
-    public List<LocalTime> slots() {
+    public List<LocalTime> parseSlotStartTimes() {
         return slotStartTimes.stream().map(LocalTime::parse).sorted().toList();
     }
 }

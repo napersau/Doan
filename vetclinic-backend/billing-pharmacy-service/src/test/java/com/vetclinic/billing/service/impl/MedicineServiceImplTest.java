@@ -123,7 +123,7 @@ class MedicineServiceImplTest {
         loginAs(ADMIN, RoleCode.ADMIN);
         Medicine medicine = medicine(1L, "Clavamox", "15000", 20);
         stubFind(medicine);
-        when(stockRepository.add(mid(1L), 100)).thenReturn(1);
+        when(stockRepository.adjustQuantity(mid(1L), 100)).thenReturn(1);
         stockBecomes(medicine, 120);
 
         MedicineResponse response = service.importStock(mid(1L), new InventoryImportRequest(100, new BigDecimal("9000"), "Nhập lô tháng 10"));
@@ -143,7 +143,7 @@ class MedicineServiceImplTest {
         loginAs(ADMIN, RoleCode.ADMIN);
         Medicine medicine = medicine(1L, "Clavamox", "15000", 20);
         stubFind(medicine);
-        when(stockRepository.add(mid(1L), -12)).thenReturn(1);
+        when(stockRepository.adjustQuantity(mid(1L), -12)).thenReturn(1);
         stockBecomes(medicine, 8);
 
         service.adjustStock(mid(1L), new InventoryAdjustRequest(-12, "Hết hạn sử dụng"));
@@ -161,7 +161,7 @@ class MedicineServiceImplTest {
         loginAs(ADMIN, RoleCode.ADMIN);
         Medicine medicine = medicine(1L, "Clavamox", "15000", 5);
         stubFind(medicine);
-        when(stockRepository.add(mid(1L), 30)).thenReturn(1);
+        when(stockRepository.adjustQuantity(mid(1L), 30)).thenReturn(1);
         stockBecomes(medicine, 35);
 
         service.adjustStock(mid(1L), new InventoryAdjustRequest(30, "Kiểm kê thừa"));
@@ -173,7 +173,7 @@ class MedicineServiceImplTest {
     void adjustStock_thatWouldMakeStockNegative_isRefusedAndNothingIsLogged() {
         loginAs(ADMIN, RoleCode.ADMIN);
         stubFind(medicine(1L, "Clavamox", "15000", 5));
-        when(stockRepository.add(mid(1L), -50)).thenReturn(0);   // điều kiện quantity_on_hand + delta >= 0 không thỏa
+        when(stockRepository.adjustQuantity(mid(1L), -50)).thenReturn(0);   // điều kiện quantity_on_hand + delta >= 0 không thỏa
 
         assertError(ErrorCode.INVALID_STOCK_ADJUSTMENT, () -> service.adjustStock(mid(1L), new InventoryAdjustRequest(-50, "Mất")));
         verify(inventoryRepository, never()).save(any());
@@ -184,7 +184,7 @@ class MedicineServiceImplTest {
         loginAs(ADMIN, RoleCode.ADMIN);
 
         assertError(ErrorCode.INVALID_INPUT_DATA, () -> service.adjustStock(mid(1L), new InventoryAdjustRequest(0, "Không đổi")));
-        verify(stockRepository, never()).add(any(UUID.class), anyInt());
+        verify(stockRepository, never()).adjustQuantity(any(UUID.class), anyInt());
     }
 
     // ================================================================== thêm / sửa
@@ -261,7 +261,7 @@ class MedicineServiceImplTest {
         assertThat(medicine.getIngredients()).extracting(MedicineIngredient::getIngredientName).containsExactly("amoxicillin", "Clavulanic acid");
         assertThat(medicine.getIngredients().get(0).getId()).isEqualTo(1L);
         assertThat(medicine.getIngredients().get(0).getStrengthValue()).isEqualByComparingTo("400");
-        verify(stockRepository, never()).add(any(UUID.class), anyInt());
+        verify(stockRepository, never()).adjustQuantity(any(UUID.class), anyInt());
         verify(stockRepository, never()).deduct(any(UUID.class), anyInt());
         verify(priceBook, never()).changePrice(any(), any(), any(), any(), any(), any());
     }
@@ -295,7 +295,7 @@ class MedicineServiceImplTest {
         MedicinePrice past = MedicinePrice.builder().id(1L).medicine(medicine).salePrice(new BigDecimal("12000")).vatRate(new BigDecimal("0.05")).effectiveFrom(now.minusSeconds(7200)).effectiveTo(now.minusSeconds(3600)).build();
         when(priceRepository.findByMedicineIdOrderByEffectiveFromDesc(mid(1L))).thenReturn(List.of(future, current, past));
 
-        var history = service.prices(mid(1L));
+        var history = service.listPrices(mid(1L));
 
         assertThat(history).extracting(p -> p.id()).containsExactly(3L, 2L, 1L);
         assertThat(history).extracting(p -> p.current()).containsExactly(false, true, false);
@@ -348,10 +348,10 @@ class MedicineServiceImplTest {
         when(categoryRepository.findByActiveTrueOrderByNameAsc()).thenReturn(List.of(ANTIBIOTIC));
 
         loginAs(ADMIN, RoleCode.ADMIN);
-        assertThat(service.categories(true)).hasSize(2);
-        assertThat(service.categories(false)).hasSize(1);
+        assertThat(service.listCategories(true)).hasSize(2);
+        assertThat(service.listCategories(false)).hasSize(1);
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
-        assertThat(service.categories(true)).hasSize(1);   // không phải Admin: luôn chỉ nhóm đang dùng
+        assertThat(service.listCategories(true)).hasSize(1);   // không phải Admin: luôn chỉ nhóm đang dùng
     }
 
     @Test

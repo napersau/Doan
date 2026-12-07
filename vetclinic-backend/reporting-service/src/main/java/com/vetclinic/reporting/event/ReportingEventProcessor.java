@@ -27,56 +27,56 @@ public class ReportingEventProcessor {
     private final IdempotentConsumer idempotentConsumer;
     private final ReportingGate gate;
 
-    public boolean visitCheckedIn(VisitCheckedInEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.VISIT_CHECKED_IN, () -> projection.onVisitCheckedIn(e)));
+    public boolean handleVisitCheckedIn(VisitCheckedInEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.VISIT_CHECKED_IN, () -> projection.onVisitCheckedIn(e)));
     }
 
-    public boolean visitCompleted(VisitCompletedEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.VISIT_COMPLETED, () -> projection.onVisitCompleted(e)));
+    public boolean handleVisitCompleted(VisitCompletedEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.VISIT_COMPLETED, () -> projection.onVisitCompleted(e)));
     }
 
-    public boolean visitCancelled(VisitCancelledEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.VISIT_CANCELLED, () -> projection.onVisitCancelled(e)));
+    public boolean handleVisitCancelled(VisitCancelledEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.VISIT_CANCELLED, () -> projection.onVisitCancelled(e)));
     }
 
-    public boolean serviceInvoicePaid(ServiceInvoicePaidEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.INVOICE_SERVICE_PAID, () -> projection.onServiceInvoicePaid(e)));
+    public boolean handleServiceInvoicePaid(ServiceInvoicePaidEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.INVOICE_SERVICE_PAID, () -> projection.onServiceInvoicePaid(e)));
     }
 
-    public boolean serviceInvoiceRefunded(ServiceInvoiceRefundedEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.INVOICE_SERVICE_REFUNDED, () -> projection.onServiceInvoiceRefunded(e)));
+    public boolean handleServiceInvoiceRefunded(ServiceInvoiceRefundedEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.INVOICE_SERVICE_REFUNDED, () -> projection.onServiceInvoiceRefunded(e)));
     }
 
-    public boolean medicineInvoicePaid(MedicineInvoicePaidEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.MEDICINE_INVOICE_PAID, () -> projection.onMedicineInvoicePaid(e)));
+    public boolean handleMedicineInvoicePaid(MedicineInvoicePaidEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.MEDICINE_INVOICE_PAID, () -> projection.onMedicineInvoicePaid(e)));
     }
 
-    public boolean userProfileUpdated(UserProfileUpdatedEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.USER_PROFILE_UPDATED, () -> projection.onUserProfileUpdated(e)));
+    public boolean handleUserProfileUpdated(UserProfileUpdatedEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.USER_PROFILE_UPDATED, () -> projection.onUserProfileUpdated(e)));
     }
 
-    public boolean petUpdated(PetUpdatedEvent e) {
-        return gate.shared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.PET_UPDATED, () -> projection.onPetUpdated(e)));
+    public boolean handlePetUpdated(PetUpdatedEvent e) {
+        return gate.runShared(() -> idempotentConsumer.run(e.eventId(), ReportingListeners.PET_UPDATED, () -> projection.onPetUpdated(e)));
     }
 
     /** Phát lại một sự kiện đọc từ outbox: chọn đúng hàm theo kiểu sự kiện. */
     public boolean apply(DomainEvent event) {
         if (event instanceof VisitCheckedInEvent e) {
-            return visitCheckedIn(e);
+            return handleVisitCheckedIn(e);
         } else if (event instanceof VisitCompletedEvent e) {
-            return visitCompleted(e);
+            return handleVisitCompleted(e);
         } else if (event instanceof VisitCancelledEvent e) {
-            return visitCancelled(e);
+            return handleVisitCancelled(e);
         } else if (event instanceof ServiceInvoicePaidEvent e) {
-            return serviceInvoicePaid(e);
+            return handleServiceInvoicePaid(e);
         } else if (event instanceof ServiceInvoiceRefundedEvent e) {
-            return serviceInvoiceRefunded(e);
+            return handleServiceInvoiceRefunded(e);
         } else if (event instanceof MedicineInvoicePaidEvent e) {
-            return medicineInvoicePaid(e);
+            return handleMedicineInvoicePaid(e);
         } else if (event instanceof UserProfileUpdatedEvent e) {
-            return userProfileUpdated(e);
+            return handleUserProfileUpdated(e);
         } else if (event instanceof PetUpdatedEvent e) {
-            return petUpdated(e);
+            return handlePetUpdated(e);
         }
         throw new IllegalArgumentException("reporting-service không xử lý sự kiện " + event.getClass().getSimpleName());
     }

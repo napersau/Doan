@@ -42,5 +42,5 @@ public interface MedicineInvoiceService {
     MedicineInvoiceResponse confirmPayment(UUID id);
 
     /** Cho clinical (T14): đơn thuốc đã có hóa đơn chưa, trạng thái gì (PAID thì không được sửa đơn). */
-    MedicineInvoiceStatusResponse statusOfPrescription(UUID prescriptionId);
+    MedicineInvoiceStatusResponse getStatusByPrescription(UUID prescriptionId);
 }

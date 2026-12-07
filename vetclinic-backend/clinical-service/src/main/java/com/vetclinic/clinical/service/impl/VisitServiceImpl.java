@@ -148,10 +148,10 @@ public class VisitServiceImpl implements VisitService {
      */
     @Override
     public VisitResponse checkIn(CheckInRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         UUID petId = request.petId();
         UUID appointmentId = request.appointmentId();
-        String reason = blankToNull(request.reasonForVisit());
+        String reason = convertBlankToNull(request.reasonForVisit());
         // Bác sĩ chọn ngay khi tiếp nhận (tùy chọn): kiểm tra qua Feign NGOÀI transaction
         UserSummaryResponse chosenDoctor = request.doctorId() == null ? null : fetchActiveDoctor(request.doctorId());
         UUID doctorId = chosenDoctor == null ? null : chosenDoctor.id();
@@ -174,7 +174,7 @@ public class VisitServiceImpl implements VisitService {
             }
             petId = appointment.petId();
             if (reason == null) {
-                reason = blankToNull(appointment.reason());
+                reason = convertBlankToNull(appointment.reason());
             }
         }
         if (petId == null) {
@@ -202,7 +202,7 @@ public class VisitServiceImpl implements VisitService {
         Instant now = clock.instant();
         PetVisit visit = PetVisit.builder()
                 // Khóa là UUID nên mã hiển thị không dựa vào id: VIS-YYYY-XXXXXX (đuôi ngẫu nhiên), tính duy nhất do UNIQUE(visit_code) bảo đảm
-                .visitCode(String.format("VIS-%d-%s", LocalDate.now(clock).getYear(), Codes.randomSuffix(6)))
+                .visitCode(String.format("VIS-%d-%s", LocalDate.now(clock).getYear(), Codes.generateRandomSuffix(6)))
                 .pet(pet)
                 .appointmentId(appointmentId)
                 .doctorId(doctorId)
@@ -215,7 +215,7 @@ public class VisitServiceImpl implements VisitService {
                 .build();
         visit = visitRepository.saveAndFlush(visit);
 
-        support.record(visit.getId(), null, VisitStatus.WAITING, receptionistId,
+        support.recordVisitHistory(visit.getId(), null, VisitStatus.WAITING, receptionistId,
                 (appointmentId == null ? "Tiếp nhận khách vãng lai" : "Tiếp nhận khách có lịch hẹn #" + appointmentId)
                         + (emergency ? " (CẤP CỨU)" : "")
                         + (doctorId == null ? "" : ", chọn Bác sĩ #" + doctorId));
@@ -230,7 +230,7 @@ public class VisitServiceImpl implements VisitService {
         outboxWriter.write(VisitSupport.OUTBOX_AGGREGATE, visit.getId(), new VisitCheckedInEvent(UuidV7.generate(clock), now, receptionistId, visit.getId(),
                 visit.getVisitCode(), pet.getId(), appointmentId, emergency, doctorId, pet.getName(), pet.getSpecies().getCode(), pet.getOwnerId(),
                 pet.getOwnerNameSnapshot(), doctorName));
-        return assembler.detail(visit);   // kèm phí khám vừa lập và phiếu (ca cấp cứu) để màn hình tiếp đón hiển thị
+        return assembler.toDetail(visit);   // kèm phí khám vừa lập và phiếu (ca cấp cứu) để màn hình tiếp đón hiển thị
     }
 
     @Override
@@ -259,7 +259,7 @@ public class VisitServiceImpl implements VisitService {
                 Sort.by(Sort.Direction.DESC, "id"));
         Page<PetVisit> result = visitRepository.findAll(spec, pageable);
         // Một truy vấn lịch sử cho cả trang (VisitTimeline), không N+1
-        Map<UUID, VisitResponse> byId = assembler.summaries(result.getContent()).stream()
+        Map<UUID, VisitResponse> byId = assembler.toSummaries(result.getContent()).stream()
                 .collect(Collectors.toMap(VisitResponse::id, Function.identity()));
         return PageResponse.of(result.getContent(), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages(), result.isLast(), v -> byId.get(v.getId()));
@@ -268,14 +268,14 @@ public class VisitServiceImpl implements VisitService {
     @Override
     @Transactional(readOnly = true)
     public VisitResponse getById(UUID id) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         PetVisit visit = visitRepository.findWithPetById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.VISIT_NOT_FOUND));
         // Chủ nuôi chỉ xem được bệnh án của thú cưng mình; của người khác trả "không tìm thấy"
         if (actor.role() == RoleCode.PET_OWNER && !visit.getPet().getOwnerId().equals(actor.id())) {
             throw new AppException(ErrorCode.VISIT_NOT_FOUND);
         }
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     @Override
@@ -294,7 +294,7 @@ public class VisitServiceImpl implements VisitService {
     /** KHÔNG @Transactional: kiểm tra Bác sĩ qua Feign NGOÀI transaction; việc ghi chạy trong transactionTemplate. */
     @Override
     public VisitResponse assignDoctor(UUID id, AssignDoctorRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         UserSummaryResponse doctor = fetchActiveDoctor(request.doctorId());
         return transactionTemplate.execute(tx -> applyAssignment(id, doctor));
     }
@@ -311,7 +311,7 @@ public class VisitServiceImpl implements VisitService {
         visit.setDoctorNameSnapshot(doctor.fullName());   // chụp tên Bác sĩ lúc phân công (tránh N+1 khi liệt kê)
         visitRepository.save(visit);
         queue.reassignDoctorTicket(visit.getId(), doctor.id());
-        return assembler.summary(visit).withDoctorInfo(doctor.roomNumber(), true);
+        return assembler.toSummary(visit).withDoctorInfo(doctor.roomNumber(), true);
     }
 
     @Override
@@ -326,7 +326,7 @@ public class VisitServiceImpl implements VisitService {
         visit.setDoctorNameSnapshot(null);
         visitRepository.save(visit);
         queue.reassignDoctorTicket(visit.getId(), null);   // sau commit: phiếu về danh sách chờ phân công (Lua), giữ số + score
-        return assembler.summary(visit);
+        return assembler.toSummary(visit);
     }
 
     // ================================================================== khám giai đoạn 1 (UC-22, UC-23)
@@ -348,7 +348,7 @@ public class VisitServiceImpl implements VisitService {
         queue.startDoctorTicket(visit.getId(), doctorId);
         // T02: tạo hồ sơ khám (medical_records, 1-1 với đợt khám); lần đo sinh hiệu đầu tiên là tùy chọn
         medicalRecordRepository.save(MedicalRecord.builder().visitId(visit.getId())
-                .anamnesis(request == null ? null : blankToNull(request.anamnesis())).build());
+                .anamnesis(request == null ? null : convertBlankToNull(request.anamnesis())).build());
         if (request != null && request.vitalSigns() != null && !request.vitalSigns().isEmpty()) {
             saveVitalSigns(visit.getId(), request.vitalSigns(), doctorId);
         }
@@ -357,14 +357,14 @@ public class VisitServiceImpl implements VisitService {
 
         // Dịch vụ khám (lập lúc tiếp đón - T01) PENDING -> IN_PROGRESS. KHÔNG lập hóa đơn mới.
         for (VisitServiceDetail d : detailRepository.findByVisitIdOrderByIdAsc(visit.getId())) {
-            if (d.getService().getCategory().is(ServiceCategory.EXAMINATION) && d.getStatus() == ServiceDetailStatus.PENDING) {
+            if (d.getService().getCategory().hasCode(ServiceCategory.EXAMINATION) && d.getStatus() == ServiceDetailStatus.PENDING) {
                 d.setStatus(ServiceDetailStatus.IN_PROGRESS);
                 detailRepository.save(d);
-                support.recordDetail(d.getId(), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.START_PROCESSING,
+                support.recordDetailHistory(d.getId(), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.START_PROCESSING,
                         doctorId, null);
             }
         }
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     @Override
@@ -389,9 +389,9 @@ public class VisitServiceImpl implements VisitService {
                 .heartRateBpm(r.heartRateBpm())
                 .respiratoryRateBpm(r.respiratoryRateBpm())
                 .bodyConditionScore(r.bodyConditionScore())
-                .mucousMembraneColor(blankToNull(r.mucousMembraneColor()))
+                .mucousMembraneColor(convertBlankToNull(r.mucousMembraneColor()))
                 .capillaryRefillSec(r.capillaryRefillSec())
-                .notes(blankToNull(r.notes()))
+                .notes(convertBlankToNull(r.notes()))
                 .recordedBy(recordedBy)
                 .recordedAt(clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS))
                 .build());
@@ -399,7 +399,7 @@ public class VisitServiceImpl implements VisitService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<VitalSignResponse> vitalSigns(UUID id) {
+    public List<VitalSignResponse> getVitalSigns(UUID id) {
         if (!visitRepository.existsById(id)) {
             throw new AppException(ErrorCode.VISIT_NOT_FOUND);
         }
@@ -423,19 +423,19 @@ public class VisitServiceImpl implements VisitService {
         if (request.version() != null && record.getVersion() != null && !request.version().equals(record.getVersion())) {
             throw new AppException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT);   // đã có người / thiết bị khác sửa trước
         }
-        if (request.anamnesis() != null) record.setAnamnesis(blankToNull(request.anamnesis()));
-        if (request.clinicalFindings() != null) record.setClinicalFindings(blankToNull(request.clinicalFindings()));
-        if (request.preliminaryDiagnosis() != null) record.setPreliminaryDiagnosis(blankToNull(request.preliminaryDiagnosis()));
-        if (request.finalDiagnosis() != null) record.setFinalDiagnosis(blankToNull(request.finalDiagnosis()));
-        if (request.treatmentPlan() != null) record.setTreatmentPlan(blankToNull(request.treatmentPlan()));
-        if (request.doctorAdvice() != null) record.setDoctorAdvice(blankToNull(request.doctorAdvice()));
+        if (request.anamnesis() != null) record.setAnamnesis(convertBlankToNull(request.anamnesis()));
+        if (request.clinicalFindings() != null) record.setClinicalFindings(convertBlankToNull(request.clinicalFindings()));
+        if (request.preliminaryDiagnosis() != null) record.setPreliminaryDiagnosis(convertBlankToNull(request.preliminaryDiagnosis()));
+        if (request.finalDiagnosis() != null) record.setFinalDiagnosis(convertBlankToNull(request.finalDiagnosis()));
+        if (request.treatmentPlan() != null) record.setTreatmentPlan(convertBlankToNull(request.treatmentPlan()));
+        if (request.doctorAdvice() != null) record.setDoctorAdvice(convertBlankToNull(request.doctorAdvice()));
         if (request.followUpDate() != null) record.setFollowUpDate(request.followUpDate());
         return MedicalRecordResponse.of(medicalRecordRepository.saveAndFlush(record), false);
     }
 
     @Override
     @Transactional
-    public VisitResponse orderParaclinical(UUID id, ParaclinicalOrderRequest request) {
+    public VisitResponse orderParaclinicalServices(UUID id, ParaclinicalOrderRequest request) {
         UUID doctorId = SecurityUtils.getCurrentUserId();
         List<UUID> serviceIds = request.serviceIds().stream().distinct().toList();
         List<ClinicService> services = loadActiveServices(serviceIds);
@@ -459,7 +459,7 @@ public class VisitServiceImpl implements VisitService {
             throw new AppException(ErrorCode.IN_ROOM_SERVICE_PENDING);
         }
 
-        String notes = blankToNull(request.notes());
+        String notes = convertBlankToNull(request.notes());
         List<VisitServiceDetail> ordered = new ArrayList<>();
         for (ClinicService service : services) {
             // Mỗi dịch vụ: dòng chỉ định PENDING + hóa đơn PENDING, cùng giao dịch. CHƯA vào hàng đợi phòng: khách nộp tiền xong mới có phiếu
@@ -472,14 +472,14 @@ public class VisitServiceImpl implements VisitService {
                 "Bác sĩ chỉ định cận lâm sàng, ca chuyển sang chờ kết quả và Bác sĩ được giải phóng");
         // Ca cấp cứu: phát phiếu phòng ngay (priority 2), thu sau. Dịch vụ CLS không cần thu trước (danh mục): phát phiếu ngay
         List<VisitServiceDetail> ticketNow = visit.isEmergency() ? ordered
-                : ordered.stream().filter(d -> !d.getService().isRequiresPrepayment()).toList();
+                : ordered.stream().filter(d -> !d.getService().requiresPrepayment()).toList();
         Map<QueueType, List<UUID>> byRoom = new java.util.LinkedHashMap<>();
         for (VisitServiceDetail d : ticketNow) {
-            byRoom.computeIfAbsent(d.getService().getCategory().queueTypeOrNull(), k -> new ArrayList<>()).add(d.getId());
+            byRoom.computeIfAbsent(d.getService().getCategory().parseQueueTypeOrNull(), k -> new ArrayList<>()).add(d.getId());
         }
         byRoom.forEach((room, detailIds) -> queue.issueAfterCommit(visit, room, visit.isEmergency() ? 2 : 0, clock.instant(), detailIds,
-                QueueCoordinator.roomKey(visit.getId(), room, detailIds)));   // phát sau commit; khóa dedupe chung với listener / dựng lại
-        return assembler.detail(visit);
+                QueueCoordinator.buildRoomKey(visit.getId(), room, detailIds)));   // phát sau commit; khóa dedupe chung với listener / dựng lại
+        return assembler.toDetail(visit);
     }
 
     @Override
@@ -501,9 +501,9 @@ public class VisitServiceImpl implements VisitService {
         for (ServiceOrderItem item : request.services()) {
             // PENDING cho tới khi Bác sĩ bấm "Đã thực hiện"; hóa đơn PENDING lập ngay cùng giao dịch
             createDetail(visit.getId(), found.get(item.serviceId()), item.quantity() == null ? 1 : item.quantity(),
-                    blankToNull(item.notes()), doctorId, ServiceDetailStatus.PENDING);
+                    convertBlankToNull(item.notes()), doctorId, ServiceDetailStatus.PENDING);
         }
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     private List<ClinicService> loadActiveServices(List<UUID> serviceIds) {
@@ -528,7 +528,7 @@ public class VisitServiceImpl implements VisitService {
                 .notes(notes)
                 .build());
         support.createInvoice(detail, service);
-        support.recordDetail(detail.getId(), null, status, ServiceDetailAction.ORDERED, actorId, notes);
+        support.recordDetailHistory(detail.getId(), null, status, ServiceDetailAction.ORDERED, actorId, notes);
         return detail;
     }
 
@@ -549,7 +549,7 @@ public class VisitServiceImpl implements VisitService {
         queue.startDoctorTicket(visit.getId(), doctorId);   // phiếu ưu tiên (priority 1) -> IN_SERVICE (start_ticket.lua sau commit)
         // Hai giai đoạn của IN_PROGRESS phân biệt bằng lịch sử: đã qua WAITING_RESULTS thì là Giai đoạn 2
         support.transition(visit, VisitStatus.IN_PROGRESS, doctorId, "Bác sĩ bắt đầu khám Giai đoạn 2 (đọc kết quả cận lâm sàng)");
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     @Override
@@ -563,12 +563,12 @@ public class VisitServiceImpl implements VisitService {
                 .orElseGet(() -> MedicalRecord.builder().visitId(id).build());
         // EX-12: chặn chốt ca khi chưa có chẩn đoán xác định. Ca không làm cận lâm sàng (chưa qua Giai đoạn 2) được dùng
         // chẩn đoán sơ bộ đã ghi trên hồ sơ khám (FR-54).
-        String finalDiagnosis = blankToNull(request.finalDiagnosis());
+        String finalDiagnosis = convertBlankToNull(request.finalDiagnosis());
         if (finalDiagnosis == null) {
-            finalDiagnosis = blankToNull(record.getFinalDiagnosis());
+            finalDiagnosis = convertBlankToNull(record.getFinalDiagnosis());
         }
         if (finalDiagnosis == null && !support.isPhaseTwo(visit.getId())) {
-            finalDiagnosis = blankToNull(record.getPreliminaryDiagnosis());
+            finalDiagnosis = convertBlankToNull(record.getPreliminaryDiagnosis());
         }
         if (finalDiagnosis == null) {
             throw new AppException(ErrorCode.DIAGNOSIS_REQUIRED);
@@ -585,8 +585,8 @@ public class VisitServiceImpl implements VisitService {
         }
 
         record.setFinalDiagnosis(finalDiagnosis);
-        if (request.treatmentPlan() != null) record.setTreatmentPlan(blankToNull(request.treatmentPlan()));
-        if (request.doctorAdvice() != null) record.setDoctorAdvice(blankToNull(request.doctorAdvice()));
+        if (request.treatmentPlan() != null) record.setTreatmentPlan(convertBlankToNull(request.treatmentPlan()));
+        if (request.doctorAdvice() != null) record.setDoctorAdvice(convertBlankToNull(request.doctorAdvice()));
         if (request.followUpDate() != null) record.setFollowUpDate(request.followUpDate());
         medicalRecordRepository.save(record);
         support.completeExamDetails(visit.getId(), doctorId);   // dịch vụ khám hoàn tất khi Bác sĩ rời giai đoạn khám
@@ -595,7 +595,7 @@ public class VisitServiceImpl implements VisitService {
         support.transition(visit, VisitStatus.WAITING_PAYMENT, doctorId,
                 "Bác sĩ chốt chuyên môn, khóa hồ sơ bệnh án và chuyển sang thanh toán");
         publishPrescriptionCreated(visit, doctorId);
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     /**
@@ -636,7 +636,7 @@ public class VisitServiceImpl implements VisitService {
         // Lý do hủy ghi nguyên văn vào notes của dòng lịch sử (không còn cột cancel_reason)
         support.transition(visit, VisitStatus.CANCELLED, doctorId, reason);
         publishVisitCancelled(visit, doctorId, reason);
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     /**
@@ -655,7 +655,7 @@ public class VisitServiceImpl implements VisitService {
             ServiceDetailStatus from = detail.getStatus();
             detail.setStatus(ServiceDetailStatus.CANCELLED);
             detailRepository.save(detail);
-            support.recordDetail(detail.getId(), from, ServiceDetailStatus.CANCELLED, ServiceDetailAction.CANCELLED, actorId, reason);
+            support.recordDetailHistory(detail.getId(), from, ServiceDetailStatus.CANCELLED, ServiceDetailAction.CANCELLED, actorId, reason);
             support.settleInvoiceOfCancelled(detail, false);   // chưa thu -> CANCELLED; đã thu -> giữ PAID (không hoàn)
         }
     }
@@ -663,7 +663,7 @@ public class VisitServiceImpl implements VisitService {
     @Override
     @Transactional
     public VisitResponse reopen(UUID id, ReasonRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         if (actor.role() != RoleCode.VETERINARIAN && actor.role() != RoleCode.ADMIN) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
@@ -679,13 +679,13 @@ public class VisitServiceImpl implements VisitService {
             throw new AppException(ErrorCode.DOCTOR_NOT_AVAILABLE, "Bác sĩ phụ trách đang bận ca khác, hãy mở lại khi bác sĩ rảnh");
         }
         support.transition(visit, VisitStatus.IN_PROGRESS, actor.id(), "Mở lại hồ sơ để điều chỉnh chuyên môn: " + reason);
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     @Override
     @Transactional
-    public VisitResponse abandon(UUID id) {
-        Actor actor = currentActor();
+    public VisitResponse closeAbandonedVisit(UUID id) {
+        Actor actor = getCurrentActor();
         PetVisit visit = support.lock(id);
         if (actor.role() == RoleCode.VETERINARIAN) {
             support.assertAssignedTo(visit, actor.id());
@@ -708,13 +708,13 @@ public class VisitServiceImpl implements VisitService {
                 "Khách bỏ về: đóng ca, lưu kết quả vào bệnh án và ghi nợ viện phí (EX-11)");
         outboxWriter.write(VisitSupport.OUTBOX_AGGREGATE, visit.getId(), new VisitCompletedEvent(UuidV7.generate(clock), clock.instant(), actor.id(), visit.getId(),
                 visit.getVisitCode(), visit.getPet().getId(), true, visit.getDoctorId(), visit.getDoctorNameSnapshot()));
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     @Override
     @Transactional
     public VisitResponse cancel(UUID id, ReasonRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         if (actor.role() != RoleCode.RECEPTIONIST) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
@@ -727,7 +727,7 @@ public class VisitServiceImpl implements VisitService {
         // Lý do hủy ghi nguyên văn vào notes của dòng lịch sử (không còn cột cancel_reason)
         support.transition(visit, VisitStatus.CANCELLED, actor.id(), reason);
         publishVisitCancelled(visit, actor.id(), reason);
-        return assembler.detail(visit);
+        return assembler.toDetail(visit);
     }
 
     /** reporting tăng {@code cancelled_visits}, notification báo màn hình: ghi outbox cùng giao dịch hủy. */
@@ -738,8 +738,8 @@ public class VisitServiceImpl implements VisitService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<VisitResponse> myVisits() {
-        return assembler.summaries(visitRepository.findDoctorVisits(
+    public List<VisitResponse> getMyVisits() {
+        return assembler.toSummaries(visitRepository.findDoctorVisits(
                 SecurityUtils.getCurrentUserId(),
                 List.of(VisitStatus.WAITING, VisitStatus.IN_PROGRESS, VisitStatus.RESULTS_READY)));
     }
@@ -748,14 +748,14 @@ public class VisitServiceImpl implements VisitService {
 
     @Override
     @Transactional(readOnly = true)
-    public VisitSummaryResponse summary(UUID visitId) {
+    public VisitSummaryResponse getSummary(UUID visitId) {
         return visitRepository.findWithPetById(visitId).map(VisitServiceImpl::toSummary)
                 .orElseThrow(() -> new AppException(ErrorCode.VISIT_NOT_FOUND));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<VisitSummaryResponse> summaries(Collection<UUID> visitIds) {
+    public List<VisitSummaryResponse> getSummaries(Collection<UUID> visitIds) {
         if (visitIds == null || visitIds.isEmpty()) {
             return List.of();
         }
@@ -781,12 +781,12 @@ public class VisitServiceImpl implements VisitService {
         return doctor;
     }
 
-    private Actor currentActor() {
+    private Actor getCurrentActor() {
         return new Actor(SecurityUtils.getCurrentUserId(),
                 SecurityUtils.getCurrentRole().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED)));
     }
 
-    private static String blankToNull(String value) {
+    private static String convertBlankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 }

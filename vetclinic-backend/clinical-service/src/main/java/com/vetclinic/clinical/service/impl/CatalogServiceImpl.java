@@ -85,7 +85,7 @@ public class CatalogServiceImpl implements CatalogService {
             throw new AppException(ErrorCode.CODE_ALREADY_EXISTS, "Mã loài đã tồn tại");
         }
         Species species = Species.builder()
-                .code(code).name(request.name().trim()).description(blankToNull(request.description())).build();
+                .code(code).name(request.name().trim()).description(convertBlankToNull(request.description())).build();
         return mapper.toResponse(speciesRepository.saveAndFlush(species));
     }
 
@@ -100,7 +100,7 @@ public class CatalogServiceImpl implements CatalogService {
         }
         species.setCode(code);
         species.setName(request.name().trim());
-        species.setDescription(blankToNull(request.description()));
+        species.setDescription(convertBlankToNull(request.description()));
         if (request.active() != null) {
             species.setActive(request.active());   // xóa mềm: hồ sơ thú cưng cũ vẫn tham chiếu được
         }
@@ -126,9 +126,9 @@ public class CatalogServiceImpl implements CatalogService {
         ServiceCategory category = ServiceCategory.builder()
                 .code(code)
                 .name(request.name().trim())
-                .queueType(blankToNull(request.queueType()))
+                .queueType(convertBlankToNull(request.queueType()))
                 // Mặc định thu trước khi nhóm vào một hàng đợi (khám, XN, CĐHA); nhóm làm tại phòng thu khi chốt ca
-                .requiresPrepayment(request.requiresPrepayment() != null ? request.requiresPrepayment() : blankToNull(request.queueType()) != null)
+                .requiresPrepayment(request.requiresPrepayment() != null ? request.requiresPrepayment() : convertBlankToNull(request.queueType()) != null)
                 .displayOrder(request.displayOrder() == null ? 0 : request.displayOrder())
                 .active(request.active() == null || request.active())
                 .build();
@@ -141,7 +141,7 @@ public class CatalogServiceImpl implements CatalogService {
         ServiceCategory category = categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT_DATA, "Không tìm thấy nhóm dịch vụ"));
         category.setName(request.name().trim());
-        category.setQueueType(blankToNull(request.queueType()));
+        category.setQueueType(convertBlankToNull(request.queueType()));
         if (request.requiresPrepayment() != null) {
             category.setRequiresPrepayment(request.requiresPrepayment());
         }
@@ -159,7 +159,7 @@ public class CatalogServiceImpl implements CatalogService {
     @Override
     @Transactional(readOnly = true)
     public List<ServiceResponse> listServices(boolean activeOnly, String categoryCode) {
-        List<ClinicService> services = serviceRepository.search(activeOnly, blankToNull(categoryCode));
+        List<ClinicService> services = serviceRepository.search(activeOnly, convertBlankToNull(categoryCode));
         if (services.isEmpty()) {
             return List.of();
         }
@@ -190,10 +190,10 @@ public class CatalogServiceImpl implements CatalogService {
                 .category(category)
                 .code(code)
                 .name(request.name().trim())
-                .description(blankToNull(request.description()))
-                .unit(blankToNull(request.unit()) == null ? "Lần" : request.unit().trim())
+                .description(convertBlankToNull(request.description()))
+                .unit(convertBlankToNull(request.unit()) == null ? "Lần" : request.unit().trim())
                 .estimatedMinutes(request.estimatedMinutes())
-                .preparationNotes(blankToNull(request.preparationNotes()))
+                .preparationNotes(convertBlankToNull(request.preparationNotes()))
                 .active(true)
                 .build());
         BigDecimal vat = request.vatRate() == null ? BigDecimal.ZERO.setScale(2) : request.vatRate();
@@ -215,10 +215,10 @@ public class CatalogServiceImpl implements CatalogService {
             service.setEstimatedMinutes(request.estimatedMinutes());
         }
         if (request.preparationNotes() != null) {
-            service.setPreparationNotes(blankToNull(request.preparationNotes()));
+            service.setPreparationNotes(convertBlankToNull(request.preparationNotes()));
         }
         if (request.description() != null) {
-            service.setDescription(blankToNull(request.description()));
+            service.setDescription(convertBlankToNull(request.description()));
         }
         if (request.active() != null) {
             service.setActive(request.active());
@@ -242,7 +242,7 @@ public class CatalogServiceImpl implements CatalogService {
         Instant now = clock.instant();
         Instant effectiveFrom = request.effectiveFrom() == null ? now : request.effectiveFrom();   // ServicePriceBook cắt về giây (DATETIME)
         ServicePrice created = priceBook.changePrice(service, request.price(), request.vatRate(), effectiveFrom,
-                blankToNull(request.reason()), SecurityUtils.getCurrentUserId());
+                convertBlankToNull(request.reason()), SecurityUtils.getCurrentUserId());
         return toPrice(created, now);
     }
 
@@ -277,16 +277,16 @@ public class CatalogServiceImpl implements CatalogService {
         LabTestItem item;
         try {
             item = labTestItemRepository.saveAndFlush(LabTestItem.builder().code(code).name(request.name().trim())
-                    .unit(request.unit().trim()).description(blankToNull(request.description())).build());
+                    .unit(request.unit().trim()).description(convertBlankToNull(request.description())).build());
         } catch (DataIntegrityViolationException e) {
             throw new AppException(ErrorCode.CODE_ALREADY_EXISTS, "Mã chỉ số đã tồn tại");
         }
         for (ReferenceRangeInput range : ranges) {
             Species species = speciesRepository.findById(range.speciesId())
                     .orElseThrow(() -> new AppException(ErrorCode.SPECIES_NOT_FOUND));
-            rangeRepository.save(newRange(item, species, range.minValue(), range.maxValue()));
+            rangeRepository.save(buildRange(item, species, range.minValue(), range.maxValue()));
         }
-        return itemResponse(item);
+        return toItemResponse(item);
     }
 
     @Override
@@ -295,11 +295,11 @@ public class CatalogServiceImpl implements CatalogService {
         LabTestItem item = labTestItemRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.LAB_ITEM_NOT_FOUND));
         item.setName(request.name().trim());
         item.setUnit(request.unit().trim());
-        item.setDescription(blankToNull(request.description()));
+        item.setDescription(convertBlankToNull(request.description()));
         if (request.active() != null) {
             item.setActive(request.active());
         }
-        return itemResponse(labTestItemRepository.saveAndFlush(item));
+        return toItemResponse(labTestItemRepository.saveAndFlush(item));
     }
 
     @Override
@@ -310,18 +310,18 @@ public class CatalogServiceImpl implements CatalogService {
                 .orElseThrow(() -> new AppException(ErrorCode.LAB_ITEM_NOT_FOUND));
         Species species = speciesRepository.findById(speciesId).orElseThrow(() -> new AppException(ErrorCode.SPECIES_NOT_FOUND));
         LabTestReferenceRange range = rangeRepository.findByLabTestItemIdAndSpeciesId(labTestItemId, speciesId)
-                .orElseGet(() -> newRange(item, species, request.minValue(), request.maxValue()));
+                .orElseGet(() -> buildRange(item, species, request.minValue(), request.maxValue()));
         range.setMinValue(request.minValue());
         range.setMaxValue(request.maxValue());
         rangeRepository.saveAndFlush(range);
-        return itemResponse(item);
+        return toItemResponse(item);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LabTestItemResponse> listServiceLabTestItems(UUID serviceId) {
         requireLabService(serviceId);
-        return itemsOfService(serviceId);
+        return findItemsByService(serviceId);
     }
 
     @Override
@@ -334,7 +334,7 @@ public class CatalogServiceImpl implements CatalogService {
         }
         serviceLabItemRepository.deleteByServiceId(serviceId);
         serviceLabItemRepository.saveAll(ids.stream().map(itemId -> new ServiceLabTestItem(serviceId, itemId)).toList());
-        return itemsOfService(serviceId);
+        return findItemsByService(serviceId);
     }
 
     // ------------------------------------------------------------------ helper
@@ -345,18 +345,18 @@ public class CatalogServiceImpl implements CatalogService {
 
     private void requireLabService(UUID serviceId) {
         ClinicService service = findService(serviceId);
-        if (!service.getCategory().is(ServiceCategory.LABORATORY)) {
+        if (!service.getCategory().hasCode(ServiceCategory.LABORATORY)) {
             throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Chỉ dịch vụ xét nghiệm (LABORATORY) mới có danh sách chỉ số");
         }
     }
 
     /** Chưa cấu hình dòng nào thì dịch vụ được coi là gồm mọi chỉ số (tương thích ngược). */
-    private List<LabTestItemResponse> itemsOfService(UUID serviceId) {
+    private List<LabTestItemResponse> findItemsByService(UUID serviceId) {
         Set<Short> configured = new LinkedHashSet<>(serviceLabItemRepository.findItemIdsByServiceId(serviceId));
         return listLabTestItems().stream().filter(i -> configured.isEmpty() || configured.contains(i.id())).toList();
     }
 
-    private LabTestItemResponse itemResponse(LabTestItem item) {
+    private LabTestItemResponse toItemResponse(LabTestItem item) {
         List<ReferenceRangeResponse> ranges = rangeRepository.findByLabTestItemIdIn(List.of(item.getId())).stream().map(this::toRange).toList();
         return toItem(item, ranges);
     }
@@ -365,7 +365,7 @@ public class CatalogServiceImpl implements CatalogService {
         return new LabTestItemResponse(i.getId(), i.getCode(), i.getName(), i.getUnit(), i.getDescription(), i.isActive(), ranges);
     }
 
-    private static LabTestReferenceRange newRange(LabTestItem item, Species species, BigDecimal min, BigDecimal max) {
+    private static LabTestReferenceRange buildRange(LabTestItem item, Species species, BigDecimal min, BigDecimal max) {
         return LabTestReferenceRange.builder()
                 .id(new LabTestReferenceRange.Key(item.getId(), species.getId()))
                 .labTestItem(item).species(species).minValue(min).maxValue(max).build();
@@ -404,7 +404,7 @@ public class CatalogServiceImpl implements CatalogService {
         return code.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static String blankToNull(String value) {
+    private static String convertBlankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 }

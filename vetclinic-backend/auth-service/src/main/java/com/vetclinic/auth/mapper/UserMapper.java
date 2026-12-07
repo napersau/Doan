@@ -24,7 +24,7 @@ public class UserMapper {
 
     public UserResponse toResponse(User user) {
         UserProfile profile = user.getProfile();
-        List<RoleCode> roles = rolesOf(user);
+        List<RoleCode> roles = extractRoles(user);
         return new UserResponse(
                 user.getId(),
                 user.getUsername(),
@@ -32,7 +32,7 @@ public class UserMapper {
                 profile == null ? null : profile.getPhoneNumber(),
                 profile == null ? null : profile.getEmail(),
                 profile == null ? null : profile.getAddress(),
-                roomOf(user),
+                extractRoomNumber(user),
                 roles.isEmpty() ? null : roles.get(0),
                 roles,
                 user.getStatus(),
@@ -42,13 +42,13 @@ public class UserMapper {
 
     public UserSummaryResponse toSummary(User user) {
         UserProfile profile = user.getProfile();
-        List<RoleCode> roles = rolesOf(user);
+        List<RoleCode> roles = extractRoles(user);
         return new UserSummaryResponse(
                 user.getId(),
                 profile == null ? null : profile.getFullName(),
                 profile == null ? null : profile.getPhoneNumber(),
                 profile == null ? null : profile.getEmail(),
-                roomOf(user),
+                extractRoomNumber(user),
                 roles.isEmpty() ? null : roles.get(0),
                 roles,
                 user.getStatus());
@@ -58,7 +58,7 @@ public class UserMapper {
     public StaffResponse toStaff(User user) {
         UserProfile profile = user.getProfile();
         StaffProfile staff = user.getStaffProfile();
-        List<RoleCode> roles = rolesOf(user);
+        List<RoleCode> roles = extractRoles(user);
         VeterinarianProfile vet = staff == null ? null : staff.getVetProfile();
         return new StaffResponse(
                 user.getId(), user.getUsername(), user.getStatus(), roles.isEmpty() ? null : roles.get(0), roles,
@@ -90,11 +90,11 @@ public class UserMapper {
     }
 
     /** Vai trò của người dùng theo thứ tự khai báo của {@link RoleCode} (vai trò chính đứng đầu). */
-    public static List<RoleCode> rolesOf(User user) {
+    public static List<RoleCode> extractRoles(User user) {
         return user.getRoles().stream().map(Role::getCode).sorted(Comparator.naturalOrder()).toList();
     }
 
-    private static String roomOf(User user) {
+    private static String extractRoomNumber(User user) {
         StaffProfile staff = user.getStaffProfile();
         return staff == null ? null : staff.getRoomNumber();
     }

@@ -23,7 +23,7 @@ public class QueueRebuildJob {
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
         try {
-            if (!rebuild.metaPresent()) {
+            if (!rebuild.isMetaPresent()) {
                 QueueRebuildService.Result result = rebuild.rebuild(Duration.ZERO);
                 log.info("Khởi động: hàng đợi hôm nay chưa được dựng, đã dựng lại từ MySQL ({} phiếu Bác sĩ, {} phiếu phòng)",
                         result.doctorTickets(), result.roomTickets());

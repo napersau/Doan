@@ -24,7 +24,7 @@ class QueueJobsTest {
     @Test
     void startup_rebuildsOnlyWhenTodaysMetaKeyIsGone() {
         QueueRebuildJob job = new QueueRebuildJob(rebuild);
-        when(rebuild.metaPresent()).thenReturn(true, false);
+        when(rebuild.isMetaPresent()).thenReturn(true, false);
         when(rebuild.rebuild(Duration.ZERO)).thenReturn(new QueueRebuildService.Result(true, 2, 1, 0));
 
         job.onStartup();   // Redis còn nguyên dữ liệu của hôm nay
@@ -37,7 +37,7 @@ class QueueJobsTest {
     @Test
     void startup_aRedisOutageIsOnlyLogged_theServiceStillStarts() {
         QueueRebuildJob job = new QueueRebuildJob(rebuild);
-        when(rebuild.metaPresent()).thenThrow(new AppException(ErrorCode.QUEUE_UNAVAILABLE));
+        when(rebuild.isMetaPresent()).thenThrow(new AppException(ErrorCode.QUEUE_UNAVAILABLE));
 
         job.onStartup();   // không ném: QueueReconcileJob thử lại sau
     }
@@ -45,7 +45,7 @@ class QueueJobsTest {
     @Test
     void reconcile_rebuildsEverythingWhenMetaIsGone_otherwiseOnlyFillsInTheOldMissingTickets() {
         QueueReconcileJob job = new QueueReconcileJob(rebuild, 60);
-        when(rebuild.metaPresent()).thenReturn(false, true);
+        when(rebuild.isMetaPresent()).thenReturn(false, true);
         when(rebuild.rebuild(any())).thenReturn(new QueueRebuildService.Result(true, 0, 0, 0));
 
         job.reconcile();
@@ -58,7 +58,7 @@ class QueueJobsTest {
     @Test
     void reconcile_aRedisOutageIsOnlyLogged() {
         QueueReconcileJob job = new QueueReconcileJob(rebuild, 60);
-        when(rebuild.metaPresent()).thenThrow(new AppException(ErrorCode.QUEUE_UNAVAILABLE));
+        when(rebuild.isMetaPresent()).thenThrow(new AppException(ErrorCode.QUEUE_UNAVAILABLE));
 
         job.reconcile();   // không ném: lịch @Scheduled không bị hủy
     }

@@ -45,7 +45,7 @@ public class PrescriptionController {
     /** In đơn cho khách mua ngoài (BR-32): không tạo hóa đơn, không đổi gì trong hệ thống. */
     @GetMapping("/print")
     @PreAuthorize("hasAnyRole('PET_OWNER','RECEPTIONIST','VETERINARIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<PrescriptionResponse>> print(@PathVariable UUID visitId) {
-        return ResponseEntity.ok(ApiResponse.success(prescriptionService.print(visitId)));
+    public ResponseEntity<ApiResponse<PrescriptionResponse>> getForPrinting(@PathVariable UUID visitId) {
+        return ResponseEntity.ok(ApiResponse.success(prescriptionService.getForPrinting(visitId)));
     }
 }

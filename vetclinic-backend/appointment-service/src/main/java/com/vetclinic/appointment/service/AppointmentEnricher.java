@@ -36,7 +36,7 @@ public class AppointmentEnricher {
         if (appointments.isEmpty()) {
             return appointments;
         }
-        Map<UUID, List<AppointmentStatusHistory>> histories = histories(
+        Map<UUID, List<AppointmentStatusHistory>> histories = loadHistories(
                 appointments.stream().map(AppointmentResponse::id).collect(Collectors.toSet()));
         return appointments.stream().map(a -> withAudit(a, histories.getOrDefault(a.id(), List.of()))).toList();
     }
@@ -67,7 +67,7 @@ public class AppointmentEnricher {
                 history.get(history.size() - 1).getCreatedAt());
     }
 
-    private Map<UUID, List<AppointmentStatusHistory>> histories(Collection<UUID> appointmentIds) {
+    private Map<UUID, List<AppointmentStatusHistory>> loadHistories(Collection<UUID> appointmentIds) {
         try {
             return historyRepository.findByAppointmentIdInOrderByIdAsc(appointmentIds).stream()
                     .collect(Collectors.groupingBy(AppointmentStatusHistory::getAppointmentId));

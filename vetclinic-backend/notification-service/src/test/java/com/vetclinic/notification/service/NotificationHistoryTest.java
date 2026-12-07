@@ -43,7 +43,7 @@ class NotificationHistoryTest {
         history.addForRole(RoleCode.RECEPTIONIST, message("chung 2", 2));
         history.addForUser(uid(7), message("riêng 3", 3));
 
-        assertThat(history.recent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::title)
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::title)
                 .containsExactly("riêng 3", "chung 2", "riêng 1");
     }
 
@@ -53,7 +53,7 @@ class NotificationHistoryTest {
         history.addForUser(uid(8), message("của người khác", 1));
         history.addForRole(RoleCode.ADMIN, message("của admin", 2));
 
-        assertThat(history.recent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).isEmpty();
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).isEmpty();
     }
 
     @Test
@@ -63,10 +63,10 @@ class NotificationHistoryTest {
             history.addForUser(uid(7), message("m" + i, i));
         }
 
-        assertThat(history.recent(uid(7), Set.of(RoleCode.ADMIN), 100)).extracting(NotificationMessage::title)
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.ADMIN), 100)).extracting(NotificationMessage::title)
                 .containsExactly("m5", "m4", "m3");   // cũ nhất bị loại
-        assertThat(history.recent(uid(7), Set.of(RoleCode.ADMIN), 2)).hasSize(2);
-        assertThat(history.recent(uid(7), Set.of(RoleCode.ADMIN), 0)).isEmpty();
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.ADMIN), 2)).hasSize(2);
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.ADMIN), 0)).isEmpty();
     }
 
     @Test
@@ -77,14 +77,14 @@ class NotificationHistoryTest {
         history.addForUser(uid(7), personal);
         history.addForRole(RoleCode.RECEPTIONIST, shared);
 
-        assertThat(history.recent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::read).containsOnly(false);
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::read).containsOnly(false);
         assertThat(history.markRead(uid(7), Set.of(RoleCode.RECEPTIONIST), shared.id())).isTrue();
         assertThat(history.markRead(uid(7), Set.of(RoleCode.RECEPTIONIST), shared.id())).isTrue();   // idempotent
-        assertThat(history.recent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::title, NotificationMessage::read)
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::title, NotificationMessage::read)
                 .containsExactly(Tuple.tuple("chung", true), Tuple.tuple("riêng", false));
 
         // thông báo chung của vai trò có trạng thái đọc riêng từng người
-        assertThat(history.recent(uid(8), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::read).containsOnly(false);
+        assertThat(history.findRecent(uid(8), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::read).containsOnly(false);
 
         // không đánh dấu được thông báo của người khác / vai trò khác / id lạ
         assertThat(history.markRead(uid(8), Set.of(RoleCode.ADMIN), personal.id())).isFalse();
@@ -124,9 +124,9 @@ class NotificationHistoryTest {
         history.addForRole(RoleCode.ADMIN, message("của admin", 2));
         history.addForUser(uid(7), message("riêng", 3));
 
-        assertThat(history.recent(uid(7), Set.of(RoleCode.RECEPTIONIST, RoleCode.ADMIN), 10)).extracting(NotificationMessage::title)
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.RECEPTIONIST, RoleCode.ADMIN), 10)).extracting(NotificationMessage::title)
                 .containsExactly("riêng", "của admin", "của lễ tân");
-        assertThat(history.recent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::title)
+        assertThat(history.findRecent(uid(7), Set.of(RoleCode.RECEPTIONIST), 10)).extracting(NotificationMessage::title)
                 .containsExactly("riêng", "của lễ tân");
     }
 }

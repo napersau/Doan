@@ -119,7 +119,7 @@ public final class TestData {
     /** ServicePriceBook giả: giá hiện hành = giá đã khai báo khi tạo dịch vụ thử, VAT 0. */
     public static ServicePriceBook priceBook() {
         ServicePriceBook book = org.mockito.Mockito.mock(ServicePriceBook.class);
-        org.mockito.Mockito.lenient().when(book.current(org.mockito.ArgumentMatchers.any(UUID.class))).thenAnswer(inv -> {
+        org.mockito.Mockito.lenient().when(book.getCurrentPrice(org.mockito.ArgumentMatchers.any(UUID.class))).thenAnswer(inv -> {
             UUID serviceId = inv.getArgument(0);
             return ServicePrice.builder().price(PRICES.get(serviceId)).vatRate(new BigDecimal("0.00")).build();
         });

@@ -15,14 +15,14 @@ import java.util.List;
 public interface ServiceInvoiceService {
 
     /** UC-34: bảng kê hóa đơn của một đợt khám, tổng cần thu = tổng hóa đơn PENDING. */
-    InvoiceStatementResponse statement(UUID visitId);
+    InvoiceStatementResponse getStatement(UUID visitId);
 
     /**
      * EX-14: giảm giá trên MỘT hóa đơn, không vượt quá quantity x unit_price x (1 + vat_rate) của chính hóa đơn đó (BILL_1402). Chỉ khi hóa
      * đơn còn PENDING (BILL_1403 / BILL_1408); dịch vụ làm tại phòng thì ca phải đã chốt hoặc còn công nợ (BILL_1409), dịch vụ thu
      * trước thì giảm được ngay trước khi thu.
      */
-    ServiceInvoiceResponse discount(UUID invoiceId, BigDecimal discountAmount);
+    ServiceInvoiceResponse applyDiscount(UUID invoiceId, BigDecimal discountAmount);
 
     /**
      * UC-35 / T10 / BR-35: thu các hóa đơn đã chọn (được thu một phần). Dịch vụ thu trước (services.requires_prepayment: khám, XN,
@@ -37,8 +37,8 @@ public interface ServiceInvoiceService {
     enum CashierSection { EXAM_FEE, PARACLINIC, FINAL }
 
     /** Các ca đang chờ thu ở một mục của màn hình Thu ngân, cũ nhất trước. */
-    List<VisitResponse> cashierPending(CashierSection section);
+    List<VisitResponse> getCashierPending(CashierSection section);
 
     /** Danh sách ca COMPLETED còn hóa đơn PENDING (công nợ). */
-    List<VisitResponse> visitsWithDebt();
+    List<VisitResponse> findVisitsWithDebt();
 }

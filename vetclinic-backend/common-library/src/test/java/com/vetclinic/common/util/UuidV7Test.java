@@ -22,7 +22,7 @@ class UuidV7Test {
 
         assertThat(id.version()).isEqualTo(7);
         assertThat(id.variant()).isEqualTo(2);   // 10xx (RFC 9562)
-        assertThat(UuidV7.timestampOf(id)).isEqualTo(at.toEpochMilli());
+        assertThat(UuidV7.extractTimestamp(id)).isEqualTo(at.toEpochMilli());
     }
 
     @Test
@@ -46,6 +46,6 @@ class UuidV7Test {
 
     @Test
     void timestampOfRejectsOtherVersions() {
-        assertThatThrownBy(() -> UuidV7.timestampOf(UUID.randomUUID())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> UuidV7.extractTimestamp(UUID.randomUUID())).isInstanceOf(IllegalArgumentException.class);
     }
 }

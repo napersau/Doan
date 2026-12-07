@@ -26,13 +26,13 @@ public class InternalVisitController {
     private final VisitService visitService;
 
     @GetMapping("/{id}/summary")
-    public ResponseEntity<ApiResponse<VisitSummaryResponse>> summary(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success(visitService.summary(id)));
+    public ResponseEntity<ApiResponse<VisitSummaryResponse>> getSummary(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(visitService.getSummary(id)));
     }
 
     /** Theo lô, để billing làm giàu danh sách đơn thuốc bằng mã ca khám / tên thú cưng; id không tồn tại bị bỏ qua. */
     @GetMapping("/summaries")
-    public ResponseEntity<ApiResponse<List<VisitSummaryResponse>>> summaries(@RequestParam("ids") List<UUID> ids) {
-        return ResponseEntity.ok(ApiResponse.success(visitService.summaries(ids)));
+    public ResponseEntity<ApiResponse<List<VisitSummaryResponse>>> getSummaries(@RequestParam("ids") List<UUID> ids) {
+        return ResponseEntity.ok(ApiResponse.success(visitService.getSummaries(ids)));
     }
 }

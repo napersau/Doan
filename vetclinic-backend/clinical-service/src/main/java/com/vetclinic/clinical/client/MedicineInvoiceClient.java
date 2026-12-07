@@ -13,5 +13,5 @@ import java.util.UUID;
 public interface MedicineInvoiceClient {
 
     @GetMapping("/status")
-    ApiResponse<MedicineInvoiceStatus> status(@RequestParam("prescriptionId") UUID prescriptionId);
+    ApiResponse<MedicineInvoiceStatus> getStatus(@RequestParam("prescriptionId") UUID prescriptionId);
 }

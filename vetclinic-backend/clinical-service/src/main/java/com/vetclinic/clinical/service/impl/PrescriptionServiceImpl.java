@@ -102,7 +102,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             medicines.put(medicineId, requireMedicine(medicineClient.getMedicine(medicineId)));
         }
         if (existing.prescriptionId() != null) {
-            MedicineInvoiceStatus invoice = unwrap(invoiceClient.status(existing.prescriptionId()));
+            MedicineInvoiceStatus invoice = unwrap(invoiceClient.getStatus(existing.prescriptionId()));
             if (invoice != null && INVOICE_PAID.equals(invoice.status())) {
                 throw new AppException(ErrorCode.PRESCRIPTION_LOCKED, "Đơn thuốc đã được khách thanh toán, không thể chỉnh sửa");
             }
@@ -117,14 +117,14 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         assertMayPrescribe(visit, doctorId);
         Prescription prescription = prescriptionRepository.findWithItemsByVisitId(visitId)
                 .orElseGet(() -> Prescription.builder().visitId(visitId).build());
-        prescription.setDoctorNotes(blankToNull(request.doctorNotes()));
+        prescription.setDoctorNotes(convertBlankToNull(request.doctorNotes()));
         List<String> stockWarnings = mergeItems(prescription, request.items(), medicines);
         try {
             prescription = prescriptionRepository.saveAndFlush(prescription);
         } catch (DataIntegrityViolationException e) {
             throw new AppException(ErrorCode.PRESCRIPTION_ALREADY_EXISTS);   // visit_id UNIQUE là chốt chặn cuối
         }
-        return toResponse(prescription, visit, null, null, stockWarnings, allergyWarning(allergies, request.items(), medicines));
+        return toResponse(prescription, visit, null, null, stockWarnings, buildAllergyWarning(allergies, request.items(), medicines));
     }
 
     /**
@@ -154,7 +154,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             item.setDosage(r.dosage().trim());
             item.setFrequency(r.frequency().trim());
             item.setDurationDays(r.durationDays());
-            item.setInstructions(blankToNull(r.instructions()));
+            item.setInstructions(convertBlankToNull(r.instructions()));
         }
         prescription.getItems().removeAll(current.values());
         return warnings;
@@ -187,7 +187,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
      * Cảnh báo (không chặn) khi tên thuốc hoặc một hoạt chất trùng với tiền sử dị ứng ghi trên hồ sơ thú cưng. So khớp không dấu, không phân biệt
      * hoa thường: "Penicillin, sữa" khớp với hoạt chất "penicillin".
      */
-    static String allergyWarning(String allergies, List<PrescriptionItemRequest> requests, Map<UUID, MedicineInfo> medicines) {
+    static String buildAllergyWarning(String allergies, List<PrescriptionItemRequest> requests, Map<UUID, MedicineInfo> medicines) {
         if (allergies == null || allergies.isBlank()) {
             return null;
         }
@@ -238,7 +238,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     }
 
     @Override
-    public PrescriptionResponse print(UUID visitId) {
+    public PrescriptionResponse getForPrinting(UUID visitId) {
         return getByVisit(visitId);
     }
 
@@ -253,7 +253,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     /** Gắn hóa đơn thuốc nháp của billing (làm giàu, ngoài transaction): billing sập thì để null, không làm hỏng việc xem đơn. */
     private PrescriptionResponse enrichWithInvoice(PrescriptionResponse base) {
         try {
-            MedicineInvoiceStatus status = unwrap(invoiceClient.status(base.id()));
+            MedicineInvoiceStatus status = unwrap(invoiceClient.getStatus(base.id()));
             return status == null || status.invoiceId() == null ? base : base.withInvoice(status.invoiceId(), status.status());
         } catch (RuntimeException e) {
             log.warn("Không lấy được hóa đơn thuốc của đơn {} từ billing-pharmacy-service: {}", base.id(), e.getMessage());
@@ -262,7 +262,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     }
 
     @Override
-    public Map<UUID, PrescriptionSummary> summariesByVisit(Collection<UUID> visitIds) {
+    public Map<UUID, PrescriptionSummary> getSummariesByVisit(Collection<UUID> visitIds) {
         if (visitIds == null || visitIds.isEmpty()) {
             return Map.of();
         }
@@ -286,7 +286,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 stockWarnings, allergyWarning);
     }
 
-    private static String blankToNull(String value) {
+    private static String convertBlankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 }

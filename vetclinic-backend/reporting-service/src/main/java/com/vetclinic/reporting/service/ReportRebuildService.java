@@ -112,10 +112,10 @@ public class ReportRebuildService {
                                 DailyRevenueSummaryRepository summaries, DoctorDailyPerformanceRepository performances,
                                 ProcessedEventRepository processedEvents, ObjectMapper mapper, Clock clock, PlatformTransactionManager transactionManager,
                                 @Value("${vetclinic.reporting.rebuild-max-days:6}") int maxDays) {
-        this(List.of(new Source("auth-service", List.of(EventRouting.USER_PROFILE_UPDATED), auth::events),
+        this(List.of(new Source("auth-service", List.of(EventRouting.USER_PROFILE_UPDATED), auth::fetchEvents),
                         new Source("clinical-service", List.of(EventRouting.VISIT_CHECKED_IN, EventRouting.VISIT_COMPLETED, EventRouting.VISIT_CANCELLED,
-                                EventRouting.INVOICE_SERVICE_PAID, EventRouting.INVOICE_SERVICE_REFUNDED, EventRouting.PET_UPDATED), clinical::events),
-                        new Source("billing-pharmacy-service", List.of(EventRouting.PHARMACY_MEDICINE_INVOICE_PAID), billing::events)),
+                                EventRouting.INVOICE_SERVICE_PAID, EventRouting.INVOICE_SERVICE_REFUNDED, EventRouting.PET_UPDATED), clinical::fetchEvents),
+                        new Source("billing-pharmacy-service", List.of(EventRouting.PHARMACY_MEDICINE_INVOICE_PAID), billing::fetchEvents)),
                 gate, processor, visitFacts, revenueFacts, summaries, performances, processedEvents, mapper, clock, new TransactionTemplate(transactionManager), maxDays);
     }
 
@@ -146,13 +146,13 @@ public class ReportRebuildService {
             throw new AppException(ErrorCode.RESOURCE_BUSY, "Đang có một lần dựng lại báo cáo khác");
         }
         try {
-            return gate.exclusive(() -> doRebuild(days));
+            return gate.runExclusive(() -> rebuildFromOutbox(days));
         } finally {
             running.set(false);
         }
     }
 
-    private RebuildResponse doRebuild(int days) {
+    private RebuildResponse rebuildFromOutbox(int days) {
         LocalDate from = LocalDate.now(clock).minusDays(days - 1L);
         Instant since = from.atStartOfDay(clock.getZone()).toInstant();
 
@@ -174,10 +174,10 @@ public class ReportRebuildService {
             }
         }
         // Thứ tự phát sinh: theo thời điểm trong eventId (UUIDv7, ms); cùng ms thì theo service rồi theo khóa outbox (thứ tự ghi của chính service đó)
-        loaded.sort(Comparator.comparingLong((Loaded l) -> UuidV7.timestampOf(l.event().eventId()))
+        loaded.sort(Comparator.comparingLong((Loaded l) -> UuidV7.extractTimestamp(l.event().eventId()))
                 .thenComparingInt(Loaded::sourceRank).thenComparingLong(l -> l.item().id()));
 
-        tx.executeWithoutResult(status -> wipe(from, loaded));
+        tx.executeWithoutResult(status -> deleteDataFrom(from, loaded));
 
         Map<String, Integer> byType = new LinkedHashMap<>();
         int applied = 0;
@@ -219,7 +219,7 @@ public class ReportRebuildService {
     }
 
     /** Xóa cửa sổ báo cáo và những gì khiến sự kiện phát lại bị bỏ qua. Chạy trong MỘT giao dịch. */
-    private void wipe(LocalDate from, List<Loaded> loaded) {
+    private void deleteDataFrom(LocalDate from, List<Loaded> loaded) {
         revenueFacts.deleteFromDate(from);
         summaries.deleteFromDate(from);
         performances.deleteFromDate(from);
@@ -235,11 +235,11 @@ public class ReportRebuildService {
                 closedVisits.add(e.visitId());
             }
         }
-        chunked(new ArrayList<>(closedVisits), ids -> visitFacts.reopenBefore(ids, from));
-        chunked(eventIds, processedEvents::deleteByEventIds);
+        forEachChunk(new ArrayList<>(closedVisits), ids -> visitFacts.reopenBefore(ids, from));
+        forEachChunk(eventIds, processedEvents::deleteByEventIds);
     }
 
-    private static void chunked(List<UUID> ids, Function<List<UUID>, Integer> action) {
+    private static void forEachChunk(List<UUID> ids, Function<List<UUID>, Integer> action) {
         for (int i = 0; i < ids.size(); i += CHUNK) {
             action.apply(ids.subList(i, Math.min(i + CHUNK, ids.size())));
         }

@@ -143,7 +143,7 @@ class AppointmentEnricherAndReportTest {
         when(appointmentRepository.countByChannelBetween(any(), any())).thenReturn(List.of(
                 new Object[]{BookingChannel.ONLINE, 12L}, new Object[]{BookingChannel.PHONE, 8L}));
 
-        AppointmentReportResponse result = report.summary(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 30));
+        AppointmentReportResponse result = report.getSummary(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 30));
 
         assertThat(result.totalAppointments()).isEqualTo(20);
         assertThat(result.noShowRate()).isEqualTo(0.2);          // 2 / (8 + 2)
@@ -158,7 +158,7 @@ class AppointmentEnricherAndReportTest {
         when(appointmentRepository.countByStatusBetween(any(), any())).thenReturn(List.of());
         when(appointmentRepository.countByChannelBetween(any(), any())).thenReturn(List.of());
 
-        AppointmentReportResponse result = report.summary(null, null);
+        AppointmentReportResponse result = report.getSummary(null, null);
 
         assertThat(result.noShowRate()).isZero();
         assertThat(result.cancellationRate()).isZero();
@@ -170,9 +170,9 @@ class AppointmentEnricherAndReportTest {
     void report_refusesInvertedOrTooLongRanges() {
         AppointmentReportService report = new AppointmentReportService(appointmentRepository, CLOCK);
 
-        assertThatThrownBy(() -> report.summary(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 1)))
+        assertThatThrownBy(() -> report.getSummary(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 1)))
                 .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT_DATA));
-        assertThatThrownBy(() -> report.summary(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 10, 30)))
+        assertThatThrownBy(() -> report.getSummary(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 10, 30)))
                 .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT_DATA));
     }
 }

@@ -51,8 +51,8 @@ public class NotificationRabbitConfig {
         };
         for (String[] entry : queues) {
             String queueName = entry[0];
-            Queue queue = RabbitCommonConfig.durableQueueWithDlq(queueName);
-            Queue deadLetterQueue = RabbitCommonConfig.deadLetterQueue(queueName);
+            Queue queue = RabbitCommonConfig.buildDurableQueue(queueName);
+            Queue deadLetterQueue = RabbitCommonConfig.buildDeadLetterQueue(queueName);
             Binding binding = BindingBuilder.bind(queue).to(clinicEventsExchange).with(entry[1]);
             Binding deadLetterBinding = BindingBuilder.bind(deadLetterQueue).to(clinicEventsDeadLetterExchange).with(queueName);
             declarations.addAll(List.of(queue, deadLetterQueue, binding, deadLetterBinding));

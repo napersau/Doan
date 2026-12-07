@@ -76,9 +76,9 @@ public class PetController {
      */
     @GetMapping("/{id}/medical-history")
     @PreAuthorize("hasAnyRole('PET_OWNER','RECEPTIONIST','VETERINARIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<PageResponse<MedicalHistoryEntry>>> medicalHistory(
+    public ResponseEntity<ApiResponse<PageResponse<MedicalHistoryEntry>>> getMedicalHistory(
             @PathVariable UUID id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
-        var history = medicalHistoryService.history(id, page, size);
+        var history = medicalHistoryService.getHistory(id, page, size);
         // EX-17: Bác sĩ đã khóa vẫn hiện tên (snapshot) kèm nhãn "Đã khóa": tra trạng thái một lần theo lô, ngoài transaction
         var visits = enricher.enrichAll(history.getItems().stream().map(MedicalHistoryEntry::visit).toList());
         var entries = history.getItems();
@@ -90,7 +90,7 @@ public class PetController {
     /** Danh sách gọn các đợt khám của thú cưng, mới nhất trước. */
     @GetMapping("/{id}/visits")
     @PreAuthorize("hasAnyRole('PET_OWNER','RECEPTIONIST','VETERINARIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<List<VisitResponse>>> visits(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<List<VisitResponse>>> getVisits(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.success(petService.getVisits(id)));
     }
 }

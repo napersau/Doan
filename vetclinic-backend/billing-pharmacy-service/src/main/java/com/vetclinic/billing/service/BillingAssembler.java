@@ -23,8 +23,8 @@ public class BillingAssembler {
         List<MedicineInvoiceItemResponse> items = invoice.getItems().stream().map(this::toResponse).toList();
         return new MedicineInvoiceResponse(invoice.getId(), invoice.getInvoiceCode(), invoice.getPrescriptionId(), invoice.getVisitId(),
                 invoice.getCustomerNameSnapshot(), invoice.getCustomerPhoneSnapshot(), invoice.getPetNameSnapshot(), invoice.getDoctorNameSnapshot(),
-                MedicineInvoiceAmounts.beforeVat(invoice.getItems()), MedicineInvoiceAmounts.vat(invoice.getItems()),
-                invoice.getDiscountAmount(), MedicineInvoiceAmounts.payable(invoice.getItems(), invoice.getDiscountAmount()),
+                MedicineInvoiceAmounts.calculateBeforeVat(invoice.getItems()), MedicineInvoiceAmounts.calculateVat(invoice.getItems()),
+                invoice.getDiscountAmount(), MedicineInvoiceAmounts.calculatePayable(invoice.getItems(), invoice.getDiscountAmount()),
                 invoice.getPaymentStatus(), invoice.getCashierId(), invoice.getPaidAt(), invoice.getCreatedAt(), items);
     }
 
@@ -32,8 +32,8 @@ public class BillingAssembler {
         Medicine medicine = item.getMedicine();
         BigDecimal base = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
         return new MedicineInvoiceItemResponse(item.getId(), medicine.getId(), medicine.getCode(), medicine.getName(), medicine.getUnit(),
-                item.getQuantity(), item.getPrescribedQuantity(), item.getUnitPrice(), item.getVatRate(), MedicineInvoiceAmounts.money(base),
-                MedicineInvoiceAmounts.money(base.multiply(item.getVatRate())), medicine.getStockQuantity(), medicine.getMinStockAlert());
+                item.getQuantity(), item.getPrescribedQuantity(), item.getUnitPrice(), item.getVatRate(), MedicineInvoiceAmounts.roundMoney(base),
+                MedicineInvoiceAmounts.roundMoney(base.multiply(item.getVatRate())), medicine.getStockQuantity(), medicine.getMinStockAlert());
     }
 
     // ------------------------------------------------------------------ kho

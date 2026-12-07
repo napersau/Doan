@@ -20,24 +20,24 @@ public final class MedicineInvoiceAmounts {
     private MedicineInvoiceAmounts() {
     }
 
-    public static BigDecimal beforeVat(Collection<MedicineInvoiceItem> items) {
+    public static BigDecimal calculateBeforeVat(Collection<MedicineInvoiceItem> items) {
         BigDecimal sum = BigDecimal.ZERO;
         for (MedicineInvoiceItem item : items) {
             sum = sum.add(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
         }
-        return money(sum);
+        return roundMoney(sum);
     }
 
-    public static BigDecimal vat(Collection<MedicineInvoiceItem> items) {
+    public static BigDecimal calculateVat(Collection<MedicineInvoiceItem> items) {
         BigDecimal sum = BigDecimal.ZERO;
         for (MedicineInvoiceItem item : items) {
             sum = sum.add(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())).multiply(item.getVatRate()));
         }
-        return money(sum);
+        return roundMoney(sum);
     }
 
     /** SUM(quantity * unit_price * (1 + vat_rate)) CHƯA làm tròn: trần của giảm giá (BILL_1402, EX-14). */
-    public static BigDecimal gross(Collection<MedicineInvoiceItem> items) {
+    public static BigDecimal calculateGross(Collection<MedicineInvoiceItem> items) {
         BigDecimal sum = BigDecimal.ZERO;
         for (MedicineInvoiceItem item : items) {
             sum = sum.add(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
@@ -46,11 +46,11 @@ public final class MedicineInvoiceAmounts {
         return sum;
     }
 
-    public static BigDecimal payable(Collection<MedicineInvoiceItem> items, BigDecimal discount) {
-        return money(gross(items).subtract(discount));
+    public static BigDecimal calculatePayable(Collection<MedicineInvoiceItem> items, BigDecimal discount) {
+        return roundMoney(calculateGross(items).subtract(discount));
     }
 
-    public static BigDecimal money(BigDecimal value) {
+    public static BigDecimal roundMoney(BigDecimal value) {
         return value.setScale(2, RoundingMode.HALF_UP);
     }
 }

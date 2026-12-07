@@ -15,7 +15,7 @@ public class ReportingGate {
 
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
 
-    public <T> T shared(Supplier<T> action) {
+    public <T> T runShared(Supplier<T> action) {
         lock.readLock().lock();
         try {
             return action.get();
@@ -24,7 +24,7 @@ public class ReportingGate {
         }
     }
 
-    public <T> T exclusive(Supplier<T> action) {
+    public <T> T runExclusive(Supplier<T> action) {
         lock.writeLock().lock();
         try {
             return action.get();

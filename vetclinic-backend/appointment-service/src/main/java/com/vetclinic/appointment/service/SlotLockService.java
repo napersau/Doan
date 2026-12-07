@@ -96,12 +96,12 @@ public class SlotLockService {
     // ------------------------------------------------------------------ tên khóa
 
     /** Khóa theo (ngày, giờ): serialize việc đếm chỗ và chèn lịch của cùng một khung giờ. */
-    public static String slotLock(LocalDate date, LocalTime start) {
+    public static String buildSlotLockName(LocalDate date, LocalTime start) {
         return "vetclinic:appt-slot:" + date + "T" + start;
     }
 
     /** Khóa theo (thú cưng, ngày; tên ≤ 64 ký tự): chặn một thú cưng được đặt hai lịch trong ngày qua hai khung giờ khác nhau cùng lúc. */
-    public static String petDayLock(UUID petId, LocalDate date) {
+    public static String buildPetDayLockName(UUID petId, LocalDate date) {
         return "vc:apt-pet:" + petId + ":" + date;   // GET_LOCK giới hạn 64 ký tự: UUID (36) + ngày (10) + tiền tố ngắn = 58
     }
 }

@@ -35,7 +35,7 @@ public final class UuidV7 {
     }
 
     /** Thời điểm (epoch ms) nằm trong một UUIDv7. */
-    public static long timestampOf(UUID uuid) {
+    public static long extractTimestamp(UUID uuid) {
         if (uuid.version() != 7) {
             throw new IllegalArgumentException("Không phải UUIDv7: " + uuid);
         }

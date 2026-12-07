@@ -84,7 +84,7 @@ class VisitAssemblerTest {
                 h(null, VisitStatus.WAITING, "2026-10-30T01:00:00Z", null),
                 h(VisitStatus.WAITING, VisitStatus.CANCELLED, "2026-10-30T01:05:00Z", "Khách bận")));
 
-        var response = assembler.summary(cancelled);
+        var response = assembler.toSummary(cancelled);
 
         assertThat(response.cancelReason()).isEqualTo("Khách bận");
         assertThat(response.closedAt()).isEqualTo(Instant.parse("2026-10-30T01:05:00Z"));
@@ -99,7 +99,7 @@ class VisitAssemblerTest {
         PetVisit b = visit(101L, VisitStatus.WAITING, DOCTOR);
         when(historyRepository.findByVisitIdInOrderByIdAsc(anyCollection())).thenReturn(List.of());
 
-        var list = assembler.summaries(List.of(a, b));
+        var list = assembler.toSummaries(List.of(a, b));
 
         assertThat(list).hasSize(2);
         Mockito.verify(historyRepository, Mockito.times(1)).findByVisitIdInOrderByIdAsc(anyCollection());
@@ -118,7 +118,7 @@ class VisitAssemblerTest {
         when(medicalRecordRepository.findById(lid(100L))).thenReturn(java.util.Optional.of(
                 com.vetclinic.clinical.entity.MedicalRecord.builder().visitId(lid(100L)).finalDiagnosis("Viêm da").version(2L).build()));
 
-        var detail = assembler.detail(visit);
+        var detail = assembler.toDetail(visit);
 
         assertThat(detail.doctorName()).isEqualTo("BS Tiến");     // bản chụp trên đợt khám, không gọi auth-service
         assertThat(detail.reasonForVisit()).isEqualTo("Bỏ ăn");
@@ -126,7 +126,7 @@ class VisitAssemblerTest {
         assertThat(detail.medicalRecord().finalDiagnosis()).isEqualTo("Viêm da");
         assertThat(detail.medicalRecord().locked()).isTrue();      // WAITING_PAYMENT trở đi: khóa
         // API danh sách không kèm sinh hiệu / hồ sơ khám (tránh N+1)
-        var summary = assembler.summary(visit);
+        var summary = assembler.toSummary(visit);
         assertThat(summary.vitalSigns()).isNull();
         assertThat(summary.medicalRecord()).isNull();
     }
@@ -146,7 +146,7 @@ class VisitAssemblerTest {
         when(imagingResultRepository.findByVisitServiceDetailIdIn(anyCollection())).thenReturn(List.of());
         when(historyRepository.findByVisitIdInOrderByIdAsc(anyCollection())).thenReturn(List.of());
 
-        var d = assembler.detail(visit).services().get(0);
+        var d = assembler.toDetail(visit).services().get(0);
 
         assertThat(d.unitPrice()).isEqualByComparingTo("150000.00");       // snapshot trên hóa đơn, bất biến (BR-25)
         assertThat(d.subtotal()).isEqualByComparingTo("300000.00");        // số lượng × đơn giá, tính khi hiển thị
@@ -184,7 +184,7 @@ class VisitAssemblerTest {
         when(imagingResultRepository.findByVisitServiceDetailIdIn(anyCollection())).thenReturn(List.of());
         when(historyRepository.findByVisitIdInOrderByIdAsc(anyCollection())).thenReturn(List.of());
 
-        var labs = assembler.detail(visit(100L, VisitStatus.RESULTS_READY, DOCTOR)).labResults();
+        var labs = assembler.toDetail(visit(100L, VisitStatus.RESULTS_READY, DOCTOR)).labResults();
 
         assertThat(labs).extracting(l -> l.evaluation())
                 .containsExactly(LabEvaluation.HIGH, LabEvaluation.LOW, LabEvaluation.NORMAL);

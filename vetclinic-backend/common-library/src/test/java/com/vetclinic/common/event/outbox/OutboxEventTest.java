@@ -20,12 +20,12 @@ class OutboxEventTest {
 
     @Test
     void backoffDoublesFromOneSecond_andIsCappedAtFiveMinutes() {
-        assertThat(OutboxEvent.backoff(1)).isEqualTo(Duration.ofSeconds(1));
-        assertThat(OutboxEvent.backoff(2)).isEqualTo(Duration.ofSeconds(2));
-        assertThat(OutboxEvent.backoff(3)).isEqualTo(Duration.ofSeconds(4));
-        assertThat(OutboxEvent.backoff(9)).isEqualTo(Duration.ofSeconds(256));
-        assertThat(OutboxEvent.backoff(10)).isEqualTo(Duration.ofMinutes(5));
-        assertThat(OutboxEvent.backoff(64)).isEqualTo(Duration.ofMinutes(5));
+        assertThat(OutboxEvent.calculateBackoff(1)).isEqualTo(Duration.ofSeconds(1));
+        assertThat(OutboxEvent.calculateBackoff(2)).isEqualTo(Duration.ofSeconds(2));
+        assertThat(OutboxEvent.calculateBackoff(3)).isEqualTo(Duration.ofSeconds(4));
+        assertThat(OutboxEvent.calculateBackoff(9)).isEqualTo(Duration.ofSeconds(256));
+        assertThat(OutboxEvent.calculateBackoff(10)).isEqualTo(Duration.ofMinutes(5));
+        assertThat(OutboxEvent.calculateBackoff(64)).isEqualTo(Duration.ofMinutes(5));
     }
 
     @Test

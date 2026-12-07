@@ -29,10 +29,10 @@ public class NotificationController {
      */
     @GetMapping
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<List<NotificationMessage>>> recent(@RequestParam(defaultValue = "30") int limit) {
+    public ResponseEntity<ApiResponse<List<NotificationMessage>>> getRecent(@RequestParam(defaultValue = "30") int limit) {
         UUID userId = SecurityUtils.getCurrentUserId();
         var roles = SecurityUtils.getCurrentRoles();
-        return ResponseEntity.ok(ApiResponse.success(history.recent(userId, roles, Math.min(Math.max(limit, 1), MAX_LIMIT))));
+        return ResponseEntity.ok(ApiResponse.success(history.findRecent(userId, roles, Math.min(Math.max(limit, 1), MAX_LIMIT))));
     }
 
     /**

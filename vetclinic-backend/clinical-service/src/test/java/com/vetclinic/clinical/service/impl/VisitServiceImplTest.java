@@ -644,7 +644,7 @@ class VisitServiceImplTest {
         when(detailRepository.findByVisitIdOrderByIdAsc(lid(100L))).thenReturn(List.of(examLine));
         stubSaveDetail();
 
-        VisitResponse response = service.orderParaclinical(lid(100L),
+        VisitResponse response = service.orderParaclinicalServices(lid(100L),
                 new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(5), com.vetclinic.clinical.testsupport.TestData.sid(7)), "Nghi viêm tụy"));
 
         assertThat(response.status()).isEqualTo(VisitStatus.WAITING_RESULTS);
@@ -670,12 +670,12 @@ class VisitServiceImplTest {
 
         PetVisit noVitals = visit(100L, VisitStatus.IN_PROGRESS, DOCTOR);
         when(visitRepository.findByIdForUpdate(lid(100L))).thenReturn(Optional.of(noVitals));
-        assertError(ErrorCode.VITAL_SIGNS_REQUIRED, () -> service.orderParaclinical(lid(100L), request));
+        assertError(ErrorCode.VITAL_SIGNS_REQUIRED, () -> service.orderParaclinicalServices(lid(100L), request));
 
         // Chỉ có lần đo thiếu một chỉ số (existsCompleteMeasurement = false): vẫn bị chặn
         PetVisit incomplete = visit(101L, VisitStatus.IN_PROGRESS, DOCTOR);
         when(visitRepository.findByIdForUpdate(lid(101L))).thenReturn(Optional.of(incomplete));
-        assertError(ErrorCode.VITAL_SIGNS_REQUIRED, () -> service.orderParaclinical(lid(101L), request));
+        assertError(ErrorCode.VITAL_SIGNS_REQUIRED, () -> service.orderParaclinicalServices(lid(101L), request));
         verify(detailRepository, never()).saveAndFlush(any());
     }
 
@@ -687,7 +687,7 @@ class VisitServiceImplTest {
         when(detailRepository.countByVisitAndKindAndStatuses(lid(100L), ServiceKind.IN_ROOM, ServiceDetailStatus.OPEN)).thenReturn(1L);
 
         assertError(ErrorCode.IN_ROOM_SERVICE_PENDING,
-                () -> service.orderParaclinical(lid(100L), new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(5)), null)));
+                () -> service.orderParaclinicalServices(lid(100L), new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(5)), null)));
         verify(detailRepository, never()).saveAndFlush(any());
     }
 
@@ -697,25 +697,25 @@ class VisitServiceImplTest {
         // Dịch vụ tại phòng không đi qua cận lâm sàng
         when(serviceRepository.findByIdInAndActiveTrue(List.of(com.vetclinic.clinical.testsupport.TestData.sid(2)))).thenReturn(List.of(service(2L, "VAC_7B", "VACCINATION", "150000.00")));
         assertError(ErrorCode.INVALID_INPUT_DATA,
-                () -> service.orderParaclinical(lid(100L), new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(2)), null)));
+                () -> service.orderParaclinicalServices(lid(100L), new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(2)), null)));
         // Dịch vụ không tồn tại / đã ngừng
         when(serviceRepository.findByIdInAndActiveTrue(List.of(com.vetclinic.clinical.testsupport.TestData.sid(99)))).thenReturn(List.of());
         assertError(ErrorCode.SERVICE_NOT_FOUND,
-                () -> service.orderParaclinical(lid(100L), new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(99)), null)));
+                () -> service.orderParaclinicalServices(lid(100L), new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(99)), null)));
 
         ClinicService cbc = service(5L, "LAB_CBC", ServiceCategory.LABORATORY, "250000.00");
         when(serviceRepository.findByIdInAndActiveTrue(List.of(com.vetclinic.clinical.testsupport.TestData.sid(5)))).thenReturn(List.of(cbc));
         var request = new ParaclinicalOrderRequest(List.of(com.vetclinic.clinical.testsupport.TestData.sid(5)), null);
         // Hồ sơ đã khóa
         when(visitRepository.findByIdForUpdate(lid(101L))).thenReturn(Optional.of(visitWithVitals(101L, VisitStatus.WAITING_PAYMENT)));
-        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.orderParaclinical(lid(101L), request));
+        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.orderParaclinicalServices(lid(101L), request));
         // Giai đoạn 2: đã từng qua WAITING_RESULTS
         when(visitRepository.findByIdForUpdate(lid(102L))).thenReturn(Optional.of(visitWithVitals(102L, VisitStatus.IN_PROGRESS)));
         when(historyRepository.existsByVisitIdAndToStatus(lid(102L), VisitStatus.WAITING_RESULTS)).thenReturn(true);
-        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.orderParaclinical(lid(102L), request));
+        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.orderParaclinicalServices(lid(102L), request));
         // Bác sĩ khác
         when(visitRepository.findByIdForUpdate(lid(103L))).thenReturn(Optional.of(visit(103L, VisitStatus.IN_PROGRESS, OTHER_DOCTOR)));
-        assertError(ErrorCode.NOT_ASSIGNED_DOCTOR, () -> service.orderParaclinical(lid(103L), request));
+        assertError(ErrorCode.NOT_ASSIGNED_DOCTOR, () -> service.orderParaclinicalServices(lid(103L), request));
         verify(detailRepository, never()).saveAndFlush(any());
     }
 
@@ -929,7 +929,7 @@ class VisitServiceImplTest {
         PetVisit visit = visit(100L, VisitStatus.RESULTS_READY, DOCTOR);
         when(visitRepository.findByIdForUpdate(lid(100L))).thenReturn(Optional.of(visit));
 
-        VisitResponse response = service.abandon(lid(100L));
+        VisitResponse response = service.closeAbandonedVisit(lid(100L));
 
         assertThat(response.status()).isEqualTo(VisitStatus.COMPLETED);
         assertThat(lastHistory().getChangedByUserId()).isEqualTo(RECEPTIONIST);
@@ -954,7 +954,7 @@ class VisitServiceImplTest {
                 .id(lid(50L)).visitServiceDetailId(lid(3L)).unitPrice(new BigDecimal("200000.00")).vatRate(BigDecimal.ZERO).build();
         when(invoiceRepository.findByVisitServiceDetailId(lid(3L))).thenReturn(Optional.of(invoice));
 
-        VisitResponse response = service.abandon(lid(100L));
+        VisitResponse response = service.closeAbandonedVisit(lid(100L));
 
         assertThat(response.status()).isEqualTo(VisitStatus.COMPLETED);
         assertThat(pending.getStatus()).isEqualTo(ServiceDetailStatus.CANCELLED);
@@ -972,7 +972,7 @@ class VisitServiceImplTest {
         when(detailRepository.countByVisitAndKindAndStatuses(lid(100L), ServiceKind.PARACLINICAL,
                 List.of(ServiceDetailStatus.IN_PROGRESS))).thenReturn(1L);
 
-        assertError(ErrorCode.PARACLINICAL_SERVICE_IN_PROGRESS, () -> service.abandon(lid(100L)));
+        assertError(ErrorCode.PARACLINICAL_SERVICE_IN_PROGRESS, () -> service.closeAbandonedVisit(lid(100L)));
         verify(historyRepository, never()).save(any());
     }
 
@@ -980,15 +980,15 @@ class VisitServiceImplTest {
     void abandon_onlyAfterResultsAreAwaitedOrReady_andOtherDoctorOrOtherRolesCannotDoIt() {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
         when(visitRepository.findByIdForUpdate(lid(100L))).thenReturn(Optional.of(visit(100L, VisitStatus.IN_PROGRESS, DOCTOR)));
-        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.abandon(lid(100L)));
+        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.closeAbandonedVisit(lid(100L)));
 
         loginAs(OTHER_DOCTOR, RoleCode.VETERINARIAN);
         when(visitRepository.findByIdForUpdate(lid(101L))).thenReturn(Optional.of(visit(101L, VisitStatus.RESULTS_READY, DOCTOR)));
-        assertError(ErrorCode.NOT_ASSIGNED_DOCTOR, () -> service.abandon(lid(101L)));
+        assertError(ErrorCode.NOT_ASSIGNED_DOCTOR, () -> service.closeAbandonedVisit(lid(101L)));
 
         loginAs(ADMIN_ID, RoleCode.ADMIN);
         when(visitRepository.findByIdForUpdate(lid(102L))).thenReturn(Optional.of(visit(102L, VisitStatus.RESULTS_READY, DOCTOR)));
-        assertError(ErrorCode.ACCESS_DENIED, () -> service.abandon(lid(102L)));
+        assertError(ErrorCode.ACCESS_DENIED, () -> service.closeAbandonedVisit(lid(102L)));
     }
 
     // ================================================================== hủy ca / chuyển viện (T11) và hủy tiếp nhận (T03)

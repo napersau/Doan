@@ -134,7 +134,7 @@ class ServiceInvoiceServiceImplTest {
         xrayInvoice.setDiscountAmount(new BigDecimal("30000.00"));
         examInvoice.setPaymentStatus(PaymentStatus.PAID);
 
-        InvoiceStatementResponse statement = service.statement(lid(100L));
+        InvoiceStatementResponse statement = service.getStatement(lid(100L));
 
         assertThat(statement.invoices()).extracting(ServiceInvoiceResponse::invoiceCode)
                 .containsExactly("SINV-2026-11", "SINV-2026-12", "SINV-2026-13");
@@ -151,7 +151,7 @@ class ServiceInvoiceServiceImplTest {
         stubVisit(VisitStatus.WAITING_PAYMENT);
         labInvoice.setPaymentStatus(PaymentStatus.CANCELLED);
 
-        InvoiceStatementResponse statement = service.statement(lid(100L));
+        InvoiceStatementResponse statement = service.getStatement(lid(100L));
 
         assertThat(statement.invoices()).hasSize(3);
         assertThat(statement.totalPending()).isEqualByComparingTo("280000.00");
@@ -160,7 +160,7 @@ class ServiceInvoiceServiceImplTest {
     @Test
     void statement_unknownVisit_isNotFound() {
         when(visitRepository.findById(lid(404L))).thenReturn(Optional.empty());
-        assertError(ErrorCode.VISIT_NOT_FOUND, () -> service.statement(lid(404L)));
+        assertError(ErrorCode.VISIT_NOT_FOUND, () -> service.getStatement(lid(404L)));
     }
 
     @Test
@@ -168,7 +168,7 @@ class ServiceInvoiceServiceImplTest {
         stubVisit(VisitStatus.WAITING_PAYMENT);
         examInvoice.setVatRate(new BigDecimal("0.05"));   // 100.000 x 1,05
 
-        ServiceInvoiceResponse exam = service.statement(lid(100L)).invoices().get(0);
+        ServiceInvoiceResponse exam = service.getStatement(lid(100L)).invoices().get(0);
 
         assertThat(exam.vatAmount()).isEqualByComparingTo("5000.00");
         assertThat(exam.payableAmount()).isEqualByComparingTo("105000.00");
@@ -194,7 +194,7 @@ class ServiceInvoiceServiceImplTest {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
         stubInvoiceOf(xrayInvoice, 3L, 100L, 1, VisitStatus.WAITING_PAYMENT);
 
-        ServiceInvoiceResponse response = service.discount(lid(13L), new BigDecimal("30000"));
+        ServiceInvoiceResponse response = service.applyDiscount(lid(13L), new BigDecimal("30000"));
 
         assertThat(xrayInvoice.getDiscountAmount()).isEqualByComparingTo("30000.00");
         assertThat(response.payableAmount()).isEqualByComparingTo("150000.00");
@@ -207,7 +207,7 @@ class ServiceInvoiceServiceImplTest {
         stubInvoiceOf(xrayInvoice, 3L, 100L, 1, VisitStatus.WAITING_PAYMENT);
 
         // 300.000 > 180.000 của chính hóa đơn X-quang (dù tổng ca là 530.000)
-        assertError(ErrorCode.DISCOUNT_EXCEEDS_INVOICE_AMOUNT, () -> service.discount(lid(13L), new BigDecimal("300000")));
+        assertError(ErrorCode.DISCOUNT_EXCEEDS_INVOICE_AMOUNT, () -> service.applyDiscount(lid(13L), new BigDecimal("300000")));
         assertThat(xrayInvoice.getDiscountAmount()).isEqualByComparingTo("0");
         verify(invoiceRepository, never()).saveAndFlush(any());
     }
@@ -218,8 +218,8 @@ class ServiceInvoiceServiceImplTest {
         ServiceInvoice vaccine = invoice(14L, 4L, "150000.00", "0.05");
         stubInvoiceOf(vaccine, 4L, 100L, 2, VisitStatus.COMPLETED);   // 2 x 150.000 x 1,05 = 315.000; ca còn công nợ cũng được giảm
 
-        assertError(ErrorCode.DISCOUNT_EXCEEDS_INVOICE_AMOUNT, () -> service.discount(lid(14L), new BigDecimal("315000.01")));
-        service.discount(lid(14L), new BigDecimal("315000.00"));
+        assertError(ErrorCode.DISCOUNT_EXCEEDS_INVOICE_AMOUNT, () -> service.applyDiscount(lid(14L), new BigDecimal("315000.01")));
+        service.applyDiscount(lid(14L), new BigDecimal("315000.00"));
 
         assertThat(vaccine.getDiscountAmount()).isEqualByComparingTo("315000.00");
     }
@@ -229,19 +229,19 @@ class ServiceInvoiceServiceImplTest {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
         xrayInvoice.setPaymentStatus(PaymentStatus.PAID);
         stubInvoiceOf(xrayInvoice, 3L, 100L, 1, VisitStatus.WAITING_PAYMENT);
-        assertError(ErrorCode.INVOICE_ALREADY_PAID, () -> service.discount(lid(13L), new BigDecimal("1000")));
+        assertError(ErrorCode.INVOICE_ALREADY_PAID, () -> service.applyDiscount(lid(13L), new BigDecimal("1000")));
 
         labInvoice.setPaymentStatus(PaymentStatus.CANCELLED);
         stubInvoiceOf(labInvoice, 2L, 100L, 1, VisitStatus.WAITING_PAYMENT);
-        assertError(ErrorCode.INVOICE_ALREADY_CANCELLED, () -> service.discount(lid(12L), new BigDecimal("1000")));
+        assertError(ErrorCode.INVOICE_ALREADY_CANCELLED, () -> service.applyDiscount(lid(12L), new BigDecimal("1000")));
 
         when(invoiceRepository.findById(lid(404L))).thenReturn(Optional.empty());
-        assertError(ErrorCode.INVOICE_NOT_FOUND, () -> service.discount(lid(404L), new BigDecimal("1000")));
+        assertError(ErrorCode.INVOICE_NOT_FOUND, () -> service.applyDiscount(lid(404L), new BigDecimal("1000")));
 
         // Dịch vụ làm tại phòng: chỉ giảm (và thu) khi Bác sĩ đã chốt ca
         ServiceInvoice early = invoice(15L, 5L, "200000.00", "0.00");
         stubInvoiceOf(early, 5L, 101L, 1, VisitStatus.IN_PROGRESS, service(8L, "VAC_5IN1", "VACCINATION", "200000.00"));
-        assertError(ErrorCode.VISIT_NOT_READY_FOR_PAYMENT, () -> service.discount(lid(15L), new BigDecimal("1000")));
+        assertError(ErrorCode.VISIT_NOT_READY_FOR_PAYMENT, () -> service.applyDiscount(lid(15L), new BigDecimal("1000")));
         verify(invoiceRepository, never()).saveAndFlush(any());
     }
 
@@ -451,9 +451,9 @@ class ServiceInvoiceServiceImplTest {
     void visitsWithDebt_delegatesToTheAssemblerWithCompletedVisitsThatStillHavePendingInvoices() {
         PetVisit debtor = visit(100L, VisitStatus.COMPLETED, DOCTOR);
         when(visitRepository.findCompletedWithDebt()).thenReturn(List.of(debtor));
-        when(assembler.summaries(List.of(debtor))).thenReturn(List.of());
+        when(assembler.toSummaries(List.of(debtor))).thenReturn(List.of());
 
-        assertThat(service.visitsWithDebt()).isEmpty();
-        verify(assembler).summaries(List.of(debtor));
+        assertThat(service.findVisitsWithDebt()).isEmpty();
+        verify(assembler).toSummaries(List.of(debtor));
     }
 }

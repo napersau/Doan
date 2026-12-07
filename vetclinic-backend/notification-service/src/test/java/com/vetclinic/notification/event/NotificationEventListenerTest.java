@@ -100,19 +100,19 @@ class NotificationEventListenerTest {
 
     private NotificationMessage captureRole(RoleCode role) {
         ArgumentCaptor<NotificationMessage> captor = ArgumentCaptor.forClass(NotificationMessage.class);
-        verify(dispatcher).toRole(eq(role), captor.capture());
+        verify(dispatcher).sendToRole(eq(role), captor.capture());
         return captor.getValue();
     }
 
     private NotificationMessage captureUser(UUID userId) {
         ArgumentCaptor<NotificationMessage> captor = ArgumentCaptor.forClass(NotificationMessage.class);
-        verify(dispatcher).toUser(eq(userId), captor.capture());
+        verify(dispatcher).sendToUser(eq(userId), captor.capture());
         return captor.getValue();
     }
 
     private List<NotificationMessage> captureUser(UUID userId, int times) {
         ArgumentCaptor<NotificationMessage> captor = ArgumentCaptor.forClass(NotificationMessage.class);
-        verify(dispatcher, times(times)).toUser(eq(userId), captor.capture());
+        verify(dispatcher, times(times)).sendToUser(eq(userId), captor.capture());
         return captor.getAllValues();
     }
 
@@ -141,7 +141,7 @@ class NotificationEventListenerTest {
 
         listener.onAppointmentBooked(appointment("CONFIRMED"));
 
-        verify(dispatcher, never()).toRole(any(), any());   // lễ tân tự đặt thì không cần báo lại cho lễ tân
+        verify(dispatcher, never()).sendToRole(any(), any());   // lễ tân tự đặt thì không cần báo lại cho lễ tân
         assertThat(captureUser(OWNER).title()).isEqualTo("Lịch hẹn đã được xác nhận");
         verify(emailService).send(eq("a@example.com"), anyString(), contains("Đã xác nhận"));
     }
@@ -195,7 +195,7 @@ class NotificationEventListenerTest {
 
         listener.onAppointmentBooked(appointment("PENDING"));
 
-        verify(dispatcher).toUser(eq(OWNER), any());
+        verify(dispatcher).sendToUser(eq(OWNER), any());
         verifyNoInteractions(emailService);
     }
 
@@ -207,8 +207,8 @@ class NotificationEventListenerTest {
         listener.onAppointmentBooked(event);
         listener.onAppointmentBooked(event);
 
-        verify(dispatcher, times(1)).toUser(eq(OWNER), any());
-        verify(dispatcher, times(1)).toRole(eq(RoleCode.RECEPTIONIST), any());
+        verify(dispatcher, times(1)).sendToUser(eq(OWNER), any());
+        verify(dispatcher, times(1)).sendToRole(eq(RoleCode.RECEPTIONIST), any());
         verify(emailService, times(1)).send(anyString(), anyString(), anyString());
     }
 
@@ -221,7 +221,7 @@ class NotificationEventListenerTest {
         assertThatThrownBy(() -> listener.onAppointmentBooked(event)).isInstanceOf(AppException.class);
         listener.onAppointmentBooked(event);   // lần giao lại của RabbitMQ
 
-        verify(dispatcher, times(1)).toUser(eq(OWNER), any());   // thông báo trong ứng dụng không bị lặp
+        verify(dispatcher, times(1)).sendToUser(eq(OWNER), any());   // thông báo trong ứng dụng không bị lặp
         verify(emailService, times(2)).send(anyString(), anyString(), anyString());
     }
 
@@ -236,7 +236,7 @@ class NotificationEventListenerTest {
         NotificationMessage forReception = captureRole(RoleCode.RECEPTIONIST);
         assertThat(forReception.severity()).isEqualTo(Severity.CRITICAL);
         assertThat(forReception.body()).contains("VIS-2026-7", "Lu");
-        verify(dispatcher).toRole(eq(RoleCode.VETERINARIAN), any());
+        verify(dispatcher).sendToRole(eq(RoleCode.VETERINARIAN), any());
         assertThat(captureUser(OWNER).title()).isEqualTo("Đã tiếp nhận thú cưng");
     }
 
@@ -247,7 +247,7 @@ class NotificationEventListenerTest {
         listener.onVisitCheckedIn(new VisitCheckedInEvent(UUID.randomUUID(), NOW, uid(9), VISIT_ID, "VIS-2026-7", PET, APPT, false, null));
 
         assertThat(captureRole(RoleCode.RECEPTIONIST).severity()).isEqualTo(Severity.INFO);
-        verify(dispatcher, never()).toRole(eq(RoleCode.VETERINARIAN), any());
+        verify(dispatcher, never()).sendToRole(eq(RoleCode.VETERINARIAN), any());
     }
 
     @Test
@@ -257,7 +257,7 @@ class NotificationEventListenerTest {
         listener.onVisitCheckedIn(new VisitCheckedInEvent(UUID.randomUUID(), NOW, uid(9), VISIT_ID, "VIS-2026-7", PET, null, false, null));
 
         assertThat(captureRole(RoleCode.RECEPTIONIST).body()).contains("VIS-2026-7", "thú cưng");
-        verify(dispatcher, never()).toUser(any(UUID.class), any());   // không biết chủ nuôi thì không báo chủ nuôi
+        verify(dispatcher, never()).sendToUser(any(UUID.class), any());   // không biết chủ nuôi thì không báo chủ nuôi
     }
 
     @Test
@@ -267,8 +267,8 @@ class NotificationEventListenerTest {
         listener.onVisitCheckedIn(new VisitCheckedInEvent(UUID.randomUUID(), NOW, uid(9), VISIT_ID, "VIS-2026-7", PET, null, false, DOCTOR));
 
         assertThat(captureRole(RoleCode.RECEPTIONIST).body()).contains("đã vào hàng đợi của bác sĩ");
-        verify(dispatcher).toUser(eq(DOCTOR), any());   // hàng đợi riêng của bác sĩ
-        verify(dispatcher).toUser(eq(OWNER), any());
+        verify(dispatcher).sendToUser(eq(DOCTOR), any());   // hàng đợi riêng của bác sĩ
+        verify(dispatcher).sendToUser(eq(OWNER), any());
     }
 
     // ================================================================== appointment.no_show
@@ -296,7 +296,7 @@ class NotificationEventListenerTest {
         listener.onAppointmentNoShow(event);
         listener.onAppointmentNoShow(event);
 
-        verify(dispatcher, times(1)).toUser(eq(OWNER), any());
+        verify(dispatcher, times(1)).sendToUser(eq(OWNER), any());
         verify(emailService, times(1)).send(anyString(), anyString(), anyString());
     }
 
@@ -327,7 +327,7 @@ class NotificationEventListenerTest {
         assertThat(forOwner.body()).contains("Mời số 12", "Lu");   // gọi theo số phiếu
         assertThat(forOwner.data()).containsEntry("station", "DOCTOR_ROOM").containsEntry("roomNumber", "P101")
                 .containsEntry("ticketNo", 12).containsEntry("ticketId", uid(60));
-        verify(dispatcher).toUser(eq(DOCTOR), any());
+        verify(dispatcher).sendToUser(eq(DOCTOR), any());
     }
 
     @Test
@@ -339,8 +339,8 @@ class NotificationEventListenerTest {
 
         assertThat(captureUser(OWNER, 2).get(0).title()).contains("Xét nghiệm", "P201");
         assertThat(captureUser(OWNER, 2).get(1).title()).contains("Chẩn đoán hình ảnh", "P202");
-        verify(dispatcher).toRole(eq(RoleCode.LAB_TECHNICIAN), any());
-        verify(dispatcher).toRole(eq(RoleCode.IMAGING_TECHNICIAN), any());
+        verify(dispatcher).sendToRole(eq(RoleCode.LAB_TECHNICIAN), any());
+        verify(dispatcher).sendToRole(eq(RoleCode.IMAGING_TECHNICIAN), any());
     }
 
     @Test
@@ -349,8 +349,8 @@ class NotificationEventListenerTest {
 
         listener.onPatientCalled(called("CALLED", "DOCTOR_ROOM", DOCTOR, null));
 
-        verify(dispatcher, never()).toUser(eq(OWNER), any());
-        verify(dispatcher).toUser(eq(DOCTOR), any());
+        verify(dispatcher, never()).sendToUser(eq(OWNER), any());
+        verify(dispatcher).sendToUser(eq(DOCTOR), any());
     }
 
     @Test
@@ -361,7 +361,7 @@ class NotificationEventListenerTest {
         listener.onPatientCalled(event);
         listener.onPatientCalled(event);
 
-        verify(dispatcher, times(1)).toUser(eq(OWNER), any());
+        verify(dispatcher, times(1)).sendToUser(eq(OWNER), any());
     }
 
     // ================================================================== queue.ticket_issued
@@ -381,8 +381,8 @@ class NotificationEventListenerTest {
         assertThat(forOwner.type()).isEqualTo(NotificationType.TICKET_ISSUED);
         assertThat(forOwner.title()).contains("Phiếu số 8");
         assertThat(forOwner.body()).contains("Lu", "phòng khám bác sĩ");
-        verify(dispatcher).toUser(eq(DOCTOR), any());
-        verify(dispatcher).toRole(eq(RoleCode.RECEPTIONIST), any());
+        verify(dispatcher).sendToUser(eq(DOCTOR), any());
+        verify(dispatcher).sendToRole(eq(RoleCode.RECEPTIONIST), any());
     }
 
     @Test
@@ -393,11 +393,11 @@ class NotificationEventListenerTest {
         listener.onTicketIssued(issued("IMAGING", null, 0));
 
         ArgumentCaptor<NotificationMessage> lab = ArgumentCaptor.forClass(NotificationMessage.class);
-        verify(dispatcher).toRole(eq(RoleCode.LAB_TECHNICIAN), lab.capture());
+        verify(dispatcher).sendToRole(eq(RoleCode.LAB_TECHNICIAN), lab.capture());
         assertThat(lab.getValue().severity()).isEqualTo(Severity.CRITICAL);
         assertThat(lab.getValue().body()).contains("CẤP CỨU");
-        verify(dispatcher).toRole(eq(RoleCode.IMAGING_TECHNICIAN), any());
-        verify(dispatcher, never()).toRole(eq(RoleCode.RECEPTIONIST), any());
+        verify(dispatcher).sendToRole(eq(RoleCode.IMAGING_TECHNICIAN), any());
+        verify(dispatcher, never()).sendToRole(eq(RoleCode.RECEPTIONIST), any());
     }
 
     @Test
@@ -408,7 +408,7 @@ class NotificationEventListenerTest {
         listener.onTicketIssued(event);
         listener.onTicketIssued(event);
 
-        verify(dispatcher, times(1)).toUser(eq(OWNER), any());
+        verify(dispatcher, times(1)).sendToUser(eq(OWNER), any());
     }
 
     // ================================================================== visit.results_ready
@@ -421,7 +421,7 @@ class NotificationEventListenerTest {
         listener.onResultsReady(new ParaclinicalResultsReadyEvent(UUID.randomUUID(), NOW, null, VISIT_ID, "VIS-2026-7", DOCTOR, PET));
 
         ArgumentCaptor<NotificationMessage> captor = ArgumentCaptor.forClass(NotificationMessage.class);
-        verify(dispatcher).toUser(eq(DOCTOR), captor.capture());
+        verify(dispatcher).sendToUser(eq(DOCTOR), captor.capture());
         assertThat(captor.getValue().type()).isEqualTo(NotificationType.RESULTS_READY);
         assertThat(captor.getValue().body()).contains("VIS-2026-7", "Lu", "đầu hàng đợi");
         assertThat(captor.getValue().data()).containsEntry("visitId", VISIT_ID).containsEntry("doctorId", DOCTOR);
@@ -436,7 +436,7 @@ class NotificationEventListenerTest {
         listener.onResultsReady(new ParaclinicalResultsReadyEvent(UUID.randomUUID(), NOW, null, VISIT_ID, "VIS-2026-7", DOCTOR, PET));
 
         assertThat(captureUser(DOCTOR).body()).contains("VIS-2026-7", "thú cưng");
-        verify(dispatcher, never()).toUser(eq(OWNER), any());
+        verify(dispatcher, never()).sendToUser(eq(OWNER), any());
     }
 
     // ================================================================== visit.completed
@@ -474,7 +474,7 @@ class NotificationEventListenerTest {
 
         listener.onVisitCompleted(new VisitCompletedEvent(UUID.randomUUID(), NOW, uid(9), VISIT_ID, "VIS-2026-7", PET, false));
 
-        verify(dispatcher).toRole(eq(RoleCode.RECEPTIONIST), any());
+        verify(dispatcher).sendToRole(eq(RoleCode.RECEPTIONIST), any());
         verifyNoInteractions(emailService);
         verify(people, never()).requireUser(any(UUID.class));
     }
@@ -496,7 +496,7 @@ class NotificationEventListenerTest {
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(emailService).send(eq("a@example.com"), contains("MINV-2026-0004"), body.capture());
         assertThat(body.getValue()).contains("157.500đ", "Nguyễn Văn A");
-        verify(dispatcher, never()).toRole(any(), any());
+        verify(dispatcher, never()).sendToRole(any(), any());
     }
 
     @Test
@@ -537,7 +537,7 @@ class NotificationEventListenerTest {
         assertThat(alert.severity()).isEqualTo(Severity.WARNING);
         assertThat(alert.body()).contains("Bác sĩ Phạm Văn Mai", "bị khóa", "phân công lại");
         assertThat(alert.data()).containsEntry("toStatus", "LOCKED").containsEntry("userId", DOCTOR);
-        verify(dispatcher, never()).toRole(eq(RoleCode.ADMIN), any());
+        verify(dispatcher, never()).sendToRole(eq(RoleCode.ADMIN), any());
     }
 
     @Test
@@ -570,6 +570,6 @@ class NotificationEventListenerTest {
         listener.onUserStatusChanged(event);
         listener.onUserStatusChanged(event);
 
-        verify(dispatcher, times(1)).toRole(eq(RoleCode.RECEPTIONIST), any());
+        verify(dispatcher, times(1)).sendToRole(eq(RoleCode.RECEPTIONIST), any());
     }
 }

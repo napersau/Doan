@@ -25,7 +25,7 @@ public interface VisitFactRepository extends JpaRepository<VisitFact, UUID> {
                    coalesce(sum(case when v.currentStatus = 'COMPLETED' then 1L else 0L end), 0L))
             from VisitFact v where v.doctorId is not null and v.businessDate between :from and :to
             group by v.doctorId order by count(v) desc""")
-    List<DoctorLoadRow> doctorLoads(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<DoctorLoadRow> findDoctorLoads(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Dựng lại báo cáo: xóa các ca tiếp đón từ ngày {@code from} trở đi (check-in sẽ phát lại từ outbox). */
     @Modifying

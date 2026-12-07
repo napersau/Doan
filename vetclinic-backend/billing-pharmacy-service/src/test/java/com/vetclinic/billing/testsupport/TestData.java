@@ -69,7 +69,7 @@ public final class TestData {
     /** MedicinePriceBook giả: giá hiện hành = giá đã khai báo khi tạo thuốc thử, VAT 5%. Thuốc không đăng ký -> PHARM_1412. */
     public static MedicinePriceBook priceBook() {
         MedicinePriceBook book = org.mockito.Mockito.mock(MedicinePriceBook.class);
-        org.mockito.Mockito.lenient().when(book.current(org.mockito.ArgumentMatchers.any(UUID.class))).thenAnswer(inv -> {
+        org.mockito.Mockito.lenient().when(book.getCurrentPrice(org.mockito.ArgumentMatchers.any(UUID.class))).thenAnswer(inv -> {
             UUID medicineId = inv.getArgument(0);
             BigDecimal price = PRICES.get(medicineId);
             if (price == null) {

@@ -111,7 +111,7 @@ public class AppointmentServiceImpl implements AppointmentService {
      */
     @Override
     public AppointmentResponse create(CreateAppointmentRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         LocalDate date = request.appointmentDate();
         LocalTime start = request.startTime();
         slotPolicy.assertBookable(date, start);
@@ -120,14 +120,14 @@ public class AppointmentServiceImpl implements AppointmentService {
         // Thú cưng phải tồn tại và thuộc đúng chủ nuôi; tên thú cưng + tên / SĐT chủ nuôi được CHỤP lên lịch hẹn (snapshot)
         PetSummaryResponse pet = loadPet(request.petId(), booking.ownerId());
 
-        int capacity = slotPolicy.activeDoctorCapacity();
+        int capacity = slotPolicy.getActiveDoctorCapacity();
         if (capacity <= 0) {
             throw new AppException(ErrorCode.SLOT_CAPACITY_EXCEEDED,
                     "Hiện chưa có bác sĩ nào đang hoạt động nên chưa nhận đặt lịch");
         }
 
-        List<String> locks = List.of(SlotLockService.slotLock(date, start),
-                SlotLockService.petDayLock(request.petId(), date));
+        List<String> locks = List.of(SlotLockService.buildSlotLockName(date, start),
+                SlotLockService.buildPetDayLockName(request.petId(), date));
         Appointment saved = slotLockService.runLocked(locks,
                 () -> transactionTemplate.execute(tx -> insertAppointment(actor, request, booking, pet, capacity)));
         return toResponse(saved);
@@ -171,7 +171,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         Instant now = clock.instant();
         boolean confirmed = booking.status() == AppointmentStatus.CONFIRMED;
         Appointment appointment = Appointment.builder()
-                .appointmentCode(newCode())
+                .appointmentCode(generateCode())
                 .petId(request.petId())
                 .ownerId(booking.ownerId())
                 .petNameSnapshot(pet.name())
@@ -202,7 +202,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<AppointmentResponse> search(AppointmentFilter filter) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         // Chủ nuôi chỉ thấy lịch hẹn của chính mình, bất kể tham số gửi lên
         UUID ownerId = actor.role() == RoleCode.PET_OWNER ? actor.id() : filter.ownerId();
 
@@ -223,7 +223,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional(readOnly = true)
     public AppointmentResponse getById(UUID id) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         Appointment appointment = findById(id);
         assertVisibleTo(actor, appointment);   // chủ nuôi chỉ xem được lịch của mình
         return toResponse(appointment);
@@ -251,7 +251,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse confirm(UUID id) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         requireRole(actor, RoleCode.RECEPTIONIST);
         Appointment appointment = lockForUpdate(id);
         if (appointment.getStatus() != AppointmentStatus.PENDING) {
@@ -266,7 +266,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse cancel(UUID id, CancelAppointmentRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         if (actor.role() != RoleCode.PET_OWNER && actor.role() != RoleCode.RECEPTIONIST) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
@@ -290,7 +290,7 @@ public class AppointmentServiceImpl implements AppointmentService {
      */
     @Override
     public AppointmentResponse reschedule(UUID id, RescheduleAppointmentRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         if (actor.role() != RoleCode.PET_OWNER && actor.role() != RoleCode.RECEPTIONIST) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
@@ -302,14 +302,14 @@ public class AppointmentServiceImpl implements AppointmentService {
         assertVisibleTo(actor, current);
         slotPolicy.assertBookable(newDate, newStart);
 
-        int capacity = slotPolicy.activeDoctorCapacity();
+        int capacity = slotPolicy.getActiveDoctorCapacity();
         if (capacity <= 0) {
             throw new AppException(ErrorCode.SLOT_CAPACITY_EXCEEDED,
                     "Hiện chưa có bác sĩ nào đang hoạt động nên chưa nhận đặt lịch");
         }
 
-        List<String> locks = List.of(SlotLockService.slotLock(newDate, newStart),
-                SlotLockService.petDayLock(current.getPetId(), newDate));
+        List<String> locks = List.of(SlotLockService.buildSlotLockName(newDate, newStart),
+                SlotLockService.buildPetDayLockName(current.getPetId(), newDate));
         Appointment saved = slotLockService.runLocked(locks,
                 () -> transactionTemplate.execute(tx -> applyReschedule(actor, id, request, capacity)));
         return toResponse(saved);
@@ -336,7 +336,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (booked >= capacity) {
             throw new AppException(ErrorCode.SLOT_CAPACITY_EXCEEDED);
         }
-        if (appointmentRepository.existsByPetIdAndAppointmentDateAndStatusInAndIdNot(
+        if (appointmentRepository.existsOtherForPetOnDate(
                 appointment.getPetId(), newDate, AppointmentStatus.OCCUPYING, appointment.getId())) {
             throw new AppException(ErrorCode.DUPLICATE_APPOINTMENT);
         }
@@ -361,7 +361,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse markNoShow(UUID id) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         requireRole(actor, RoleCode.RECEPTIONIST);
         Appointment appointment = lockForUpdate(id);
         if (appointment.getStatus() != AppointmentStatus.CONFIRMED) {
@@ -449,8 +449,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     // ================================================================== helper
 
     /** Thời điểm kết thúc khung hẹn = giờ bắt đầu + độ dài khung (appointments không có cột end_time). */
-    private LocalDateTime endOf(Appointment appointment) {
-        return LocalDateTime.of(appointment.getAppointmentDate(), slotPolicy.endOf(appointment.getStartTime()));
+    private LocalDateTime getEndDateTime(Appointment appointment) {
+        return LocalDateTime.of(appointment.getAppointmentDate(), slotPolicy.getEndTime(appointment.getStartTime()));
     }
 
     /**
@@ -459,22 +459,22 @@ public class AppointmentServiceImpl implements AppointmentService {
      */
     private boolean isNoShowDue(Appointment appointment) {
         LocalDateTime start = LocalDateTime.of(appointment.getAppointmentDate(), appointment.getStartTime());
-        return slotPolicy.now().isAfter(start.plusMinutes(properties.noShowGraceMinutes()));
+        return slotPolicy.getCurrentDateTime().isAfter(start.plusMinutes(properties.noShowGraceMinutes()));
     }
 
     private boolean isPendingExpired(Appointment appointment) {
-        return slotPolicy.now().isAfter(endOf(appointment));
+        return slotPolicy.getCurrentDateTime().isAfter(getEndDateTime(appointment));
     }
 
     /** Hình dạng response vẫn có endTime: suy ra từ giờ bắt đầu (các trường kiểm toán do AppointmentEnricher gắn). */
     private AppointmentResponse toResponse(Appointment appointment) {
-        return mapper.toResponse(appointment).withEndTime(slotPolicy.endOf(appointment.getStartTime()));
+        return mapper.toResponse(appointment).withEndTime(slotPolicy.getEndTime(appointment.getStartTime()));
     }
 
     /** Chủ nuôi chỉ tự hủy / đổi được trước giờ hẹn tối thiểu N giờ; lễ tân không bị giới hạn này. */
     private void assertOwnerTimeWindow(Appointment appointment, String verb) {
         LocalDateTime start = LocalDateTime.of(appointment.getAppointmentDate(), appointment.getStartTime());
-        if (slotPolicy.now().isAfter(start.minusHours(properties.minCancelHoursBefore()))) {
+        if (slotPolicy.getCurrentDateTime().isAfter(start.minusHours(properties.minCancelHoursBefore()))) {
             throw new AppException(ErrorCode.CANNOT_CANCEL_APPOINTMENT,
                     "Đã quá thời gian cho phép tự " + verb + " lịch trên hệ thống (tối thiểu "
                             + properties.minCancelHoursBefore() + " tiếng trước giờ hẹn). "
@@ -551,7 +551,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
     }
 
-    private Actor currentActor() {
+    private Actor getCurrentActor() {
         return new Actor(SecurityUtils.getCurrentUserId(),
                 SecurityUtils.getCurrentRole().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED)));
     }
@@ -597,10 +597,10 @@ public class AppointmentServiceImpl implements AppointmentService {
      * APT-yyyyMMdd-XXXXXX: khóa chính là UUID nên mã hiển thị dùng đuôi ngẫu nhiên; kiểm tra trùng rồi thử lại (UNIQUE là chốt chặn cuối).
      * Chạy trong transaction đặt lịch.
      */
-    private String newCode() {
+    private String generateCode() {
         String prefix = "APT-" + LocalDate.now(clock).format(DateTimeFormatter.BASIC_ISO_DATE) + "-";
         for (int i = 0; i < CODE_ATTEMPTS; i++) {
-            String code = prefix + Codes.randomSuffix(6);
+            String code = prefix + Codes.generateRandomSuffix(6);
             if (!appointmentRepository.existsByAppointmentCode(code)) {
                 return code;
             }

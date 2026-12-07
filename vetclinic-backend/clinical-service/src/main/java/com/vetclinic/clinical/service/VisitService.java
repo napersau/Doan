@@ -56,7 +56,7 @@ public interface VisitService {
     VitalSignResponse recordVitalSigns(UUID id, VitalSignsRequest request);
 
     /** Các lần đo sinh hiệu của đợt khám, theo thứ tự thời gian. */
-    List<VitalSignResponse> vitalSigns(UUID id);
+    List<VitalSignResponse> getVitalSigns(UUID id);
 
     /** Sửa hồ sơ khám: Bác sĩ được gán, ca IN_PROGRESS; từ lúc chốt trở đi trả CLIN_1317. */
     MedicalRecordResponse updateMedicalRecord(UUID id, UpdateMedicalRecordRequest request);
@@ -66,7 +66,7 @@ public interface VisitService {
      * dịch vụ tại phòng dang dở (CLIN_1309), và đang ở Giai đoạn 1. Mỗi dịch vụ: dòng chỉ định PENDING (tự vào hàng đợi Lab / CĐHA)
      * + hóa đơn PENDING, cùng giao dịch; dịch vụ khám hoàn tất; ca IN_PROGRESS -> WAITING_RESULTS, Bác sĩ được giải phóng.
      */
-    VisitResponse orderParaclinical(UUID id, ParaclinicalOrderRequest request);
+    VisitResponse orderParaclinicalServices(UUID id, ParaclinicalOrderRequest request);
 
     /**
      * FR-30: chỉ định dịch vụ tại phòng (tiêm, tẩy giun, thủ thuật...). Mỗi dịch vụ một dòng PENDING + một hóa đơn PENDING; ca vẫn
@@ -99,7 +99,7 @@ public interface VisitService {
      * PENDING bị hủy kèm hóa đơn; dịch vụ đã làm giữ hóa đơn PENDING làm công nợ. Từ chối nếu còn dịch vụ cận lâm sàng IN_PROGRESS
      * (CLIN_1304). Phát VisitCompletedEvent (chỉ thông báo).
      */
-    VisitResponse abandon(UUID id);
+    VisitResponse closeAbandonedVisit(UUID id);
 
     /**
      * T11 "Hủy ca / Chuyển viện" ở Giai đoạn 1: IN_PROGRESS -> CANCELLED bởi Bác sĩ phụ trách, lý do bắt buộc. Chỉ khi chưa có dịch vụ tại
@@ -111,13 +111,13 @@ public interface VisitService {
     VisitResponse cancel(UUID id, ReasonRequest request);
 
     /** Danh sách ca của Bác sĩ đang đăng nhập: chờ vào phòng, đang khám, chờ tái khám. */
-    List<VisitResponse> myVisits();
+    List<VisitResponse> getMyVisits();
 
     // ------------------------------------------------------------------ không cần người dùng đăng nhập
 
     /** Cho billing-pharmacy-service: thông tin rút gọn của một đợt khám. */
-    VisitSummaryResponse summary(UUID visitId);
+    VisitSummaryResponse getSummary(UUID visitId);
 
     /** Như summary nhưng theo lô; id không tồn tại thì bị bỏ qua (dùng làm giàu danh sách). */
-    List<VisitSummaryResponse> summaries(Collection<UUID> visitIds);
+    List<VisitSummaryResponse> getSummaries(Collection<UUID> visitIds);
 }

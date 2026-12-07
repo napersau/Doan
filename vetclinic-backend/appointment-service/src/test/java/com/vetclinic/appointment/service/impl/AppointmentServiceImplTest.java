@@ -206,8 +206,8 @@ class AppointmentServiceImplTest {
         ArgumentCaptor<Collection<String>> locks = ArgumentCaptor.forClass(Collection.class);
         verify(slotLockService).runLocked(locks.capture(), any());
         assertThat(locks.getValue()).containsExactlyInAnyOrder(
-                SlotLockService.slotLock(TOMORROW, LocalTime.of(9, 0)),
-                SlotLockService.petDayLock(PET, TOMORROW));
+                SlotLockService.buildSlotLockName(TOMORROW, LocalTime.of(9, 0)),
+                SlotLockService.buildPetDayLockName(PET, TOMORROW));
     }
 
     @Test

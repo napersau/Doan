@@ -80,7 +80,7 @@ class ReportQueryServiceTest {
 
     private void standardDay() {
         // 21/11: khám 100.000 + XN 250.000 + X-quang 180.000 (dịch vụ) ; thuốc 157.500. 22/11: X-quang hoàn -180.000.
-        when(summaries.findByBusinessDateBetweenOrderByBusinessDateAscRevenueTypeAscCategoryCodeAsc(any(), any())).thenReturn(List.of(
+        when(summaries.findInDateRange(any(), any())).thenReturn(List.of(
                 summary("2026-11-21", "MEDICINE", "ANTIBIOTIC", "Kháng sinh", 1, "150000.00", "7500.00", "0.00", "157500.00"),
                 summary("2026-11-21", "SERVICE", "EXAMINATION", "Khám bệnh", 1, "100000.00", "5000.00", "0.00", "105000.00"),
                 summary("2026-11-21", "SERVICE", "IMAGING", "Chẩn đoán hình ảnh", 1, "180000.00", "0.00", "0.00", "180000.00"),
@@ -92,9 +92,9 @@ class ReportQueryServiceTest {
 
     @Test
     void defaultRangeIsLast30DaysEndingTodayInClinicTimeZone() {
-        when(summaries.findByBusinessDateBetweenOrderByBusinessDateAscRevenueTypeAscCategoryCodeAsc(any(), any())).thenReturn(List.of());
+        when(summaries.findInDateRange(any(), any())).thenReturn(List.of());
 
-        RevenueDailyResponse res = service.revenueDaily(null, null, null);
+        RevenueDailyResponse res = service.getDailyRevenue(null, null, null);
 
         assertThat(res.toDate()).isEqualTo(LocalDate.of(2026, 11, 21));
         assertThat(res.fromDate()).isEqualTo(LocalDate.of(2026, 10, 23));
@@ -104,13 +104,13 @@ class ReportQueryServiceTest {
 
     @Test
     void rejectsReversedAndTooLongRangesAndBadType() {
-        assertThatThrownBy(() -> service.revenueDaily(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 1), null))
+        assertThatThrownBy(() -> service.getDailyRevenue(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 1), null))
                 .isInstanceOf(AppException.class).extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT_DATA);
-        assertThatThrownBy(() -> service.revenueDaily(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 11, 1), null)).isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> service.revenueDaily(null, null, "FOOD")).isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> service.revenueByCategory("2026-13", null, null)).isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> service.revenueByCategory("2026-11", LocalDate.of(2026, 11, 1), null)).isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> service.visitSummary(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 1), null)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.getDailyRevenue(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 11, 1), null)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.getDailyRevenue(null, null, "FOOD")).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.getRevenueByCategory("2026-13", null, null)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.getRevenueByCategory("2026-11", LocalDate.of(2026, 11, 1), null)).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> service.getVisitSummary(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 1), null)).isInstanceOf(AppException.class);
     }
 
     // ------------------------------------------------------------------ doanh thu
@@ -119,7 +119,7 @@ class ReportQueryServiceTest {
     void revenueDailyGroupsByDayAndTypeAndNetsOutRefunds() {
         standardDay();
 
-        RevenueDailyResponse res = service.revenueDaily(LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 22), null);
+        RevenueDailyResponse res = service.getDailyRevenue(LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 22), null);
 
         assertThat(res.items()).extracting(RevenueDailyResponse.Item::businessDate, RevenueDailyResponse.Item::revenueType)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(LocalDate.of(2026, 11, 21), "MEDICINE"),
@@ -139,7 +139,7 @@ class ReportQueryServiceTest {
     void revenueDailyFiltersByType() {
         standardDay();
 
-        RevenueDailyResponse res = service.revenueDaily(LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 22), "medicine");
+        RevenueDailyResponse res = service.getDailyRevenue(LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 22), "medicine");
 
         assertThat(res.type()).isEqualTo("MEDICINE");
         assertThat(res.items()).hasSize(1);
@@ -151,7 +151,7 @@ class ReportQueryServiceTest {
     void revenueByCategoryUsesWholeMonthAndSortsByTypeThenNetDescending() {
         standardDay();
 
-        RevenueByCategoryResponse res = service.revenueByCategory("2026-11", null, null);
+        RevenueByCategoryResponse res = service.getRevenueByCategory("2026-11", null, null);
 
         assertThat(res.month()).isEqualTo("2026-11");
         assertThat(res.fromDate()).isEqualTo(LocalDate.of(2026, 11, 1));
@@ -169,12 +169,12 @@ class ReportQueryServiceTest {
     void doctorPerformanceAddsUpDaysAndKeepsLatestName() {
         UUID tien = UUID.randomUUID();
         UUID an = UUID.randomUUID();
-        when(performances.findByBusinessDateBetweenOrderByBusinessDateAsc(any(), any())).thenReturn(List.of(
+        when(performances.findInDateRange(any(), any())).thenReturn(List.of(
                 perf("2026-11-20", tien, "BS Tiến cũ", 2, 1, 0, "300000.00"),
                 perf("2026-11-21", tien, "BS Tiến", 3, 0, 1, "200000.00"),
                 perf("2026-11-21", an, "BS An", 1, 0, 0, "900000.00")));
 
-        DoctorPerformanceResponse res = service.doctorPerformance(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 21));
+        DoctorPerformanceResponse res = service.getDoctorPerformance(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 21));
 
         assertThat(res.doctors()).hasSize(2);
         DoctorPerformanceResponse.Doctor first = res.doctors().get(0);   // doanh thu cao nhất đứng đầu
@@ -192,10 +192,10 @@ class ReportQueryServiceTest {
         LocalDate day = LocalDate.of(2026, 11, 21);
         UUID tien = UUID.randomUUID();
         when(visits.countByStatus(day, day)).thenReturn(List.of(new StatusCount("COMPLETED", 5L, 1L), new StatusCount("CANCELLED", 1L, 0L), new StatusCount("WAITING", 2L, 1L)));
-        when(revenueFacts.visitsWithPositiveNet(eq(List.of("LABORATORY", "IMAGING")), eq(day), eq(day))).thenReturn(List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
-        when(visits.doctorLoads(day, day)).thenReturn(List.of(new DoctorLoadRow(tien, "BS Tiến", 6L, 4L)));
+        when(revenueFacts.findVisitsWithPositiveNet(eq(List.of("LABORATORY", "IMAGING")), eq(day), eq(day))).thenReturn(List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
+        when(visits.findDoctorLoads(day, day)).thenReturn(List.of(new DoctorLoadRow(tien, "BS Tiến", 6L, 4L)));
 
-        VisitSummaryResponse res = service.visitSummary(day, null, null);
+        VisitSummaryResponse res = service.getVisitSummary(day, null, null);
 
         assertThat(res.fromDate()).isEqualTo(day);
         assertThat(res.toDate()).isEqualTo(day);
@@ -216,10 +216,10 @@ class ReportQueryServiceTest {
     @Test
     void visitSummaryWithNoDataReturnsZerosForEveryStatus() {
         when(visits.countByStatus(any(), any())).thenReturn(List.of());
-        when(revenueFacts.visitsWithPositiveNet(any(), any(), any())).thenReturn(List.of());
-        when(visits.doctorLoads(any(), any())).thenReturn(List.of());
+        when(revenueFacts.findVisitsWithPositiveNet(any(), any(), any())).thenReturn(List.of());
+        when(visits.findDoctorLoads(any(), any())).thenReturn(List.of());
 
-        VisitSummaryResponse res = service.visitSummary(null, null, null);
+        VisitSummaryResponse res = service.getVisitSummary(null, null, null);
 
         assertThat(res.totalVisits()).isZero();
         assertThat(res.byStatus()).containsOnlyKeys("WAITING", "COMPLETED", "CANCELLED").containsValues(0L, 0L, 0L);

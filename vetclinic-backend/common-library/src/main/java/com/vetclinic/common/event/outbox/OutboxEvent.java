@@ -99,12 +99,12 @@ public class OutboxEvent {
         if (attemptCount >= maxAttempts) {
             this.status = OutboxStatus.FAILED;
         } else {
-            this.nextAttemptAt = now.plus(backoff(attemptCount));
+            this.nextAttemptAt = now.plus(calculateBackoff(attemptCount));
         }
     }
 
     /** Khoảng chờ trước lần gửi thứ {@code attempt + 1}: 2^(attempt-1) giây, tối đa 5 phút. */
-    static Duration backoff(int attempt) {
+    static Duration calculateBackoff(int attempt) {
         if (attempt >= 20) {
             return MAX_BACKOFF;
         }

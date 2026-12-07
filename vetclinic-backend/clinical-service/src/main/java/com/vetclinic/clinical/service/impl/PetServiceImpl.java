@@ -93,7 +93,7 @@ public class PetServiceImpl implements PetService {
     /** Không @Transactional: lời gọi OpenFeign phải nằm ngoài transaction (quy chuẩn §9.1). */
     @Override
     public PetResponse create(CreatePetRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         Owner owner = switch (actor.role()) {
             // Chủ nuôi: ownerId lấy từ token, không bao giờ tin vào body
             case PET_OWNER -> fetchOwner(actor.id());
@@ -109,26 +109,26 @@ public class PetServiceImpl implements PetService {
         return transactionTemplate.execute(tx -> {
             Species species = speciesRepository.findById(request.speciesId())
                     .orElseThrow(() -> new AppException(ErrorCode.SPECIES_NOT_FOUND));
-            String microchip = blankToNull(request.microchipNumber());
+            String microchip = convertBlankToNull(request.microchipNumber());
             if (microchip != null && petRepository.existsByMicrochipNumber(microchip)) {
                 throw new AppException(ErrorCode.CODE_ALREADY_EXISTS, "Số vi mạch đã được dùng cho thú cưng khác");
             }
             Pet pet = Pet.builder()
-                    .petCode(newPetCode())
+                    .petCode(generatePetCode())
                     .ownerId(owner.id())
                     .ownerNameSnapshot(owner.name())
                     .ownerPhoneSnapshot(owner.phone())
                     .species(species)
                     .name(request.name().trim())
-                    .breed(blankToNull(request.breed()))
+                    .breed(convertBlankToNull(request.breed()))
                     .gender(request.gender() == null ? PetGender.UNKNOWN : request.gender())
                     .dateOfBirth(request.dateOfBirth())
-                    .color(blankToNull(request.color()))
+                    .color(convertBlankToNull(request.color()))
                     .neutered(Boolean.TRUE.equals(request.neutered()))
                     .microchipNumber(microchip)
-                    .identifyingCharacteristics(blankToNull(request.identifyingCharacteristics()))
-                    .allergies(blankToNull(request.allergies()))
-                    .notes(blankToNull(request.notes()))
+                    .identifyingCharacteristics(convertBlankToNull(request.identifyingCharacteristics()))
+                    .allergies(convertBlankToNull(request.allergies()))
+                    .notes(convertBlankToNull(request.notes()))
                     .build();
             return mapper.toResponse(petRepository.saveAndFlush(pet));
         });
@@ -137,7 +137,7 @@ public class PetServiceImpl implements PetService {
     /** Không @Transactional: chuyển chủ cần lời gọi Feign sang auth-service (ngoài transaction). */
     @Override
     public PetResponse update(UUID id, UpdatePetRequest request) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         if (actor.role() != RoleCode.PET_OWNER && actor.role() != RoleCode.RECEPTIONIST) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
@@ -167,7 +167,7 @@ public class PetServiceImpl implements PetService {
             pet.setOwnerPhoneSnapshot(newOwner.phone());
         }
         if (request.breed() != null) {
-            pet.setBreed(blankToNull(request.breed()));
+            pet.setBreed(convertBlankToNull(request.breed()));
         }
         if (request.gender() != null) {
             pet.setGender(request.gender());
@@ -176,26 +176,26 @@ public class PetServiceImpl implements PetService {
             pet.setDateOfBirth(request.dateOfBirth());
         }
         if (request.color() != null) {
-            pet.setColor(blankToNull(request.color()));
+            pet.setColor(convertBlankToNull(request.color()));
         }
         if (request.neutered() != null) {
             pet.setNeutered(request.neutered());
         }
         if (request.microchipNumber() != null) {
-            String microchip = blankToNull(request.microchipNumber());
+            String microchip = convertBlankToNull(request.microchipNumber());
             if (microchip != null && petRepository.existsByMicrochipNumberAndIdNot(microchip, id)) {
                 throw new AppException(ErrorCode.CODE_ALREADY_EXISTS, "Số vi mạch đã được dùng cho thú cưng khác");
             }
             pet.setMicrochipNumber(microchip);
         }
         if (request.identifyingCharacteristics() != null) {
-            pet.setIdentifyingCharacteristics(blankToNull(request.identifyingCharacteristics()));
+            pet.setIdentifyingCharacteristics(convertBlankToNull(request.identifyingCharacteristics()));
         }
         if (request.allergies() != null) {
-            pet.setAllergies(blankToNull(request.allergies()));
+            pet.setAllergies(convertBlankToNull(request.allergies()));
         }
         if (request.notes() != null) {
-            pet.setNotes(blankToNull(request.notes()));
+            pet.setNotes(convertBlankToNull(request.notes()));
         }
         Pet saved = petRepository.saveAndFlush(pet);
         // Đổi tên hoặc chuyển chủ: các service khác giữ snapshot (lịch hẹn: tên thú cưng, chủ nuôi) -> phát sự kiện cùng giao dịch
@@ -209,7 +209,7 @@ public class PetServiceImpl implements PetService {
     @Override
     @Transactional
     public void delete(UUID id) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         if (actor.role() != RoleCode.PET_OWNER && actor.role() != RoleCode.RECEPTIONIST) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
@@ -227,16 +227,16 @@ public class PetServiceImpl implements PetService {
     @Transactional(readOnly = true)
     public PetResponse getById(UUID id) {
         Pet pet = findPet(id);
-        assertOwnerAccess(currentActor(), pet);
+        assertOwnerAccess(getCurrentActor(), pet);
         return withLatestWeight(mapper.toResponse(pet));
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<PetResponse> search(UUID ownerId, String ownerPhone, String keyword, int page, int size) {
-        Actor actor = currentActor();
+        Actor actor = getCurrentActor();
         UUID effectiveOwner = actor.role() == RoleCode.PET_OWNER ? actor.id() : ownerId;
-        String phone = actor.role() == RoleCode.PET_OWNER ? null : blankToNull(ownerPhone);
+        String phone = actor.role() == RoleCode.PET_OWNER ? null : convertBlankToNull(ownerPhone);
 
         Specification<Pet> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -260,17 +260,17 @@ public class PetServiceImpl implements PetService {
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 Sort.by(Sort.Direction.DESC, "id"));
         Page<Pet> result = petRepository.findAll(spec, pageable);
-        Map<UUID, BigDecimal> weights = latestWeights(result.getContent().stream().map(Pet::getId).toList());
+        Map<UUID, BigDecimal> weights = findLatestWeights(result.getContent().stream().map(Pet::getId).toList());
         return PageResponse.of(result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
                 result.getTotalPages(), result.isLast(), p -> mapper.toResponse(p).withWeight(weights.get(p.getId())));
     }
 
     /** Cân nặng hiện tại = weight_at_visit của đợt khám gần nhất, null nếu chưa từng được cân. */
     private PetResponse withLatestWeight(PetResponse pet) {
-        return pet.withWeight(latestWeights(List.of(pet.id())).get(pet.id()));
+        return pet.withWeight(findLatestWeights(List.of(pet.id())).get(pet.id()));
     }
 
-    private Map<UUID, BigDecimal> latestWeights(Collection<UUID> petIds) {
+    private Map<UUID, BigDecimal> findLatestWeights(Collection<UUID> petIds) {
         if (petIds.isEmpty()) {
             return Map.of();
         }
@@ -285,8 +285,8 @@ public class PetServiceImpl implements PetService {
     @Transactional(readOnly = true)
     public List<VisitResponse> getVisits(UUID petId) {
         Pet pet = findPet(petId);
-        assertOwnerAccess(currentActor(), pet);
-        return assembler.summaries(visitRepository.findByPetIdOrderByIdDesc(petId));
+        assertOwnerAccess(getCurrentActor(), pet);
+        return assembler.toSummaries(visitRepository.findByPetIdOrderByIdDesc(petId));
     }
 
     @Override
@@ -312,10 +312,10 @@ public class PetServiceImpl implements PetService {
     }
 
     /** PET-yyyy-XXXXXX: khóa chính là UUID nên mã hiển thị dùng đuôi ngẫu nhiên; kiểm tra trùng rồi thử lại (UNIQUE là chốt chặn cuối). */
-    private String newPetCode() {
+    private String generatePetCode() {
         String prefix = "PET-" + LocalDate.now(clock).getYear() + "-";
         for (int i = 0; i < CODE_ATTEMPTS; i++) {
-            String code = prefix + Codes.randomSuffix(6);
+            String code = prefix + Codes.generateRandomSuffix(6);
             if (!petRepository.existsByPetCode(code)) {
                 return code;
             }
@@ -330,7 +330,7 @@ public class PetServiceImpl implements PetService {
         }
     }
 
-    private Actor currentActor() {
+    private Actor getCurrentActor() {
         return new Actor(SecurityUtils.getCurrentUserId(),
                 SecurityUtils.getCurrentRole().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED)));
     }
@@ -355,7 +355,7 @@ public class PetServiceImpl implements PetService {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
-    private static String blankToNull(String value) {
+    private static String convertBlankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 }

@@ -11,6 +11,6 @@ public class ClinicConfig {
     /** Mọi phép tính "hôm nay / bây giờ" theo giờ phòng khám đi qua Clock này (JVM chạy UTC, xem TimeZones). */
     @Bean
     public Clock clinicClock(ClinicProperties properties) {
-        return Clock.system(properties.zoneId());
+        return Clock.system(properties.getZoneId());
     }
 }
