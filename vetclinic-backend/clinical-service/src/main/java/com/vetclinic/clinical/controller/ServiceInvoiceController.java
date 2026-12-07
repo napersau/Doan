@@ -34,15 +34,15 @@ public class ServiceInvoiceController {
 
     @GetMapping("/pet-visits/{id}/service-invoices")
     @PreAuthorize("hasAnyRole('RECEPTIONIST','VETERINARIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<InvoiceStatementResponse>> statement(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success(invoiceService.statement(id)));
+    public ResponseEntity<ApiResponse<InvoiceStatementResponse>> getStatement(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(invoiceService.getStatement(id)));
     }
 
     @PostMapping("/service-invoices/{id}/discount")
     @PreAuthorize("hasRole('RECEPTIONIST')")
-    public ResponseEntity<ApiResponse<ServiceInvoiceResponse>> discount(@PathVariable UUID id,
+    public ResponseEntity<ApiResponse<ServiceInvoiceResponse>> applyDiscount(@PathVariable UUID id,
                                                                         @Valid @RequestBody DiscountRequest request) {
-        return ResponseEntity.ok(ApiResponse.success("Đã áp dụng giảm giá", invoiceService.discount(id, request.discountAmount())));
+        return ResponseEntity.ok(ApiResponse.success("Đã áp dụng giảm giá", invoiceService.applyDiscount(id, request.discountAmount())));
     }
 
     @PostMapping("/pet-visits/{id}/service-invoices/confirm-payment")
@@ -58,15 +58,15 @@ public class ServiceInvoiceController {
      */
     @GetMapping("/cashier/pending")
     @PreAuthorize("hasAnyRole('RECEPTIONIST','ADMIN')")
-    public ResponseEntity<ApiResponse<List<VisitResponse>>> cashierPending(
+    public ResponseEntity<ApiResponse<List<VisitResponse>>> getCashierPending(
             @RequestParam ServiceInvoiceService.CashierSection section) {
-        return ResponseEntity.ok(ApiResponse.success(enricher.enrichAll(invoiceService.cashierPending(section))));
+        return ResponseEntity.ok(ApiResponse.success(enricher.enrichAll(invoiceService.getCashierPending(section))));
     }
 
     /** Ca COMPLETED còn hóa đơn PENDING (khách bỏ về, công nợ). */
     @GetMapping("/pet-visits/with-debt")
     @PreAuthorize("hasAnyRole('RECEPTIONIST','ADMIN')")
-    public ResponseEntity<ApiResponse<List<VisitResponse>>> withDebt() {
-        return ResponseEntity.ok(ApiResponse.success(enricher.enrichAll(invoiceService.visitsWithDebt())));
+    public ResponseEntity<ApiResponse<List<VisitResponse>>> getVisitsWithDebt() {
+        return ResponseEntity.ok(ApiResponse.success(enricher.enrichAll(invoiceService.findVisitsWithDebt())));
     }
 }

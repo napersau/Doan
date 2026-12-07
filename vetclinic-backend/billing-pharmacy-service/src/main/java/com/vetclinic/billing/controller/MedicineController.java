@@ -76,8 +76,8 @@ public class MedicineController {
     /** Lịch sử giá bán, mới nhất trước (BR-38). */
     @GetMapping("/medicines/{id}/prices")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<List<MedicinePriceResponse>>> prices(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success(medicineService.prices(id)));
+    public ResponseEntity<ApiResponse<List<MedicinePriceResponse>>> listPrices(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(medicineService.listPrices(id)));
     }
 
     /** Đặt giá mới (đóng dòng giá đang mở + thêm dòng mới); hóa đơn đã lập giữ giá cũ (EX-20). */
@@ -104,19 +104,19 @@ public class MedicineController {
     /** Nhật ký biến động kho (audit), mới nhất trước. */
     @GetMapping("/medicines/{id}/transactions")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<PageResponse<InventoryTransactionResponse>>> transactions(
+    public ResponseEntity<ApiResponse<PageResponse<InventoryTransactionResponse>>> listTransactions(
             @PathVariable UUID id,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(medicineService.transactions(id, page, size)));
+        return ResponseEntity.ok(ApiResponse.success(medicineService.listTransactions(id, page, size)));
     }
 
     // ------------------------------------------------------------------ nhóm thuốc
 
     @GetMapping("/medicine-categories")
     @PreAuthorize("hasAnyRole('VETERINARIAN','RECEPTIONIST','ADMIN')")
-    public ResponseEntity<ApiResponse<List<MedicineCategoryResponse>>> categories(@RequestParam(defaultValue = "false") boolean includeInactive) {
-        return ResponseEntity.ok(ApiResponse.success(medicineService.categories(includeInactive)));
+    public ResponseEntity<ApiResponse<List<MedicineCategoryResponse>>> listCategories(@RequestParam(defaultValue = "false") boolean includeInactive) {
+        return ResponseEntity.ok(ApiResponse.success(medicineService.listCategories(includeInactive)));
     }
 
     @PostMapping("/medicine-categories")

@@ -28,5 +28,5 @@ public interface MedicineStockRepository extends JpaRepository<MedicineStock, UU
     @Modifying(flushAutomatically = true)
     @Query("update MedicineStock s set s.quantityOnHand = s.quantityOnHand + :delta, s.version = s.version + 1 "
             + "where s.medicineId = :id and s.quantityOnHand + :delta >= 0")
-    int add(@Param("id") UUID id, @Param("delta") int delta);
+    int adjustQuantity(@Param("id") UUID id, @Param("delta") int delta);
 }

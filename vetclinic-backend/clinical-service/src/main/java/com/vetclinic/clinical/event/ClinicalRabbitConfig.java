@@ -29,12 +29,12 @@ public class ClinicalRabbitConfig {
 
     @Bean
     public Queue userProfileUpdatedQueue() {
-        return RabbitCommonConfig.durableQueueWithDlq(USER_PROFILE_UPDATED_QUEUE);
+        return RabbitCommonConfig.buildDurableQueue(USER_PROFILE_UPDATED_QUEUE);
     }
 
     @Bean
     public Queue userProfileUpdatedDeadLetterQueue() {
-        return RabbitCommonConfig.deadLetterQueue(USER_PROFILE_UPDATED_QUEUE);
+        return RabbitCommonConfig.buildDeadLetterQueue(USER_PROFILE_UPDATED_QUEUE);
     }
 
     @Bean
@@ -50,12 +50,12 @@ public class ClinicalRabbitConfig {
 
     @Bean
     public Queue userStatusChangedQueue() {
-        return RabbitCommonConfig.durableQueueWithDlq(USER_STATUS_CHANGED_QUEUE);
+        return RabbitCommonConfig.buildDurableQueue(USER_STATUS_CHANGED_QUEUE);
     }
 
     @Bean
     public Queue userStatusChangedDeadLetterQueue() {
-        return RabbitCommonConfig.deadLetterQueue(USER_STATUS_CHANGED_QUEUE);
+        return RabbitCommonConfig.buildDeadLetterQueue(USER_STATUS_CHANGED_QUEUE);
     }
 
     @Bean
@@ -71,12 +71,12 @@ public class ClinicalRabbitConfig {
 
     @Bean
     public Queue invoicePaidQueue() {
-        return RabbitCommonConfig.durableQueueWithDlq(INVOICE_PAID_QUEUE);
+        return RabbitCommonConfig.buildDurableQueue(INVOICE_PAID_QUEUE);
     }
 
     @Bean
     public Queue invoicePaidDeadLetterQueue() {
-        return RabbitCommonConfig.deadLetterQueue(INVOICE_PAID_QUEUE);
+        return RabbitCommonConfig.buildDeadLetterQueue(INVOICE_PAID_QUEUE);
     }
 
     @Bean
@@ -91,12 +91,12 @@ public class ClinicalRabbitConfig {
 
     @Bean
     public Queue visitCheckedInQueue() {
-        return RabbitCommonConfig.durableQueueWithDlq(VISIT_CHECKED_IN_QUEUE);
+        return RabbitCommonConfig.buildDurableQueue(VISIT_CHECKED_IN_QUEUE);
     }
 
     @Bean
     public Queue visitCheckedInDeadLetterQueue() {
-        return RabbitCommonConfig.deadLetterQueue(VISIT_CHECKED_IN_QUEUE);
+        return RabbitCommonConfig.buildDeadLetterQueue(VISIT_CHECKED_IN_QUEUE);
     }
 
     @Bean
@@ -111,12 +111,12 @@ public class ClinicalRabbitConfig {
 
     @Bean
     public Queue resultsReadyQueue() {
-        return RabbitCommonConfig.durableQueueWithDlq(RESULTS_READY_QUEUE);
+        return RabbitCommonConfig.buildDurableQueue(RESULTS_READY_QUEUE);
     }
 
     @Bean
     public Queue resultsReadyDeadLetterQueue() {
-        return RabbitCommonConfig.deadLetterQueue(RESULTS_READY_QUEUE);
+        return RabbitCommonConfig.buildDeadLetterQueue(RESULTS_READY_QUEUE);
     }
 
     @Bean

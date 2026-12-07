@@ -51,7 +51,7 @@ class ServicePriceBookTest {
         ServicePrice price = open("100000.00", Instant.parse("2026-01-01T00:00:00Z"));
         when(priceRepository.findEffective(sid(1), NOW)).thenReturn(Optional.of(price));
 
-        assertThat(book().current(sid(1))).isSameAs(price);
+        assertThat(book().getCurrentPrice(sid(1))).isSameAs(price);
     }
 
     @Test
@@ -59,7 +59,7 @@ class ServicePriceBookTest {
         UUID unpriced = sid(99);
         when(priceRepository.findEffective(unpriced, NOW)).thenReturn(Optional.empty());
 
-        assertError(ErrorCode.SERVICE_PRICE_NOT_FOUND, () -> book().current(unpriced));   // CLIN_1315: không lập hóa đơn khi chưa có giá
+        assertError(ErrorCode.SERVICE_PRICE_NOT_FOUND, () -> book().getCurrentPrice(unpriced));   // CLIN_1315: không lập hóa đơn khi chưa có giá
     }
 
     @Test

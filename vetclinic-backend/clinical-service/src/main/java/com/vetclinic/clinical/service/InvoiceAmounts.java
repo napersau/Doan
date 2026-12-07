@@ -16,20 +16,20 @@ public final class InvoiceAmounts {
     private InvoiceAmounts() {
     }
 
-    public static BigDecimal beforeVat(int quantity, BigDecimal unitPrice) {
+    public static BigDecimal calculateBeforeVat(int quantity, BigDecimal unitPrice) {
         return unitPrice.multiply(BigDecimal.valueOf(quantity)).setScale(2, RoundingMode.HALF_UP);
     }
 
-    public static BigDecimal vat(int quantity, BigDecimal unitPrice, BigDecimal vatRate) {
+    public static BigDecimal calculateVat(int quantity, BigDecimal unitPrice, BigDecimal vatRate) {
         return unitPrice.multiply(BigDecimal.valueOf(quantity)).multiply(vatRate).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** quantity * unit_price * (1 + vat_rate) CHƯA làm tròn: trần của giảm giá (EX-14). */
-    public static BigDecimal grossWithVat(int quantity, BigDecimal unitPrice, BigDecimal vatRate) {
+    public static BigDecimal calculateGrossWithVat(int quantity, BigDecimal unitPrice, BigDecimal vatRate) {
         return unitPrice.multiply(BigDecimal.valueOf(quantity)).multiply(BigDecimal.ONE.add(vatRate));
     }
 
-    public static BigDecimal payable(int quantity, BigDecimal unitPrice, BigDecimal vatRate, BigDecimal discount) {
-        return grossWithVat(quantity, unitPrice, vatRate).subtract(discount).setScale(2, RoundingMode.HALF_UP);
+    public static BigDecimal calculatePayable(int quantity, BigDecimal unitPrice, BigDecimal vatRate, BigDecimal discount) {
+        return calculateGrossWithVat(quantity, unitPrice, vatRate).subtract(discount).setScale(2, RoundingMode.HALF_UP);
     }
 }

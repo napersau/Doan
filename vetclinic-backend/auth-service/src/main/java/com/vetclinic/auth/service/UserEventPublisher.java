@@ -30,22 +30,22 @@ public class UserEventPublisher {
     private final Clock clock;
 
     /** Trạng thái đổi (khóa / mở khóa / ngừng sử dụng). */
-    public void statusChanged(User user, UserStatus from, UserStatus to) {
-        outboxWriter.write(AGGREGATE, user.getId(), new UserStatusChangedEvent(UuidV7.generate(clock), clock.instant(), actor(),
+    public void publishStatusChanged(User user, UserStatus from, UserStatus to) {
+        outboxWriter.write(AGGREGATE, user.getId(), new UserStatusChangedEvent(UuidV7.generate(clock), clock.instant(), resolveActorId(),
                 user.getId(), user.getProfile() == null ? null : user.getProfile().getFullName(), from.name(), to.name(),
-                UserMapper.rolesOf(user).stream().map(Enum::name).toList()));
+                UserMapper.extractRoles(user).stream().map(Enum::name).toList()));
     }
 
     /** Hồ sơ cá nhân hoặc phòng làm việc đổi: gửi giá trị MỚI để consumer cập nhật cột snapshot. */
-    public void profileUpdated(User user) {
+    public void publishProfileUpdated(User user) {
         StaffProfile staff = user.getStaffProfile();
-        outboxWriter.write(AGGREGATE, user.getId(), new UserProfileUpdatedEvent(UuidV7.generate(clock), clock.instant(), actor(),
+        outboxWriter.write(AGGREGATE, user.getId(), new UserProfileUpdatedEvent(UuidV7.generate(clock), clock.instant(), resolveActorId(),
                 user.getId(), user.getProfile().getFullName(), user.getProfile().getPhoneNumber(), user.getProfile().getEmail(),
                 staff == null ? null : staff.getRoomNumber()));
     }
 
     /** Người thao tác; không có (gọi ngoài ngữ cảnh người dùng) thì null = hệ thống. */
-    private static UUID actor() {
+    private static UUID resolveActorId() {
         try {
             return SecurityUtils.getCurrentUserId();
         } catch (RuntimeException e) {

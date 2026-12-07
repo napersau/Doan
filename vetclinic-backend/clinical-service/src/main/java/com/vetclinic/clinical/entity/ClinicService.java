@@ -73,7 +73,7 @@ public class ClinicService {
     private Instant updatedAt;
 
     /** Chính sách thu trước của dịch vụ = của nhóm (BR-35). */
-    public boolean isRequiresPrepayment() {
+    public boolean requiresPrepayment() {
         return category.isRequiresPrepayment();
     }
 }

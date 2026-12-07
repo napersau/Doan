@@ -31,13 +31,13 @@ public class InternalUserController {
 
     /** MAX_APPOINTMENTS_PER_SLOT = số bác sĩ ACTIVE × 2 (TAI_LIEU_MO_TA_NGHIEP_VU §5.3). */
     @GetMapping("/active-doctors/count")
-    public ResponseEntity<ApiResponse<Long>> activeDoctorCount() {
+    public ResponseEntity<ApiResponse<Long>> countActiveDoctors() {
         return ResponseEntity.ok(ApiResponse.success(userService.countActiveDoctors()));
     }
 
     /** Bác sĩ theo trạng thái tài khoản (mặc định ACTIVE), kèm số phòng. */
     @GetMapping("/doctors")
-    public ResponseEntity<ApiResponse<List<UserSummaryResponse>>> doctors(
+    public ResponseEntity<ApiResponse<List<UserSummaryResponse>>> getDoctors(
             @RequestParam(defaultValue = "ACTIVE") UserStatus status) {
         return ResponseEntity.ok(ApiResponse.success(userService.getDoctors(status)));
     }

@@ -16,7 +16,7 @@ public final class Codes {
     }
 
     /** Chuỗi ngẫu nhiên gồm {@code length} ký tự thuộc bảng chữ cái trên. */
-    public static String randomSuffix(int length) {
+    public static String generateRandomSuffix(int length) {
         StringBuilder builder = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
             builder.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));

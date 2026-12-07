@@ -18,7 +18,9 @@ public interface DailyRevenueSummaryRepository extends JpaRepository<DailyRevenu
     int deleteFromDate(@Param("from") LocalDate from);
 
     /** Các dòng tổng hợp trong khoảng ngày (cả hai đầu), thứ tự ổn định để giao diện vẽ biểu đồ. */
-    List<DailyRevenueSummary> findByBusinessDateBetweenOrderByBusinessDateAscRevenueTypeAscCategoryCodeAsc(LocalDate from, LocalDate to);
+    @Query("select s from DailyRevenueSummary s where s.businessDate between :from and :to "
+            + "order by s.businessDate, s.revenueType, s.categoryCode")
+    List<DailyRevenueSummary> findInDateRange(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /**
      * Cộng dồn nguyên tử (một câu lệnh, không đọc rồi ghi): dòng chưa có thì chèn, đã có thì cộng. Số âm (hoàn tiền) trừ đi.

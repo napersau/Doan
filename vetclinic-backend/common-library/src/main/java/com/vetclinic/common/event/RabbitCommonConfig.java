@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Exchange dùng chung + Dead Letter Exchange + JSON converter.
- * Queue của consumer khai báo trong từng service bằng {@link #durableQueueWithDlq(String)}.
+ * Queue của consumer khai báo trong từng service bằng {@link #buildDurableQueue(String)}.
  */
 @Configuration
 @ConditionalOnClass(name = "org.springframework.amqp.rabbit.core.RabbitTemplate")
@@ -41,16 +41,16 @@ public class RabbitCommonConfig {
 
     /**
      * Queue bền vững, message lỗi (sau khi hết retry) được đẩy sang &lt;queue&gt;.dlq qua clinic.events.dlx.
-     * Dùng kèm {@link #deadLetterQueue(String)} và Binding tới DEAD_LETTER_EXCHANGE với routing key = tên queue.
+     * Dùng kèm {@link #buildDeadLetterQueue(String)} và Binding tới DEAD_LETTER_EXCHANGE với routing key = tên queue.
      */
-    public static Queue durableQueueWithDlq(String queueName) {
+    public static Queue buildDurableQueue(String queueName) {
         return QueueBuilder.durable(queueName)
                 .withArgument("x-dead-letter-exchange", EventRouting.DEAD_LETTER_EXCHANGE)
                 .withArgument("x-dead-letter-routing-key", queueName)
                 .build();
     }
 
-    public static Queue deadLetterQueue(String queueName) {
+    public static Queue buildDeadLetterQueue(String queueName) {
         return QueueBuilder.durable(queueName + EventRouting.DEAD_LETTER_SUFFIX).build();
     }
 }

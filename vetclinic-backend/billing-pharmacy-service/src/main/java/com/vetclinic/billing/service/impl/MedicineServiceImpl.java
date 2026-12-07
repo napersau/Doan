@@ -88,7 +88,7 @@ public class MedicineServiceImpl implements MedicineService {
                 MedicineSpecifications.filter(keyword, categoryCode, effectiveActive, lowStockOnly),
                 PageRequest.of(Math.max(page, 0), clampSize(size), Sort.by("name").ascending().and(Sort.by("id"))));
         // Một truy vấn giá hiện hành cho cả trang (không N+1)
-        Map<UUID, MedicinePrice> prices = currentPrices(result.getContent().stream().map(Medicine::getId).toList());
+        Map<UUID, MedicinePrice> prices = loadCurrentPrices(result.getContent().stream().map(Medicine::getId).toList());
         return PageResponse.of(result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
                 result.getTotalPages(), result.isLast(), m -> toResponse(m, prices.get(m.getId())));
     }
@@ -113,24 +113,24 @@ public class MedicineServiceImpl implements MedicineService {
         if (medicineRepository.existsByCodeIgnoreCase(code)) {
             throw new AppException(ErrorCode.MEDICINE_CODE_ALREADY_EXISTS);
         }
-        MedicineCategory category = activeCategory(request.categoryCode());
+        MedicineCategory category = requireActiveCategory(request.categoryCode());
         int initialStock = request.initialStock() == null ? 0 : request.initialStock();
         Medicine medicine = Medicine.builder()
                 .category(category)
                 .code(code)
                 .name(request.name().trim())
                 .dosageForm(request.dosageForm().trim())
-                .strength(blankToNull(request.strength()))
+                .strength(convertBlankToNull(request.strength()))
                 .baseUnit(request.baseUnit().trim())
                 .packagingSpec(request.packagingSpec().trim())
-                .manufacturer(blankToNull(request.manufacturer()))
-                .countryOfOrigin(blankToNull(request.countryOfOrigin()))
-                .registrationNumber(blankToNull(request.registrationNumber()))
-                .storageConditions(blankToNull(request.storageConditions()))
+                .manufacturer(convertBlankToNull(request.manufacturer()))
+                .countryOfOrigin(convertBlankToNull(request.countryOfOrigin()))
+                .registrationNumber(convertBlankToNull(request.registrationNumber()))
+                .storageConditions(convertBlankToNull(request.storageConditions()))
                 .requiresPrescription(request.requiresPrescription() == null || request.requiresPrescription())
                 .minStockAlert(request.minStockAlert() == null ? 10 : request.minStockAlert())
                 .build();
-        for (IngredientInput in : distinctIngredients(request.ingredients())) {
+        for (IngredientInput in : removeDuplicateIngredients(request.ingredients())) {
             medicine.addIngredient(toIngredient(in));
         }
         try {
@@ -141,10 +141,10 @@ public class MedicineServiceImpl implements MedicineService {
         }
         MedicineStock stock = stockRepository.saveAndFlush(MedicineStock.builder().medicine(medicine).quantityOnHand(initialStock).build());
         medicine.setStock(stock);
-        BigDecimal vat = request.vatRate() == null ? DEFAULT_VAT : MedicineInvoiceAmounts.money(request.vatRate());
-        MedicinePrice price = priceBook.openFirstPrice(medicine, MedicineInvoiceAmounts.money(request.salePrice()), vat, "Giá khởi tạo", actor);
+        BigDecimal vat = request.vatRate() == null ? DEFAULT_VAT : MedicineInvoiceAmounts.roundMoney(request.vatRate());
+        MedicinePrice price = priceBook.openFirstPrice(medicine, MedicineInvoiceAmounts.roundMoney(request.salePrice()), vat, "Giá khởi tạo", actor);
         if (initialStock > 0) {
-            log(medicine.getId(), InventoryTransactionType.IMPORT, initialStock, null, "Tồn kho ban đầu khi tạo thuốc", actor);
+            recordInventoryTransaction(medicine.getId(), InventoryTransactionType.IMPORT, initialStock, null, "Tồn kho ban đầu khi tạo thuốc", actor);
         }
         return toResponse(medicine, price);
     }
@@ -154,17 +154,17 @@ public class MedicineServiceImpl implements MedicineService {
     public MedicineResponse update(UUID id, UpdateMedicineRequest request) {
         Medicine medicine = find(id);
         if (request.categoryCode() != null && !request.categoryCode().isBlank()) {
-            medicine.setCategory(activeCategory(request.categoryCode()));
+            medicine.setCategory(requireActiveCategory(request.categoryCode()));
         }
         medicine.setName(request.name().trim());
         medicine.setDosageForm(request.dosageForm().trim());
-        medicine.setStrength(blankToNull(request.strength()));
+        medicine.setStrength(convertBlankToNull(request.strength()));
         medicine.setBaseUnit(request.baseUnit().trim());
         medicine.setPackagingSpec(request.packagingSpec().trim());
-        medicine.setManufacturer(blankToNull(request.manufacturer()));
-        medicine.setCountryOfOrigin(blankToNull(request.countryOfOrigin()));
-        medicine.setRegistrationNumber(blankToNull(request.registrationNumber()));
-        medicine.setStorageConditions(blankToNull(request.storageConditions()));
+        medicine.setManufacturer(convertBlankToNull(request.manufacturer()));
+        medicine.setCountryOfOrigin(convertBlankToNull(request.countryOfOrigin()));
+        medicine.setRegistrationNumber(convertBlankToNull(request.registrationNumber()));
+        medicine.setStorageConditions(convertBlankToNull(request.storageConditions()));
         if (request.requiresPrescription() != null) {
             medicine.setRequiresPrescription(request.requiresPrescription());
         }
@@ -175,7 +175,7 @@ public class MedicineServiceImpl implements MedicineService {
             medicine.setActive(request.active());
         }
         if (request.ingredients() != null) {
-            replaceIngredients(medicine, distinctIngredients(request.ingredients()));
+            replaceIngredients(medicine, removeDuplicateIngredients(request.ingredients()));
         }
         Medicine saved = medicineRepository.saveAndFlush(medicine);
         return toResponse(saved, priceRepository.findEffective(id, clock.instant()).orElse(null));
@@ -184,10 +184,10 @@ public class MedicineServiceImpl implements MedicineService {
     /** Thay danh sách thành phần theo TÊN (sửa dòng cũ, bỏ dòng không còn, thêm dòng mới): xóa rồi thêm lại cùng tên sẽ vi phạm UNIQUE vì INSERT chạy trước DELETE. */
     private void replaceIngredients(Medicine medicine, List<IngredientInput> wanted) {
         Map<String, MedicineIngredient> existing = medicine.getIngredients().stream()
-                .collect(Collectors.toMap(i -> key(i.getIngredientName()), Function.identity(), (a, b) -> a, LinkedHashMap::new));
+                .collect(Collectors.toMap(i -> normalizeIngredientName(i.getIngredientName()), Function.identity(), (a, b) -> a, LinkedHashMap::new));
         Set<String> keep = new HashSet<>();
         for (IngredientInput in : wanted) {
-            String k = key(in.ingredientName());
+            String k = normalizeIngredientName(in.ingredientName());
             keep.add(k);
             MedicineIngredient current = existing.get(k);
             if (current == null) {
@@ -195,17 +195,17 @@ public class MedicineServiceImpl implements MedicineService {
             } else {
                 current.setIngredientName(in.ingredientName().trim());
                 current.setStrengthValue(in.strengthValue());
-                current.setStrengthUnit(blankToNull(in.strengthUnit()));
+                current.setStrengthUnit(convertBlankToNull(in.strengthUnit()));
             }
         }
-        medicine.getIngredients().removeIf(i -> !keep.contains(key(i.getIngredientName())));
+        medicine.getIngredients().removeIf(i -> !keep.contains(normalizeIngredientName(i.getIngredientName())));
     }
 
     // ================================================================== bảng giá
 
     @Override
     @Transactional(readOnly = true)
-    public List<MedicinePriceResponse> prices(UUID id) {
+    public List<MedicinePriceResponse> listPrices(UUID id) {
         find(id);
         Instant now = clock.instant();
         return priceRepository.findByMedicineIdOrderByEffectiveFromDesc(id).stream().map(p -> toPrice(p, now)).toList();
@@ -217,8 +217,8 @@ public class MedicineServiceImpl implements MedicineService {
         Medicine medicine = find(id);
         Instant now = clock.instant();
         Instant effectiveFrom = request.effectiveFrom() == null ? now : request.effectiveFrom();   // MedicinePriceBook cắt về giây (DATETIME)
-        MedicinePrice created = priceBook.changePrice(medicine, MedicineInvoiceAmounts.money(request.salePrice()),
-                MedicineInvoiceAmounts.money(request.vatRate()), effectiveFrom, blankToNull(request.reason()), SecurityUtils.getCurrentUserId());
+        MedicinePrice created = priceBook.changePrice(medicine, MedicineInvoiceAmounts.roundMoney(request.salePrice()),
+                MedicineInvoiceAmounts.roundMoney(request.vatRate()), effectiveFrom, convertBlankToNull(request.reason()), SecurityUtils.getCurrentUserId());
         return toPrice(created, now);
     }
 
@@ -230,8 +230,8 @@ public class MedicineServiceImpl implements MedicineService {
         UUID actor = SecurityUtils.getCurrentUserId();
         Medicine medicine = find(id);
         applyDelta(medicine, request.quantity());
-        log(medicine.getId(), InventoryTransactionType.IMPORT, request.quantity(),
-                request.unitCost() == null ? null : MedicineInvoiceAmounts.money(request.unitCost()), blankToNull(request.notes()), actor);
+        recordInventoryTransaction(medicine.getId(), InventoryTransactionType.IMPORT, request.quantity(),
+                request.unitCost() == null ? null : MedicineInvoiceAmounts.roundMoney(request.unitCost()), convertBlankToNull(request.notes()), actor);
         return toResponse(medicine, priceRepository.findEffective(id, clock.instant()).orElse(null));
     }
 
@@ -244,7 +244,7 @@ public class MedicineServiceImpl implements MedicineService {
         }
         Medicine medicine = find(id);
         applyDelta(medicine, request.delta());
-        log(medicine.getId(), InventoryTransactionType.ADJUSTMENT, request.delta(), null, request.reason().trim(), actor);
+        recordInventoryTransaction(medicine.getId(), InventoryTransactionType.ADJUSTMENT, request.delta(), null, request.reason().trim(), actor);
         if (request.delta() < 0) {
             stockAlerts.publishIfLow(medicine, actor);
         }
@@ -253,7 +253,7 @@ public class MedicineServiceImpl implements MedicineService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<InventoryTransactionResponse> transactions(UUID id, int page, int size) {
+    public PageResponse<InventoryTransactionResponse> listTransactions(UUID id, int page, int size) {
         find(id);
         Page<InventoryTransaction> result = inventoryRepository.findByMedicineIdOrderByIdDesc(id,
                 PageRequest.of(Math.max(page, 0), clampSize(size)));
@@ -265,7 +265,7 @@ public class MedicineServiceImpl implements MedicineService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MedicineCategoryResponse> categories(boolean includeInactive) {
+    public List<MedicineCategoryResponse> listCategories(boolean includeInactive) {
         return (includeInactive && isAdmin() ? categoryRepository.findAllByOrderByNameAsc() : categoryRepository.findByActiveTrueOrderByNameAsc())
                 .stream().map(MedicineServiceImpl::toCategory).toList();
     }
@@ -303,7 +303,7 @@ public class MedicineServiceImpl implements MedicineService {
         return medicineRepository.findWithCategoryAndStockById(id).orElseThrow(() -> new AppException(ErrorCode.MEDICINE_NOT_FOUND));
     }
 
-    private MedicineCategory activeCategory(String code) {
+    private MedicineCategory requireActiveCategory(String code) {
         MedicineCategory category = categoryRepository.findByCode(code.trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT_DATA, "Nhóm thuốc [" + code + "] không tồn tại"));
         if (!category.isActive()) {
@@ -312,7 +312,7 @@ public class MedicineServiceImpl implements MedicineService {
         return category;
     }
 
-    private Map<UUID, MedicinePrice> currentPrices(List<UUID> ids) {
+    private Map<UUID, MedicinePrice> loadCurrentPrices(List<UUID> ids) {
         if (ids.isEmpty()) {
             return Map.of();
         }
@@ -328,7 +328,7 @@ public class MedicineServiceImpl implements MedicineService {
      * âm (thuốc đã được find nên chắc chắn tồn tại).
      */
     private void applyDelta(Medicine medicine, int delta) {
-        if (stockRepository.add(medicine.getId(), delta) == 0) {
+        if (stockRepository.adjustQuantity(medicine.getId(), delta) == 0) {
             throw new AppException(ErrorCode.INVALID_STOCK_ADJUSTMENT,
                     "Điều chỉnh làm tồn kho của thuốc [" + medicine.getName() + "] bị âm");
         }
@@ -336,20 +336,20 @@ public class MedicineServiceImpl implements MedicineService {
     }
 
     /** quantity có dấu (+ nhập / - xuất): bất biến quantity_on_hand = SUM(quantity). */
-    private void log(UUID medicineId, InventoryTransactionType type, int quantity, BigDecimal unitCost, String notes, UUID actor) {
+    private void recordInventoryTransaction(UUID medicineId, InventoryTransactionType type, int quantity, BigDecimal unitCost, String notes, UUID actor) {
         inventoryRepository.save(InventoryTransaction.builder().medicineId(medicineId).transactionType(type)
                 .quantity(quantity).unitCost(unitCost).notes(notes).createdBy(actor).build());
     }
 
     /** Tên hoạt chất không trùng nhau trong một thuốc (UNIQUE medicine_id + ingredient_name); so sánh không phân biệt hoa thường. */
-    private static List<IngredientInput> distinctIngredients(List<IngredientInput> list) {
+    private static List<IngredientInput> removeDuplicateIngredients(List<IngredientInput> list) {
         if (list == null) {
             return List.of();
         }
         Set<String> seen = new HashSet<>();
         List<IngredientInput> result = new ArrayList<>();
         for (IngredientInput in : list) {
-            if (!seen.add(key(in.ingredientName()))) {
+            if (!seen.add(normalizeIngredientName(in.ingredientName()))) {
                 throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Hoạt chất [" + in.ingredientName().trim() + "] bị trùng trong danh sách thành phần");
             }
             result.add(in);
@@ -357,13 +357,13 @@ public class MedicineServiceImpl implements MedicineService {
         return result;
     }
 
-    private static String key(String name) {
+    private static String normalizeIngredientName(String name) {
         return name.trim().toLowerCase(Locale.ROOT);
     }
 
     private static MedicineIngredient toIngredient(IngredientInput in) {
         return MedicineIngredient.builder().ingredientName(in.ingredientName().trim()).strengthValue(in.strengthValue())
-                .strengthUnit(blankToNull(in.strengthUnit())).build();
+                .strengthUnit(convertBlankToNull(in.strengthUnit())).build();
     }
 
     private static MedicineCategoryResponse toCategory(MedicineCategory c) {
@@ -395,7 +395,7 @@ public class MedicineServiceImpl implements MedicineService {
         return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
     }
 
-    private static String blankToNull(String value) {
+    private static String convertBlankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 }

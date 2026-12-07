@@ -93,7 +93,7 @@ public class OutboxRelay {
     /** Xóa dòng đã gửi quá thời gian giữ (03:00 giờ VN mỗi ngày). */
     @Scheduled(cron = "${vetclinic.outbox.cleanup-cron:0 0 3 * * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
-    public int cleanup() {
+    public int deletePublishedEvents() {
         int deleted = repository.deleteByStatusAndPublishedAtBefore(OutboxStatus.PUBLISHED,
                 clock.instant().minus(Duration.ofDays(properties.getRetentionDays())));
         if (deleted > 0) {
@@ -105,7 +105,7 @@ public class OutboxRelay {
     private void send(OutboxEvent event) throws Exception {
         CorrelationData correlation = new CorrelationData(event.getEventId().toString());
         rabbitTemplate.send(EventRouting.EXCHANGE, event.getRoutingKey(), toMessage(event), correlation);
-        if (!publisherConfirmsEnabled()) {
+        if (!isPublisherConfirmsEnabled()) {
             return;   // không bật publisher confirm: gửi không ném lỗi là xem như thành công (cấu hình nên bật "correlated")
         }
         var confirm = correlation.getFuture().get(properties.getConfirmTimeoutMs(), TimeUnit.MILLISECONDS);
@@ -125,7 +125,7 @@ public class OutboxRelay {
         return new Message(event.getPayload().getBytes(StandardCharsets.UTF_8), props);
     }
 
-    private boolean publisherConfirmsEnabled() {
+    private boolean isPublisherConfirmsEnabled() {
         ConnectionFactory factory = rabbitTemplate.getConnectionFactory();
         return factory != null && factory.isPublisherConfirms();
     }

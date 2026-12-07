@@ -12,5 +12,5 @@ public interface PetOwnerProfileRepository extends JpaRepository<PetOwnerProfile
 
     /** Số thứ tự kế tiếp của mã khách hàng KHxxxx. UNIQUE(customer_code) là chốt chặn nếu hai quầy tạo đồng thời. */
     @Query(value = "SELECT COALESCE(MAX(CAST(SUBSTRING(customer_code, 3) AS UNSIGNED)), 0) + 1 FROM pet_owner_profiles", nativeQuery = true)
-    long nextCustomerNumber();
+    long fetchNextCustomerNumber();
 }

@@ -254,10 +254,10 @@ class MedicineInvoiceServiceImplTest {
         when(invoiceRepository.findByPrescriptionId(PRESCRIPTION)).thenReturn(Optional.of(paid));
         when(invoiceRepository.findByPrescriptionId(pid(4))).thenReturn(Optional.empty());
 
-        MedicineInvoiceStatusResponse has = service.statusOfPrescription(PRESCRIPTION);
+        MedicineInvoiceStatusResponse has = service.getStatusByPrescription(PRESCRIPTION);
         assertThat(has.invoiceId()).isEqualTo(INVOICE);
         assertThat(has.status()).isEqualTo(PaymentStatus.PAID);
-        MedicineInvoiceStatusResponse none = service.statusOfPrescription(pid(4));
+        MedicineInvoiceStatusResponse none = service.getStatusByPrescription(pid(4));
         assertThat(none.invoiceId()).isNull();
         assertThat(none.status()).isNull();
     }

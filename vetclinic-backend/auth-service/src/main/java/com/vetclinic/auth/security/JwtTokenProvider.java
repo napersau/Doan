@@ -37,7 +37,7 @@ public class JwtTokenProvider {
                 .subject(String.valueOf(user.getId()))
                 // userId để dạng chuỗi: Gateway đọc claims.get("userId") rồi đưa nguyên vào header
                 .claim(SecurityConstants.CLAIM_USER_ID, String.valueOf(user.getId()))
-                .claim(SecurityConstants.CLAIM_ROLES, UserMapper.rolesOf(user).stream().map(Enum::name).toList())
+                .claim(SecurityConstants.CLAIM_ROLES, UserMapper.extractRoles(user).stream().map(Enum::name).toList())
                 .claim("username", user.getUsername())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(properties.accessTokenTtl())));
@@ -52,7 +52,7 @@ public class JwtTokenProvider {
         return builder.signWith(signingKey, Jwts.SIG.HS256).compact();
     }
 
-    public long accessTokenTtlSeconds() {
+    public long getAccessTokenTtlSeconds() {
         return properties.accessTokenTtl().toSeconds();
     }
 }

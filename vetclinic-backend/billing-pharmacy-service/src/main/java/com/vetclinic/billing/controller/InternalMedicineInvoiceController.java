@@ -24,7 +24,7 @@ public class InternalMedicineInvoiceController {
     private final MedicineInvoiceService invoiceService;
 
     @GetMapping("/status")
-    public ResponseEntity<ApiResponse<MedicineInvoiceStatusResponse>> status(@RequestParam UUID prescriptionId) {
-        return ResponseEntity.ok(ApiResponse.success(invoiceService.statusOfPrescription(prescriptionId)));
+    public ResponseEntity<ApiResponse<MedicineInvoiceStatusResponse>> getStatus(@RequestParam UUID prescriptionId) {
+        return ResponseEntity.ok(ApiResponse.success(invoiceService.getStatusByPrescription(prescriptionId)));
     }
 }

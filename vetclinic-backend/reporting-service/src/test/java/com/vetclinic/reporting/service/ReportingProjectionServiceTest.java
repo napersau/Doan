@@ -262,7 +262,7 @@ class ReportingProjectionServiceTest {
     void refundWritesNegativeCopyOfSaleOnRefundDate() {
         UUID invoiceId = UUID.randomUUID();
         UUID itemId = UUID.randomUUID();
-        when(revenueFacts.findBySourceInvoiceIdAndRevenueTypeAndEntryType(invoiceId, RevenueType.SERVICE, RevenueEntryType.SALE)).thenReturn(List.of(sale(invoiceId, itemId)));
+        when(revenueFacts.findInvoiceEntries(invoiceId, RevenueType.SERVICE, RevenueEntryType.SALE)).thenReturn(List.of(sale(invoiceId, itemId)));
 
         service.onServiceInvoiceRefunded(refund(invoiceId));
 
@@ -283,7 +283,7 @@ class ReportingProjectionServiceTest {
     @Test
     void refundWithoutSaleRowThrowsSoRabbitRetries() {
         UUID invoiceId = UUID.randomUUID();
-        when(revenueFacts.findBySourceInvoiceIdAndRevenueTypeAndEntryType(invoiceId, RevenueType.SERVICE, RevenueEntryType.SALE)).thenReturn(List.of());
+        when(revenueFacts.findInvoiceEntries(invoiceId, RevenueType.SERVICE, RevenueEntryType.SALE)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.onServiceInvoiceRefunded(refund(invoiceId))).isInstanceOf(IllegalStateException.class);
     }
@@ -292,7 +292,7 @@ class ReportingProjectionServiceTest {
     void refundAlreadyRecordedIsSkipped() {
         UUID invoiceId = UUID.randomUUID();
         UUID itemId = UUID.randomUUID();
-        when(revenueFacts.findBySourceInvoiceIdAndRevenueTypeAndEntryType(invoiceId, RevenueType.SERVICE, RevenueEntryType.SALE)).thenReturn(List.of(sale(invoiceId, itemId)));
+        when(revenueFacts.findInvoiceEntries(invoiceId, RevenueType.SERVICE, RevenueEntryType.SALE)).thenReturn(List.of(sale(invoiceId, itemId)));
         when(revenueFacts.existsBySourceInvoiceIdAndItemIdAndEntryType(invoiceId, itemId, RevenueEntryType.REFUND)).thenReturn(true);
 
         service.onServiceInvoiceRefunded(refund(invoiceId));

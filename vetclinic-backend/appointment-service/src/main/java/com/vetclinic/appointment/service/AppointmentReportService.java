@@ -28,7 +28,7 @@ public class AppointmentReportService {
 
     /** FR-70: thống kê lịch hẹn có ngày hẹn trong [fromDate, toDate] (mặc định 30 ngày gần nhất, tối đa 366 ngày). */
     @Transactional(readOnly = true)
-    public AppointmentReportResponse summary(LocalDate fromDate, LocalDate toDate) {
+    public AppointmentReportResponse getSummary(LocalDate fromDate, LocalDate toDate) {
         LocalDate to = toDate != null ? toDate : LocalDate.now(clock);
         LocalDate from = fromDate != null ? fromDate : to.minusDays(DEFAULT_DAYS - 1L);
         if (from.isAfter(to)) {
@@ -55,10 +55,10 @@ public class AppointmentReportService {
         long noShow = byStatus.get("NO_SHOW");
         long outcomes = noShow + byStatus.get("CHECKED_IN");
         return new AppointmentReportResponse(from, to, total, byStatus, byChannel,
-                ratio(noShow, outcomes), ratio(byStatus.get("CANCELLED"), total));
+                calculateRatio(noShow, outcomes), calculateRatio(byStatus.get("CANCELLED"), total));
     }
 
-    private static double ratio(long part, long whole) {
+    private static double calculateRatio(long part, long whole) {
         return whole == 0 ? 0.0 : Math.round(part * 10000.0 / whole) / 10000.0;
     }
 }

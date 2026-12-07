@@ -11,7 +11,7 @@ public final class TokenHasher {
     private TokenHasher() {
     }
 
-    public static String sha256Hex(String token) {
+    public static String hashSha256(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

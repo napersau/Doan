@@ -20,22 +20,22 @@ public interface ParaclinicService {
      * mỗi phiếu bung ra các dịch vụ của nó. Dịch vụ chưa nộp tiền không có phiếu nên không xuất hiện. Gọi số và "Bắt đầu" thao tác
      * trên phiếu ({@link QueueTicketService}).
      */
-    List<QueueItemResponse> queue(QueueType queueType);
+    List<QueueItemResponse> getQueue(QueueType queueType);
 
     /** Phòng Lab: ghi nhận đã lấy mẫu (action SAMPLE_COLLECTED, trạng thái vẫn IN_PROGRESS) để bên CĐHA thấy huy hiệu liên phòng. */
-    ServiceDetailResponse sampleCollected(UUID detailId);
+    ServiceDetailResponse markSampleCollected(UUID detailId);
 
     /**
      * Form nhập kết quả xét nghiệm của một chỉ định: các chỉ số thuộc dịch vụ đó (dịch vụ chưa cấu hình thì mọi chỉ số),
      * kèm khoảng tham chiếu CỦA LOÀI thú cưng trong đợt khám.
      */
-    List<LabTestItemResponse> labForm(UUID detailId);
+    List<LabTestItemResponse> getLabForm(UUID detailId);
 
     /**
      * FR-30: Bác sĩ bấm "Đã thực hiện" cho dịch vụ tại phòng (PENDING -> COMPLETED; ghi lịch sử START_PROCESSING rồi COMPLETED).
      * Chỉ Bác sĩ được gán, khi ca đang khám (IN_PROGRESS) và chưa khóa.
      */
-    ServiceDetailResponse perform(UUID detailId);
+    ServiceDetailResponse completeInRoomService(UUID detailId);
 
     /**
      * EX-08 (17/11/2026): hủy một dịch vụ. Hóa đơn chưa thu -> CANCELLED; đã thu và {@code reasonType = CLINIC} (phòng khám không
@@ -45,7 +45,7 @@ public interface ParaclinicService {
     ServiceDetailResponse cancel(UUID detailId, String reason, String reasonType);
 
     /** GET /lab-results/{detailId}: kết quả đã nhập của một chỉ định xét nghiệm, kèm nhãn đánh giá theo khoảng đã snapshot. */
-    List<LabResultResponse> labResults(UUID detailId);
+    List<LabResultResponse> getLabResults(UUID detailId);
 
     /**
      * UC-25: nhập chỉ số xét nghiệm, tự đối chiếu khoảng tham chiếu theo loài và snapshot lại (BR-23, BR-24). Dịch vụ đã cấu hình
@@ -61,5 +61,5 @@ public interface ParaclinicService {
      * Xin URL ký tạm của một tệp ảnh CĐHA (Quy chuẩn 7.5): kiểm quyền một lần ở đây (chủ nuôi chỉ xin được ảnh của thú cưng mình), URL có
      * hạn 1 giờ. Tệp được phục vụ ở {@code GET /files/**} chỉ bằng chữ ký.
      */
-    FileUrlSigner.SignedUrl attachmentUrl(UUID attachmentId);
+    FileUrlSigner.SignedUrl getAttachmentUrl(UUID attachmentId);
 }

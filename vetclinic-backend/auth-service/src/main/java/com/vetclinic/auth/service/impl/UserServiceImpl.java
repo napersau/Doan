@@ -50,7 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.vetclinic.auth.service.AccountRules.blankToNull;
+import static com.vetclinic.auth.service.AccountRules.convertBlankToNull;
 import static com.vetclinic.auth.service.AccountRules.hasText;
 import static com.vetclinic.auth.service.AccountRules.requireEncodablePassword;
 
@@ -84,7 +84,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserResponse updateMe(UpdateProfileRequest request) {
+    public UserResponse updateMyProfile(UpdateProfileRequest request) {
         User user = findCurrentUser();
         AccountRules.assertUsable(user);
         applyProfile(user, new UpdateUserProfileRequest(request.fullName(), request.phoneNumber(), request.email(),
@@ -124,7 +124,7 @@ public class UserServiceImpl implements UserService {
             throw new AppException(ErrorCode.INVALID_INPUT_DATA,
                     "Chỉ tạo được tài khoản khách hàng ở đây; tài khoản nhân sự tạo qua POST /api/v1/staff");
         }
-        currentRole();   // phải đăng nhập (đã chặn vai trò ở @PreAuthorize)
+        getCurrentRole();   // phải đăng nhập (đã chặn vai trò ở @PreAuthorize)
         log.info("Tạo tài khoản khách hàng bởi userId={}", SecurityUtils.getCurrentUserId());
         return userMapper.toResponse(persistNewOwner(request, RegisteredChannel.AT_CLINIC));
     }
@@ -144,7 +144,7 @@ public class UserServiceImpl implements UserService {
 
         String phone = request.phoneNumber().trim();
         String username = hasText(request.username()) ? request.username().trim() : phone;
-        String email = blankToNull(request.email());
+        String email = convertBlankToNull(request.email());
         // Kiểm tra SĐT trước: khi tên đăng nhập mặc định là SĐT thì "trùng SĐT" là thông báo đúng với người dùng
         if (userProfileRepository.existsByPhoneNumber(phone)) {
             throw new AppException(ErrorCode.PHONE_NUMBER_ALREADY_EXISTS);
@@ -171,11 +171,11 @@ public class UserServiceImpl implements UserService {
                 .fullName(request.fullName().trim())
                 .phoneNumber(phone)
                 .email(email)
-                .address(blankToNull(request.address()))
+                .address(convertBlankToNull(request.address()))
                 .build());
         user.setPetOwnerProfile(PetOwnerProfile.builder()
                 .user(user)
-                .customerCode(String.format("KH%04d", petOwnerProfileRepository.nextCustomerNumber()))
+                .customerCode(String.format("KH%04d", petOwnerProfileRepository.fetchNextCustomerNumber()))
                 .registeredChannel(channel)
                 .build());
         return saveAndFlush(user);
@@ -209,7 +209,7 @@ public class UserServiceImpl implements UserService {
         boolean admin = actsAsAdmin();
         User user = findById(id);
         // Lễ tân chỉ sửa hồ sơ khách hàng tại quầy, không đụng tới hồ sơ nhân sự
-        if (!admin && !UserMapper.rolesOf(user).equals(List.of(RoleCode.PET_OWNER))) {
+        if (!admin && !UserMapper.extractRoles(user).equals(List.of(RoleCode.PET_OWNER))) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
         applyProfile(user, request);
@@ -223,7 +223,7 @@ public class UserServiceImpl implements UserService {
             throw new AppException(ErrorCode.CANNOT_MODIFY_OWN_ACCOUNT);
         }
         User user = findById(id);
-        List<RoleCode> oldRoles = UserMapper.rolesOf(user);
+        List<RoleCode> oldRoles = UserMapper.extractRoles(user);
         Set<RoleCode> newRoles = EnumSet.noneOf(RoleCode.class);
         newRoles.addAll(roleCodes);
         if (oldRoles.contains(RoleCode.PET_OWNER) || newRoles.contains(RoleCode.PET_OWNER)) {
@@ -250,7 +250,7 @@ public class UserServiceImpl implements UserService {
         RoleCode newPrimary = newRoles.stream().min(Comparator.naturalOrder()).orElseThrow();
         if (oldPrimary != newPrimary) {   // vai trò chính đổi thì chức danh / bộ phận đi theo
             staff.setPositionTitle(roles.stream().filter(r -> r.getCode() == newPrimary).findFirst().orElseThrow().getName());
-            staff.setDepartment(AccountRules.departmentOf(newPrimary));
+            staff.setDepartment(AccountRules.resolveDepartment(newPrimary));
         }
         boolean roomCleared = false;
         if (newRoles.stream().noneMatch(AccountRules.ROOM_ROLES::contains) && staff.getRoomNumber() != null) {
@@ -259,7 +259,7 @@ public class UserServiceImpl implements UserService {
         }
         saveAndFlush(user);
         if (roomCleared) {
-            events.profileUpdated(user);
+            events.publishProfileUpdated(user);
         }
         // Access Token cũ vẫn mang vai trò cũ tối đa 30 phút; Refresh Token bị thu hồi nên phiên kế tiếp phải đăng nhập lại
         refreshTokenRepository.revokeAllUserTokens(user.getId());
@@ -277,7 +277,7 @@ public class UserServiceImpl implements UserService {
         requireEncodablePassword(newPassword);
         User user = findById(id);
         // Lễ tân chỉ đặt lại mật khẩu cho chủ nuôi tại quầy, không đụng tới tài khoản nhân sự
-        if (!admin && !UserMapper.rolesOf(user).equals(List.of(RoleCode.PET_OWNER))) {
+        if (!admin && !UserMapper.extractRoles(user).equals(List.of(RoleCode.PET_OWNER))) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
@@ -323,7 +323,7 @@ public class UserServiceImpl implements UserService {
             // flushAutomatically ghi trạng thái mới trước; Access Token còn lại tự hết hạn trong tối đa 30 phút
             refreshTokenRepository.revokeAllUserTokens(user.getId());
         }
-        events.statusChanged(user, from, to);
+        events.publishStatusChanged(user, from, to);
         log.info("Đổi trạng thái tài khoản userId={}: {} -> {} bởi userId={}", id, from, to, SecurityUtils.getCurrentUserId());
         return userMapper.toResponse(user);
     }
@@ -384,13 +384,13 @@ public class UserServiceImpl implements UserService {
         return findById(SecurityUtils.getCurrentUserId());
     }
 
-    private RoleCode currentRole() {
+    private RoleCode getCurrentRole() {
         return SecurityUtils.getCurrentRole().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
     }
 
     /** Có vai trò nào đó (nếu không đăng nhập thì ném UNAUTHORIZED) và vai trò đó có ADMIN hay không. */
     private boolean actsAsAdmin() {
-        currentRole();
+        getCurrentRole();
         return SecurityUtils.hasRole(RoleCode.ADMIN);
     }
 
@@ -400,7 +400,7 @@ public class UserServiceImpl implements UserService {
      */
     private void applyProfile(User user, UpdateUserProfileRequest request) {
         UserProfile profile = user.getProfile();
-        String before = signature(profile);
+        String before = buildProfileSignature(profile);
         if (request.fullName() != null) {
             if (request.fullName().isBlank()) {
                 throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Họ tên không được để trống");
@@ -417,7 +417,7 @@ public class UserServiceImpl implements UserService {
             }
         }
         if (request.email() != null) {
-            String newEmail = blankToNull(request.email());
+            String newEmail = convertBlankToNull(request.email());
             if (newEmail != null && !newEmail.equalsIgnoreCase(profile.getEmail())
                     && userProfileRepository.existsByEmailIgnoreCaseAndUserIdNot(newEmail, user.getId())) {
                 throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Email đã được sử dụng cho tài khoản khác");
@@ -425,7 +425,7 @@ public class UserServiceImpl implements UserService {
             profile.setEmail(newEmail);
         }
         if (request.address() != null) {
-            profile.setAddress(blankToNull(request.address()));
+            profile.setAddress(convertBlankToNull(request.address()));
         }
         if (request.gender() != null) {
             profile.setGender(Gender.parse(request.gender()));
@@ -434,13 +434,13 @@ public class UserServiceImpl implements UserService {
             profile.setDateOfBirth(request.dateOfBirth());
         }
         saveAndFlush(user);
-        if (!Objects.equals(before, signature(profile))) {
-            events.profileUpdated(user);
+        if (!Objects.equals(before, buildProfileSignature(profile))) {
+            events.publishProfileUpdated(user);
         }
     }
 
     /** Phần của hồ sơ mà các service khác sao chép (snapshot); khác nhau thì phải báo bằng sự kiện. */
-    private static String signature(UserProfile profile) {
+    private static String buildProfileSignature(UserProfile profile) {
         return profile.getFullName() + "|" + profile.getPhoneNumber() + "|" + profile.getEmail();
     }
 

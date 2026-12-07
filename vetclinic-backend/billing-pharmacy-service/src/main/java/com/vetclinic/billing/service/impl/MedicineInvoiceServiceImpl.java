@@ -111,7 +111,7 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
             return;
         }
         MedicineInvoice invoice = MedicineInvoice.builder()
-                .invoiceCode(String.format("MINV-%d-%s", LocalDate.now(clock).getYear(), Codes.randomSuffix(6)))
+                .invoiceCode(String.format("MINV-%d-%s", LocalDate.now(clock).getYear(), Codes.generateRandomSuffix(6)))
                 .prescriptionId(event.prescriptionId())
                 .visitId(event.visitId())
                 .customerNameSnapshot(event.customerName())
@@ -120,7 +120,7 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
                 .doctorNameSnapshot(event.doctorName())
                 .build();
         for (PrescriptionCreatedEvent.Item item : event.items()) {
-            invoice.addItem(draftLine(item));
+            invoice.addItem(buildDraftLine(item));
         }
         invoiceRepository.saveAndFlush(invoice);   // UNIQUE(prescription_id): hai sự kiện trùng đồng thời thì một bên vi phạm và được thử lại / bỏ qua
     }
@@ -140,20 +140,20 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
             keep.add(item.medicineId());
             Optional<MedicineInvoiceItem> line = invoice.findItemByMedicineId(item.medicineId());
             if (line.isPresent()) {
-                MedicinePrice price = priceBook.current(item.medicineId());
+                MedicinePrice price = priceBook.getCurrentPrice(item.medicineId());
                 line.get().setPrescribedQuantity(item.quantity());
                 line.get().setQuantity(item.quantity());
                 line.get().setUnitPrice(price.getSalePrice());
                 line.get().setVatRate(price.getVatRate());
             } else {
-                invoice.addItem(draftLine(item));
+                invoice.addItem(buildDraftLine(item));
             }
         }
         invoice.getItems().removeIf(i -> !keep.contains(i.getMedicine().getId()));
     }
 
-    private MedicineInvoiceItem draftLine(PrescriptionCreatedEvent.Item item) {
-        MedicinePrice price = priceBook.current(item.medicineId());   // PHARM_1412 nếu thuốc chưa có giá hiện hành
+    private MedicineInvoiceItem buildDraftLine(PrescriptionCreatedEvent.Item item) {
+        MedicinePrice price = priceBook.getCurrentPrice(item.medicineId());   // PHARM_1412 nếu thuốc chưa có giá hiện hành
         return MedicineInvoiceItem.builder()
                 .medicine(medicineRepository.getReferenceById(item.medicineId()))
                 .prescribedQuantity(item.quantity())
@@ -178,7 +178,7 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
 
     @Override
     @Transactional(readOnly = true)
-    public MedicineInvoiceStatusResponse statusOfPrescription(UUID prescriptionId) {
+    public MedicineInvoiceStatusResponse getStatusByPrescription(UUID prescriptionId) {
         return invoiceRepository.findByPrescriptionId(prescriptionId)
                 .map(i -> new MedicineInvoiceStatusResponse(prescriptionId, i.getId(), i.getPaymentStatus()))
                 .orElse(new MedicineInvoiceStatusResponse(prescriptionId, null, null));
@@ -188,10 +188,10 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
 
     @Override
     public MedicineInvoiceResponse updateItems(UUID id, MedicineInvoiceRequest request) {
-        return tx.execute(s -> doUpdateItems(id, request));
+        return tx.execute(s -> updateItemsInTransaction(id, request));
     }
 
-    private MedicineInvoiceResponse doUpdateItems(UUID id, MedicineInvoiceRequest request) {
+    private MedicineInvoiceResponse updateItemsInTransaction(UUID id, MedicineInvoiceRequest request) {
         MedicineInvoice invoice = invoiceRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new AppException(ErrorCode.INVOICE_NOT_FOUND));
         assertPending(invoice);
@@ -217,7 +217,7 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
                     "Hóa đơn phải còn ít nhất một dòng thuốc; nếu khách mua ngoài hãy hủy hóa đơn");
         }
         BigDecimal discount = request.discountAmount() == null ? invoice.getDiscountAmount()
-                : MedicineInvoiceAmounts.money(request.discountAmount());
+                : MedicineInvoiceAmounts.roundMoney(request.discountAmount());
         assertDiscountWithinInvoice(discount, invoice.getItems());   // kiểm tra lại cả khi chỉ đổi số lượng (EX-14)
         invoice.setDiscountAmount(discount);
         return assembler.toResponse(invoiceRepository.saveAndFlush(invoice));
@@ -239,10 +239,10 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
     @Override
     public MedicineInvoiceResponse confirmPayment(UUID id) {
         UUID cashierId = SecurityUtils.getCurrentUserId();
-        return tx.execute(s -> doConfirmPayment(id, cashierId));
+        return tx.execute(s -> confirmPaymentInTransaction(id, cashierId));
     }
 
-    private MedicineInvoiceResponse doConfirmPayment(UUID id, UUID cashierId) {
+    private MedicineInvoiceResponse confirmPaymentInTransaction(UUID id, UUID cashierId) {
         // Khóa dòng hóa đơn: hai thu ngân bấm cùng lúc thì người sau chờ, rồi thấy PAID -> BILL_1403 (EX-16); @Version là lớp bảo vệ thứ hai
         MedicineInvoice invoice = invoiceRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new AppException(ErrorCode.INVOICE_NOT_FOUND));
@@ -250,7 +250,7 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
 
         // EX-20: giá được làm mới theo bảng giá hiện hành ngay lúc thu (nháp có thể đã tạo từ lâu); kiểm tra lại giảm giá với giá mới
         for (MedicineInvoiceItem line : invoice.getItems()) {
-            MedicinePrice price = priceBook.current(line.getMedicine().getId());
+            MedicinePrice price = priceBook.getCurrentPrice(line.getMedicine().getId());
             line.setUnitPrice(price.getSalePrice());
             line.setVatRate(price.getVatRate());
         }
@@ -288,7 +288,7 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
         // Transactional Outbox: ghi cùng giao dịch trừ kho + thu tiền; OutboxRelay gửi sang RabbitMQ sau khi commit
         outboxWriter.write(AGGREGATE_INVOICE, saved.getId(), new MedicineInvoicePaidEvent(UuidV7.generate(clock), clock.instant(), cashierId,
                 saved.getId(), saved.getInvoiceCode(), saved.getPrescriptionId(), saved.getVisitId(),
-                MedicineInvoiceAmounts.payable(saved.getItems(), saved.getDiscountAmount()), saved.getDiscountAmount(), saved.getPaidAt(),
+                MedicineInvoiceAmounts.calculatePayable(saved.getItems(), saved.getDiscountAmount()), saved.getDiscountAmount(), saved.getPaidAt(),
                 saved.getItems().stream().map(i -> new MedicineInvoicePaidEvent.Line(i.getMedicine().getId(), i.getMedicine().getCode(),
                         i.getMedicine().getName(), i.getMedicine().getCategory().getCode(), i.getMedicine().getCategory().getName(),
                         i.getQuantity(), i.getUnitPrice(), i.getVatRate())).toList()));
@@ -321,7 +321,7 @@ public class MedicineInvoiceServiceImpl implements MedicineInvoiceService {
 
     /** Giảm giá không được vượt tổng tiền thuốc của chính hóa đơn này (BILL_1402, EX-14). */
     private static void assertDiscountWithinInvoice(BigDecimal discount, List<MedicineInvoiceItem> items) {
-        if (discount.compareTo(MedicineInvoiceAmounts.gross(items)) > 0) {
+        if (discount.compareTo(MedicineInvoiceAmounts.calculateGross(items)) > 0) {
             throw new AppException(ErrorCode.DISCOUNT_EXCEEDS_INVOICE_AMOUNT);
         }
     }

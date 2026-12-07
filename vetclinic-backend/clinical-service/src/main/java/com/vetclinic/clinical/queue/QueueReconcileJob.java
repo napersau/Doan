@@ -31,8 +31,8 @@ public class QueueReconcileJob {
     @Scheduled(fixedDelayString = "${vetclinic.queue.reconcile-delay-ms:60000}", initialDelayString = "${vetclinic.queue.reconcile-initial-delay-ms:60000}")
     public void reconcile() {
         try {
-            QueueRebuildService.Result result = rebuild.rebuild(rebuild.metaPresent() ? minAge : Duration.ZERO);
-            if (result.total() > 0) {
+            QueueRebuildService.Result result = rebuild.rebuild(rebuild.isMetaPresent() ? minAge : Duration.ZERO);
+            if (result.countTotal() > 0) {
                 log.warn("Đối soát hàng đợi: đã bổ sung {} phiếu Bác sĩ, {} phiếu phòng còn thiếu trên Redis", result.doctorTickets(), result.roomTickets());
             }
         } catch (RuntimeException e) {

@@ -11,5 +11,5 @@ public interface MedicalHistoryService {
      * Timeline các đợt khám, mới nhất trước. Nhân sự y tế và lễ tân thấy mọi đợt khám; chủ nuôi chỉ thấy thú cưng của
      * mình và chỉ các đợt đã hoàn tất (COMPLETED); thú cưng của người khác trả PET_NOT_FOUND.
      */
-    PageResponse<MedicalHistoryEntry> history(UUID petId, int page, int size);
+    PageResponse<MedicalHistoryEntry> getHistory(UUID petId, int page, int size);
 }

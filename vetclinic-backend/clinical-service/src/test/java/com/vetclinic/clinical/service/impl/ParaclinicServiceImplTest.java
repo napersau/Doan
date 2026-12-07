@@ -187,11 +187,11 @@ class ParaclinicServiceImplTest {
         var lab = QueueType.LABORATORY;
         var waiting = TicketStatus.WAITING;
         // Phiếu CHỜ từ Sorted Set của Redis; phiếu ĐANG PHỤC VỤ (đã rời Sorted Set) tìm qua dịch vụ đang thực hiện của phòng; gộp rồi sắp priority DESC, giờ phát
-        when(redis.waitingViews(TODAY, lab, null)).thenReturn(List.of(
+        when(redis.findWaitingTickets(TODAY, lab, null)).thenReturn(List.of(
                 ticket(71L, lab, 11L, 2, 2, waiting, 2L),
                 ticket(72L, lab, 12L, 3, 0, waiting, 3L, 4L)));
         when(detailRepository.findInProgressByQueueType("LABORATORY")).thenReturn(List.of(d1));
-        when(ticketIssuer.openTicketsOf(lid(10L))).thenReturn(List.of(ticket(70L, lab, 10L, 1, 0, TicketStatus.IN_SERVICE, 1L)));
+        when(ticketIssuer.findOpenTickets(lid(10L))).thenReturn(List.of(ticket(70L, lab, 10L, 1, 0, TicketStatus.IN_SERVICE, 1L)));
         when(detailRepository.findAllById(anyCollection())).thenReturn(List.of(d1, d2, d3, d4));
         when(visitRepository.findWithPetByIdIn(anyCollection())).thenReturn(List.of(normal, emergency, other));
         when(detailRepository.findByVisitIdInOrderByIdAsc(anyCollection())).thenReturn(List.of(d1, d2, d3, d4));
@@ -200,7 +200,7 @@ class ParaclinicServiceImplTest {
                 history(1L, "ORDERED"), history(2L, "ORDERED"), history(3L, "ORDERED"), history(1L, "START_PROCESSING"),
                 history(1L, "SAMPLE_COLLECTED")));
 
-        List<QueueItemResponse> queue = service.queue(QueueType.LABORATORY);
+        List<QueueItemResponse> queue = service.getQueue(QueueType.LABORATORY);
 
         assertThat(queue).extracting(QueueItemResponse::serviceDetailId).containsExactly(lid(2L), lid(1L), lid(3L));
         assertThat(queue).extracting(QueueItemResponse::ticketNo).containsExactly(2, 1, 3);
@@ -213,8 +213,8 @@ class ParaclinicServiceImplTest {
 
     @Test
     void queue_isEmptyWhenNoTicketHasBeenIssued_unpaidServicesNeverShowUp() {
-        when(redis.waitingViews(TODAY, QueueType.IMAGING, null)).thenReturn(List.of());
-        assertThat(service.queue(QueueType.IMAGING)).isEmpty();
+        when(redis.findWaitingTickets(TODAY, QueueType.IMAGING, null)).thenReturn(List.of());
+        assertThat(service.getQueue(QueueType.IMAGING)).isEmpty();
         verify(detailRepository, never()).findAllById(anyCollection());
     }
 
@@ -235,7 +235,7 @@ class ParaclinicServiceImplTest {
         VisitServiceDetail lab2 = detail(5L, 11L, CBC, ServiceDetailStatus.IN_PROGRESS);
         var img = QueueType.IMAGING;
         var waiting = TicketStatus.WAITING;
-        when(redis.waitingViews(TODAY, img, null)).thenReturn(List.of(
+        when(redis.findWaitingTickets(TODAY, img, null)).thenReturn(List.of(
                 ticket(80L, img, 10L, 1, 0, waiting, 1L), ticket(81L, img, 11L, 2, 0, waiting, 2L), ticket(82L, img, 12L, 3, 0, waiting, 3L)));
         when(detailRepository.findAllById(anyCollection())).thenReturn(List.of(img1, img2, img3));
         when(visitRepository.findWithPetByIdIn(anyCollection())).thenReturn(List.of(sampling, collected, noLab));
@@ -243,7 +243,7 @@ class ParaclinicServiceImplTest {
         when(detailHistoryRepository.findByVisitServiceDetailIdInOrderByIdAsc(anyCollection())).thenReturn(List.of(
                 history(4L, "START_PROCESSING"), history(5L, "START_PROCESSING"), history(5L, "SAMPLE_COLLECTED")));
 
-        List<QueueItemResponse> queue = service.queue(QueueType.IMAGING);
+        List<QueueItemResponse> queue = service.getQueue(QueueType.IMAGING);
 
         assertThat(queue).extracting(QueueItemResponse::labStatus).containsExactly("SAMPLING", "SAMPLE_COLLECTED", null);
         assertThat(queue).extracting(QueueItemResponse::stage).containsOnlyNulls();   // stage chỉ dành cho phòng Lab
@@ -251,7 +251,7 @@ class ParaclinicServiceImplTest {
 
     @Test
     void queue_ofANonParaclinicalCategory_isRejected() {
-        assertError(ErrorCode.INVALID_INPUT_DATA, () -> service.queue(QueueType.DOCTOR));
+        assertError(ErrorCode.INVALID_INPUT_DATA, () -> service.getQueue(QueueType.DOCTOR));
     }
 
     // ================================================================== lấy mẫu (phòng Lab)
@@ -265,7 +265,7 @@ class ParaclinicServiceImplTest {
         when(detailHistoryRepository.findByVisitServiceDetailIdInOrderByIdAsc(List.of(lid(1L))))
                 .thenReturn(List.of(history(1L, "ORDERED"), history(1L, "START_PROCESSING")));
 
-        service.sampleCollected(lid(1L));
+        service.markSampleCollected(lid(1L));
 
         assertThat(d.getStatus()).isEqualTo(ServiceDetailStatus.IN_PROGRESS);
         ArgumentCaptor<VisitServiceDetailHistory> audit = ArgumentCaptor.forClass(VisitServiceDetailHistory.class);
@@ -279,20 +279,20 @@ class ParaclinicServiceImplTest {
     void sampleCollected_refusedForTheWrongRoleKindStateOrWhenAlreadyCollected() {
         loginAs(IMAGING_TECH, RoleCode.IMAGING_TECHNICIAN);
         stubLocks(detail(1L, 100L, CBC, ServiceDetailStatus.IN_PROGRESS), VisitStatus.WAITING_RESULTS);
-        assertError(ErrorCode.ACCESS_DENIED, () -> service.sampleCollected(lid(1L)));
+        assertError(ErrorCode.ACCESS_DENIED, () -> service.markSampleCollected(lid(1L)));
 
         loginAs(LAB_TECH, RoleCode.LAB_TECHNICIAN);
         // Chưa vào phòng (PENDING)
         stubLocks(detail(2L, 101L, CBC, ServiceDetailStatus.PENDING), VisitStatus.WAITING_RESULTS);
-        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.sampleCollected(lid(2L)));
+        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.markSampleCollected(lid(2L)));
         // Ca không còn chờ kết quả
         stubLocks(detail(3L, 102L, CBC, ServiceDetailStatus.IN_PROGRESS), VisitStatus.WAITING_PAYMENT);
-        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.sampleCollected(lid(3L)));
+        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.markSampleCollected(lid(3L)));
         // Đã lấy mẫu rồi
         stubLocks(detail(4L, 103L, CBC, ServiceDetailStatus.IN_PROGRESS), VisitStatus.WAITING_RESULTS);
         when(detailHistoryRepository.findByVisitServiceDetailIdInOrderByIdAsc(List.of(lid(4L))))
                 .thenReturn(List.of(history(4L, "START_PROCESSING"), history(4L, "SAMPLE_COLLECTED")));
-        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.sampleCollected(lid(4L)));
+        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.markSampleCollected(lid(4L)));
         verify(detailHistoryRepository, never()).save(any());
     }
 
@@ -306,7 +306,7 @@ class ParaclinicServiceImplTest {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
         VisitServiceDetail d = stubLocks(detail(1L, 100L, DEWORM, ServiceDetailStatus.PENDING), VisitStatus.IN_PROGRESS);
 
-        ServiceDetailResponse response = service.perform(lid(1L));
+        ServiceDetailResponse response = service.completeInRoomService(lid(1L));
 
         assertThat(response.status()).isEqualTo(ServiceDetailStatus.COMPLETED);
         assertThat(d.getStatus()).isEqualTo(ServiceDetailStatus.COMPLETED);
@@ -320,22 +320,22 @@ class ParaclinicServiceImplTest {
         // Kỹ thuật viên không ghi nhận dịch vụ tại phòng
         loginAs(LAB_TECH, RoleCode.LAB_TECHNICIAN);
         stubLocks(detail(1L, 100L, DEWORM, ServiceDetailStatus.PENDING), VisitStatus.IN_PROGRESS);
-        assertError(ErrorCode.ACCESS_DENIED, () -> service.perform(lid(1L)));
+        assertError(ErrorCode.ACCESS_DENIED, () -> service.completeInRoomService(lid(1L)));
 
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
         // Chỉ định cận lâm sàng không "Đã thực hiện" kiểu này
         stubLocks(detail(2L, 101L, CBC, ServiceDetailStatus.PENDING), VisitStatus.IN_PROGRESS);
-        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.perform(lid(2L)));
+        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.completeInRoomService(lid(2L)));
         // Ca đã khóa
         stubLocks(detail(3L, 102L, DEWORM, ServiceDetailStatus.PENDING), VisitStatus.WAITING_PAYMENT);
-        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.perform(lid(3L)));
+        assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.completeInRoomService(lid(3L)));
         // Đã hoàn tất rồi
         stubLocks(detail(4L, 103L, DEWORM, ServiceDetailStatus.COMPLETED), VisitStatus.IN_PROGRESS);
-        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.perform(lid(4L)));
+        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.completeInRoomService(lid(4L)));
         // Bác sĩ khác không phải Bác sĩ được gán
         loginAs(TestData.OTHER_DOCTOR, RoleCode.VETERINARIAN);
         stubLocks(detail(5L, 104L, DEWORM, ServiceDetailStatus.PENDING), VisitStatus.IN_PROGRESS);
-        assertError(ErrorCode.NOT_ASSIGNED_DOCTOR, () -> service.perform(lid(5L)));
+        assertError(ErrorCode.NOT_ASSIGNED_DOCTOR, () -> service.completeInRoomService(lid(5L)));
     }
 
     @Test
@@ -443,13 +443,13 @@ class ParaclinicServiceImplTest {
                 .performedBy(LAB_TECH).build();
         when(labResultRepository.findByVisitServiceDetailIdInOrderByIdAsc(List.of(lid(1L)))).thenReturn(List.of(saved));
 
-        var results = service.labResults(lid(1L));
+        var results = service.getLabResults(lid(1L));
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).evaluation()).isEqualTo(LabEvaluation.HIGH);
         when(detailRepository.findById(lid(2L))).thenReturn(Optional.of(detail(2L, 100L, ULTRASOUND, ServiceDetailStatus.COMPLETED)));
-        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.labResults(lid(2L)));
-        assertError(ErrorCode.SERVICE_DETAIL_NOT_FOUND, () -> service.labResults(lid(99L)));
+        assertError(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, () -> service.getLabResults(lid(2L)));
+        assertError(ErrorCode.SERVICE_DETAIL_NOT_FOUND, () -> service.getLabResults(lid(99L)));
     }
 
     @Test
@@ -741,21 +741,21 @@ class ParaclinicServiceImplTest {
         stubAttachmentOfPetOwnedBy(OWNER);
 
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
-        var signed = service.attachmentUrl(lid(800L));
+        var signed = service.getAttachmentUrl(lid(800L));
         assertThat(signed.url()).startsWith("/files/imaging/2026/10/a.jpg?exp=").contains("&sig=");
         assertThat(signed.expiresAt()).isEqualTo(CLOCK.instant().plusSeconds(3600));   // hạn 1 giờ
 
         loginAs(OWNER, RoleCode.PET_OWNER);
-        assertThat(service.attachmentUrl(lid(800L)).url()).startsWith("/files/imaging/2026/10/a.jpg?exp=");
+        assertThat(service.getAttachmentUrl(lid(800L)).url()).startsWith("/files/imaging/2026/10/a.jpg?exp=");
 
         loginAs(uid(77), RoleCode.PET_OWNER);   // chủ nuôi khác: không lộ sự tồn tại của ảnh
-        assertError(ErrorCode.RESOURCE_NOT_FOUND, () -> service.attachmentUrl(lid(800L)));
+        assertError(ErrorCode.RESOURCE_NOT_FOUND, () -> service.getAttachmentUrl(lid(800L)));
     }
 
     @Test
     void attachmentUrl_unknownAttachment_isNotFound() {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
-        assertError(ErrorCode.RESOURCE_NOT_FOUND, () -> service.attachmentUrl(lid(999L)));
+        assertError(ErrorCode.RESOURCE_NOT_FOUND, () -> service.getAttachmentUrl(lid(999L)));
     }
 
     @Test
@@ -819,7 +819,7 @@ class ParaclinicServiceImplTest {
                 .minValue(new BigDecimal("5.50")).maxValue(new BigDecimal("19.50")).build();
         when(rangeRepository.findByLabTestItemIdIn(List.of((short) 1))).thenReturn(List.of(dogRange, catRange));
 
-        var form = service.labForm(lid(1L));
+        var form = service.getLabForm(lid(1L));
 
         assertThat(form).extracting(i -> i.code()).containsExactly("WBC");
         assertThat(form.get(0).ranges()).hasSize(1);
@@ -833,10 +833,10 @@ class ParaclinicServiceImplTest {
         when(visitRepository.findWithPetById(lid(100L))).thenReturn(Optional.of(visit(100L, VisitStatus.WAITING_RESULTS, DOCTOR)));
         when(labTestItemRepository.findAllByOrderByCodeAsc()).thenReturn(List.of(labItem(1L, "WBC"), labItem(4L, "PLT")));
 
-        assertThat(service.labForm(lid(1L))).hasSize(2);
+        assertThat(service.getLabForm(lid(1L))).hasSize(2);
 
         loginAs(IMAGING_TECH, RoleCode.IMAGING_TECHNICIAN);
-        assertError(ErrorCode.ACCESS_DENIED, () -> service.labForm(lid(1L)));
+        assertError(ErrorCode.ACCESS_DENIED, () -> service.getLabForm(lid(1L)));
     }
 
     /** Khóa chỉ định rồi khóa đợt khám, đúng thứ tự mà dịch vụ thật dùng. */

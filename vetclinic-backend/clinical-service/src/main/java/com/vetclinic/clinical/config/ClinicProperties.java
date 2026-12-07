@@ -15,7 +15,7 @@ public record ClinicProperties(@DefaultValue("Asia/Ho_Chi_Minh") String zone) {
         ZoneId.of(zone); // sai múi giờ thì dừng ngay lúc khởi động
     }
 
-    public ZoneId zoneId() {
+    public ZoneId getZoneId() {
         return ZoneId.of(zone);
     }
 }

@@ -96,7 +96,7 @@ class MedicalHistoryServiceImplTest {
         lenient().when(visitRepository.findByPetId(eq(pid(11)), any(Pageable.class))).thenReturn(new PageImpl<>(visits));
         lenient().when(visitRepository.findByPetIdAndStatus(eq(pid(11)), eq(VisitStatus.COMPLETED), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(visits));
-        lenient().when(assembler.detail(any(PetVisit.class))).thenAnswer(inv -> response(((PetVisit) inv.getArgument(0)).getId()));
+        lenient().when(assembler.toDetail(any(PetVisit.class))).thenAnswer(inv -> response(((PetVisit) inv.getArgument(0)).getId()));
     }
 
     private static PrescriptionSummary prescription(long visitId) {
@@ -107,11 +107,11 @@ class MedicalHistoryServiceImplTest {
     void staff_seeTheTimelineWithDoctorNameAndPrescription() {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
         stubVisits(7L, 8L);
-        when(prescriptionService.summariesByVisit(List.of(lid(7L), lid(8L)))).thenReturn(Map.of(lid(8L), prescription(8L)));
+        when(prescriptionService.getSummariesByVisit(List.of(lid(7L), lid(8L)))).thenReturn(Map.of(lid(8L), prescription(8L)));
         when(authClient.getUsers(any())).thenReturn(ApiResponse.success(List.of(
                 new UserSummaryResponse(DOCTOR, "BS Lan", "0911111111", RoleCode.VETERINARIAN, List.of(RoleCode.VETERINARIAN), "P01", "ACTIVE"))));
 
-        PageResponse<MedicalHistoryEntry> page = service.history(pid(11), 0, 10);
+        PageResponse<MedicalHistoryEntry> page = service.getHistory(pid(11), 0, 10);
 
         assertThat(page.getItems()).hasSize(2);
         assertThat(page.getItems()).extracting(MedicalHistoryEntry::doctorName).containsOnly("BS Lan");
@@ -124,10 +124,10 @@ class MedicalHistoryServiceImplTest {
     void owner_seesOnlyCompletedVisitsOfOwnPet() {
         loginAs(OWNER, RoleCode.PET_OWNER);
         stubVisits(7L);
-        when(prescriptionService.summariesByVisit(any())).thenReturn(Map.of());
+        when(prescriptionService.getSummariesByVisit(any())).thenReturn(Map.of());
         when(authClient.getUsers(any())).thenReturn(ApiResponse.success(List.of()));
 
-        PageResponse<MedicalHistoryEntry> page = service.history(pid(11), 0, 10);
+        PageResponse<MedicalHistoryEntry> page = service.getHistory(pid(11), 0, 10);
 
         assertThat(page.getItems()).hasSize(1);
         verify(visitRepository).findByPetIdAndStatus(eq(pid(11)), eq(VisitStatus.COMPLETED), any(Pageable.class));
@@ -138,7 +138,7 @@ class MedicalHistoryServiceImplTest {
     void owner_ofAnotherPetGetsNotFound() {
         loginAs(uid(6), RoleCode.PET_OWNER);
 
-        assertError(ErrorCode.PET_NOT_FOUND, () -> service.history(pid(11), 0, 10));
+        assertError(ErrorCode.PET_NOT_FOUND, () -> service.getHistory(pid(11), 0, 10));
         verify(visitRepository, never()).findByPetIdAndStatus(any(), any(), any(Pageable.class));
     }
 
@@ -146,17 +146,17 @@ class MedicalHistoryServiceImplTest {
     void unknownPet() {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
 
-        assertError(ErrorCode.PET_NOT_FOUND, () -> service.history(pid(404), 0, 10));
+        assertError(ErrorCode.PET_NOT_FOUND, () -> service.getHistory(pid(404), 0, 10));
     }
 
     @Test
     void prescriptionOrAuthDown_stillReturnsTheMedicalRecord() {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
         stubVisits(7L);
-        when(prescriptionService.summariesByVisit(any())).thenThrow(new RuntimeException("db down"));
+        when(prescriptionService.getSummariesByVisit(any())).thenThrow(new RuntimeException("db down"));
         when(authClient.getUsers(any())).thenThrow(new RuntimeException("auth down"));
 
-        PageResponse<MedicalHistoryEntry> page = service.history(pid(11), 0, 10);
+        PageResponse<MedicalHistoryEntry> page = service.getHistory(pid(11), 0, 10);
 
         assertThat(page.getItems()).hasSize(1);
         assertThat(page.getItems().get(0).prescription()).isNull();
@@ -169,8 +169,8 @@ class MedicalHistoryServiceImplTest {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
         when(visitRepository.findByPetId(eq(pid(11)), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
-        assertThat(service.history(pid(11), 0, 10).getItems()).isEmpty();
-        verify(prescriptionService, never()).summariesByVisit(any());
+        assertThat(service.getHistory(pid(11), 0, 10).getItems()).isEmpty();
+        verify(prescriptionService, never()).getSummariesByVisit(any());
         verify(authClient, never()).getUsers(any());
     }
 }

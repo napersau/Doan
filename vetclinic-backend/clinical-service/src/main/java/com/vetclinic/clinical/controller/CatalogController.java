@@ -164,7 +164,7 @@ public class CatalogController {
     /** Các chỉ số của một dịch vụ xét nghiệm (chưa cấu hình thì trả mọi chỉ số). */
     @GetMapping("/api/v1/clinical/services/{id}/lab-test-items")
     @PreAuthorize("hasAnyRole('RECEPTIONIST','VETERINARIAN','LAB_TECHNICIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<List<LabTestItemResponse>>> serviceLabTestItems(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<List<LabTestItemResponse>>> listServiceLabTestItems(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.success(catalogService.listServiceLabTestItems(id)));
     }
 

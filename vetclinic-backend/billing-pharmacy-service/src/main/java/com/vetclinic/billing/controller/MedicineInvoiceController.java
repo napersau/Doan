@@ -34,7 +34,7 @@ public class MedicineInvoiceController {
     /** Màn hình Thu ngân: hóa đơn thuốc (nháp hoặc đã xử lý) của một đợt khám. */
     @GetMapping
     @PreAuthorize("hasAnyRole('RECEPTIONIST','ADMIN')")
-    public ResponseEntity<ApiResponse<List<MedicineInvoiceResponse>>> byVisit(@RequestParam UUID visitId) {
+    public ResponseEntity<ApiResponse<List<MedicineInvoiceResponse>>> findByVisit(@RequestParam UUID visitId) {
         return ResponseEntity.ok(ApiResponse.success(invoiceService.findByVisit(visitId)));
     }
 

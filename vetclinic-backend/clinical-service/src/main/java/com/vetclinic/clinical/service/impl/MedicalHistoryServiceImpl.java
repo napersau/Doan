@@ -65,7 +65,7 @@ public class MedicalHistoryServiceImpl implements MedicalHistoryService {
     }
 
     @Override
-    public PageResponse<MedicalHistoryEntry> history(UUID petId, int page, int size) {
+    public PageResponse<MedicalHistoryEntry> getHistory(UUID petId, int page, int size) {
         UUID actorId = SecurityUtils.getCurrentUserId();
         RoleCode role = SecurityUtils.getCurrentRole().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
         boolean owner = role == RoleCode.PET_OWNER;
@@ -81,13 +81,13 @@ public class MedicalHistoryServiceImpl implements MedicalHistoryService {
             Page<PetVisit> found = owner
                     ? visitRepository.findByPetIdAndStatus(petId, VisitStatus.COMPLETED, pageable)
                     : visitRepository.findByPetId(petId, pageable);
-            return found.map(assembler::detail);
+            return found.map(assembler::toDetail);
         });
 
         List<UUID> visitIds = visits.getContent().stream().map(VisitResponse::id).toList();
-        Map<UUID, PrescriptionSummary> prescriptions = prescriptionsOf(visitIds);
+        Map<UUID, PrescriptionSummary> prescriptions = findPrescriptions(visitIds);
         // Tên Bác sĩ lấy từ bản chụp trên đợt khám (không gọi auth-service); chỉ ca cũ chưa có bản chụp mới phải tra
-        Map<UUID, String> doctorNames = doctorNamesOf(visits.getContent().stream()
+        Map<UUID, String> doctorNames = findDoctorNames(visits.getContent().stream()
                 .filter(v -> v.doctorId() != null && v.doctorName() == null).map(VisitResponse::doctorId)
                 .collect(Collectors.toSet()));
 
@@ -97,19 +97,19 @@ public class MedicalHistoryServiceImpl implements MedicalHistoryService {
     }
 
     /** Đơn thuốc nằm cùng CSDL clinical (từ 5.2): đọc thẳng, không còn gọi billing. Lỗi thì bệnh án vẫn trả được, chỉ thiếu đơn. */
-    private Map<UUID, PrescriptionSummary> prescriptionsOf(List<UUID> visitIds) {
+    private Map<UUID, PrescriptionSummary> findPrescriptions(List<UUID> visitIds) {
         if (visitIds.isEmpty()) {
             return Map.of();
         }
         try {
-            return prescriptionService.summariesByVisit(visitIds);
+            return prescriptionService.getSummariesByVisit(visitIds);
         } catch (RuntimeException e) {
             log.warn("Không đọc được đơn thuốc của bệnh án: {}", e.getMessage());
             return Map.of();
         }
     }
 
-    private Map<UUID, String> doctorNamesOf(Set<UUID> doctorIds) {
+    private Map<UUID, String> findDoctorNames(Set<UUID> doctorIds) {
         if (doctorIds.isEmpty()) {
             return Map.of();
         }

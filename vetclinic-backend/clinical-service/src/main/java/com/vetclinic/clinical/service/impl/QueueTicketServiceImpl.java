@@ -82,35 +82,35 @@ public class QueueTicketServiceImpl implements QueueTicketService {
     public QueueTicketResponse callNext(QueueType type) {
         UUID userId = SecurityUtils.getCurrentUserId();
         assertCanServe(type);
-        String room = roomOf(userId);   // Feign NGOÀI transaction
+        String room = findRoomNumber(userId);   // Feign NGOÀI transaction
         // Q3: Bác sĩ đang khám dở thì chưa gọi thêm (CLIN_1302), xét trước khi xét hàng đợi trống (CLIN_1303)
-        if (type == QueueType.DOCTOR && doctorBusy(userId)) {
+        if (type == QueueType.DOCTOR && isDoctorBusy(userId)) {
             throw new AppException(ErrorCode.DOCTOR_NOT_AVAILABLE);
         }
-        List<TicketView> waiting = redis.waitingViews(LocalDate.now(clock), type, type == QueueType.DOCTOR ? userId : null);
+        List<TicketView> waiting = redis.findWaitingTickets(LocalDate.now(clock), type, type == QueueType.DOCTOR ? userId : null);
         if (waiting.isEmpty()) {
             throw new AppException(ErrorCode.QUEUE_EMPTY);
         }
-        return doCall(waiting.get(0), userId, room);
+        return callTicket(waiting.get(0), userId, room);
     }
 
     @Override
     public QueueTicketResponse call(UUID ticketId) {
         UUID userId = SecurityUtils.getCurrentUserId();
-        TicketView ticket = redis.view(ticketId).orElseThrow(() -> new AppException(ErrorCode.TICKET_NOT_FOUND));
+        TicketView ticket = redis.findTicket(ticketId).orElseThrow(() -> new AppException(ErrorCode.TICKET_NOT_FOUND));
         assertCanServe(ticket.queueType());
-        String room = roomOf(userId);   // Feign NGOÀI transaction
+        String room = findRoomNumber(userId);   // Feign NGOÀI transaction
         if (ticket.queueType() == QueueType.DOCTOR && !userId.equals(ticket.doctorId())) {
             throw new AppException(ErrorCode.NOT_ASSIGNED_DOCTOR);   // CLIN_1311: phiếu của hàng đợi Bác sĩ khác (hoặc chưa phân công)
         }
-        return doCall(ticket, userId, room);
+        return callTicket(ticket, userId, room);
     }
 
-    private QueueTicketResponse doCall(TicketView ticket, UUID userId, String room) {
+    private QueueTicketResponse callTicket(TicketView ticket, UUID userId, String room) {
         if (ticket.status() != TicketStatus.WAITING) {
             throw new AppException(ErrorCode.TICKET_NOT_WAITING);   // CLIN_1313
         }
-        if (ticket.queueType() == QueueType.DOCTOR && doctorBusy(userId)) {
+        if (ticket.queueType() == QueueType.DOCTOR && isDoctorBusy(userId)) {
             throw new AppException(ErrorCode.DOCTOR_NOT_AVAILABLE);   // BR-12: đang khám dở thì chưa gọi thêm
         }
         CallResult result = redis.call(ticket.id());   // call_ticket.lua: chỉ tăng calledCount + ghi lastCalledAt, thứ tự và trạng thái không đổi
@@ -124,12 +124,12 @@ public class QueueTicketServiceImpl implements QueueTicketService {
                 .orElseThrow(() -> new AppException(ErrorCode.VISIT_NOT_FOUND)));
         Instant now = clock.instant();
         eventPublisher.publishEvent(new PatientCalledEvent(UUID.randomUUID(), now, userId, ACTION_CALLED,
-                station(ticket.queueType()), visit.getId(), visit.getVisitCode(), visit.getPet().getId(),
+                resolveStation(ticket.queueType()), visit.getId(), visit.getVisitCode(), visit.getPet().getId(),
                 visit.getDoctorId(), ticket.id(), ticket.ticketNo(), room));   // gửi thẳng (D9): chỉ để làm mới màn hình / báo khách
         return toResponse(ticket, now, visit, room);
     }
 
-    private boolean doctorBusy(UUID doctorId) {
+    private boolean isDoctorBusy(UUID doctorId) {
         return Boolean.TRUE.equals(readTx.execute(s -> visitRepository.existsByDoctorIdAndStatus(doctorId, VisitStatus.IN_PROGRESS)));
     }
 
@@ -138,7 +138,7 @@ public class QueueTicketServiceImpl implements QueueTicketService {
     @Override
     public QueueTicketResponse start(UUID ticketId) {
         UUID userId = SecurityUtils.getCurrentUserId();
-        TicketView peek = redis.view(ticketId).orElseThrow(() -> new AppException(ErrorCode.TICKET_NOT_FOUND));
+        TicketView peek = redis.findTicket(ticketId).orElseThrow(() -> new AppException(ErrorCode.TICKET_NOT_FOUND));
         if (peek.queueType() == QueueType.DOCTOR) {
             throw new AppException(ErrorCode.INVALID_INPUT_DATA,
                     "Phiếu phòng Bác sĩ bắt đầu bằng \"Bắt đầu khám\" / \"Bắt đầu Giai đoạn 2\" trên hồ sơ ca");
@@ -164,7 +164,7 @@ public class QueueTicketServiceImpl implements QueueTicketService {
                 if (d.getStatus() == ServiceDetailStatus.PENDING) {
                     d.setStatus(ServiceDetailStatus.IN_PROGRESS);
                     detailRepository.save(d);
-                    support.recordDetail(d.getId(), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS,
+                    support.recordDetailHistory(d.getId(), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS,
                             ServiceDetailAction.START_PROCESSING, userId, null);
                     started = true;
                 }
@@ -193,7 +193,7 @@ public class QueueTicketServiceImpl implements QueueTicketService {
         }
     }
 
-    private static String station(QueueType type) {
+    private static String resolveStation(QueueType type) {
         return switch (type) {
             case DOCTOR -> "DOCTOR_ROOM";
             case LABORATORY -> "LAB";
@@ -212,7 +212,7 @@ public class QueueTicketServiceImpl implements QueueTicketService {
     }
 
     /** Số phòng của người gọi để hiển thị; không tra được thì bỏ trống, không làm hỏng việc gọi số. */
-    private String roomOf(UUID userId) {
+    private String findRoomNumber(UUID userId) {
         try {
             ApiResponse<UserSummaryResponse> response = authClient.getUser(userId);
             return response == null || response.getData() == null ? null : response.getData().roomNumber();

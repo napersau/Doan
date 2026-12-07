@@ -65,14 +65,14 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
             return;
         }
         if (destination != null && destination.startsWith(ROLE_TOPIC_PREFIX)
-                && user.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_" + roleOf(destination)))) {
+                && user.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_" + extractRole(destination)))) {
             return;
         }
         log.warn("Người dùng {} bị từ chối đăng ký kênh {}", user.getName(), destination);
         throw new MessagingException("Không có quyền đăng ký kênh này");
     }
 
-    private static String roleOf(String destination) {
+    private static String extractRole(String destination) {
         String role = destination.substring(ROLE_TOPIC_PREFIX.length());
         try {
             return RoleCode.valueOf(role).name();

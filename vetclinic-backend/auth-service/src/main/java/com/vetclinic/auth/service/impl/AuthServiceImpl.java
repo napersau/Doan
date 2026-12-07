@@ -74,16 +74,16 @@ public class AuthServiceImpl implements AuthService {
 
         // Kiểm tra trạng thái SAU khi mật khẩu đúng: người không biết mật khẩu không dò được trạng thái tài khoản
         AccountRules.assertUsable(user);
-        loginAttemptService.reset(username);
+        loginAttemptService.resetFailedAttempts(username);
 
-        userRepository.touchLastLogin(user.getId(), Instant.now());   // đầu giao dịch: tránh deadlock khi đăng nhập đồng thời
+        userRepository.updateLastLoginTime(user.getId(), Instant.now());   // đầu giao dịch: tránh deadlock khi đăng nhập đồng thời
         String refreshToken = issueRefreshToken(user);
-        log.info("Đăng nhập thành công: userId={}, roles={}", user.getId(), UserMapper.rolesOf(user));
+        log.info("Đăng nhập thành công: userId={}, roles={}", user.getId(), UserMapper.extractRoles(user));
         return new AuthResponse(
                 jwtTokenProvider.generateAccessToken(user),
                 refreshToken,
                 TOKEN_TYPE,
-                jwtTokenProvider.accessTokenTtlSeconds(),
+                jwtTokenProvider.getAccessTokenTtlSeconds(),
                 userMapper.toResponse(user));
     }
 
@@ -94,13 +94,13 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(noRollbackFor = AppException.class)
     public TokenRefreshResponse refresh(String tokenStr) {
-        RefreshToken token = refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex(tokenStr))
+        RefreshToken token = refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256(tokenStr))
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_NOT_FOUND));
         User user = token.getUser();
 
         // 1. Token đã bị thu hồi mà vẫn được đem ra dùng -> nghi bị đánh cắp (Replay Attack)
         if (token.isRevoked()) {
-            throw reuseDetected(user);
+            throw handleTokenReuse(user);
         }
 
         // 2. Hết hạn
@@ -112,7 +112,7 @@ public class AuthServiceImpl implements AuthService {
         // 3. Thu hồi nguyên tử. Hai request đồng thời cùng token: chỉ một request thắng, request còn lại
         //    nhận 0 dòng và bị coi là dùng lại token (không thể cùng sinh ra hai token hợp lệ).
         if (refreshTokenRepository.revokeIfActive(token.getId()) == 0) {
-            throw reuseDetected(user);
+            throw handleTokenReuse(user);
         }
 
         // 4. Tài khoản bị khóa/ngừng sau khi cấp token thì không được gia hạn phiên
@@ -127,16 +127,16 @@ public class AuthServiceImpl implements AuthService {
                 jwtTokenProvider.generateAccessToken(user),
                 newToken,
                 TOKEN_TYPE,
-                jwtTokenProvider.accessTokenTtlSeconds());
+                jwtTokenProvider.getAccessTokenTtlSeconds());
     }
 
     @Override
     @Transactional
     public void logout(String refreshToken) {
-        refreshTokenRepository.revokeByTokenHash(TokenHasher.sha256Hex(refreshToken));
+        refreshTokenRepository.revokeByTokenHash(TokenHasher.hashSha256(refreshToken));
     }
 
-    private AppException reuseDetected(User user) {
+    private AppException handleTokenReuse(User user) {
         log.warn("CẢNH BÁO AN NINH: Refresh Token đã thu hồi bị dùng lại, userId={}. Thu hồi toàn bộ phiên!", user.getId());
         refreshTokenRepository.revokeAllUserTokens(user.getId());
         return new AppException(ErrorCode.REFRESH_TOKEN_REVOKED);
@@ -147,7 +147,7 @@ public class AuthServiceImpl implements AuthService {
         String raw = UUID.randomUUID().toString();
         refreshTokenRepository.save(RefreshToken.builder()
                 .user(user)
-                .tokenHash(TokenHasher.sha256Hex(raw))
+                .tokenHash(TokenHasher.hashSha256(raw))
                 .expiryDate(Instant.now().plus(jwtProperties.refreshTokenTtl()))
                 .revoked(false)
                 .build());

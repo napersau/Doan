@@ -33,28 +33,28 @@ public class ParaclinicController {
 
     @GetMapping("/lab-queue")
     @PreAuthorize("hasAnyRole('LAB_TECHNICIAN','VETERINARIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<List<QueueItemResponse>>> labQueue() {
-        return ResponseEntity.ok(ApiResponse.success(paraclinicService.queue(QueueType.LABORATORY)));
+    public ResponseEntity<ApiResponse<List<QueueItemResponse>>> getLabQueue() {
+        return ResponseEntity.ok(ApiResponse.success(paraclinicService.getQueue(QueueType.LABORATORY)));
     }
 
     @GetMapping("/imaging-queue")
     @PreAuthorize("hasAnyRole('IMAGING_TECHNICIAN','VETERINARIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<List<QueueItemResponse>>> imagingQueue() {
-        return ResponseEntity.ok(ApiResponse.success(paraclinicService.queue(QueueType.IMAGING)));
+    public ResponseEntity<ApiResponse<List<QueueItemResponse>>> getImagingQueue() {
+        return ResponseEntity.ok(ApiResponse.success(paraclinicService.getQueue(QueueType.IMAGING)));
     }
 
     /** Phòng Lab: đã lấy mẫu xong (huy hiệu liên phòng cho CĐHA). */
     @PostMapping("/service-details/{id}/sample-collected")
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
-    public ResponseEntity<ApiResponse<ServiceDetailResponse>> sampleCollected(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success("Đã ghi nhận lấy mẫu", paraclinicService.sampleCollected(id)));
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> markSampleCollected(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success("Đã ghi nhận lấy mẫu", paraclinicService.markSampleCollected(id)));
     }
 
     /** FR-30: Bác sĩ ghi nhận dịch vụ tại phòng "Đã thực hiện" (tiêm phòng, tẩy giun, thủ thuật...). */
     @PostMapping("/service-details/{id}/perform")
     @PreAuthorize("hasRole('VETERINARIAN')")
-    public ResponseEntity<ApiResponse<ServiceDetailResponse>> perform(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success("Đã ghi nhận thực hiện dịch vụ", paraclinicService.perform(id)));
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> completeInRoomService(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success("Đã ghi nhận thực hiện dịch vụ", paraclinicService.completeInRoomService(id)));
     }
 
     /**
@@ -72,15 +72,15 @@ public class ParaclinicController {
     /** Form nhập kết quả: chỉ các chỉ số của dịch vụ, kèm khoảng tham chiếu của loài thú cưng. */
     @GetMapping("/service-details/{id}/lab-form")
     @PreAuthorize("hasAnyRole('LAB_TECHNICIAN','VETERINARIAN')")
-    public ResponseEntity<ApiResponse<List<LabTestItemResponse>>> labForm(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success(paraclinicService.labForm(id)));
+    public ResponseEntity<ApiResponse<List<LabTestItemResponse>>> getLabForm(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(paraclinicService.getLabForm(id)));
     }
 
     /** Kết quả xét nghiệm đã nhập của một chỉ định (có nhãn LOW / NORMAL / HIGH). */
     @GetMapping("/lab-results/{id}")
     @PreAuthorize("hasAnyRole('LAB_TECHNICIAN','VETERINARIAN','ADMIN')")
     public ResponseEntity<ApiResponse<List<LabResultResponse>>> getLabResults(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success(paraclinicService.labResults(id)));
+        return ResponseEntity.ok(ApiResponse.success(paraclinicService.getLabResults(id)));
     }
 
     /**
@@ -89,7 +89,7 @@ public class ParaclinicController {
      */
     @PostMapping({"/lab-results/{id}", "/service-details/{id}/lab-results"})
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
-    public ResponseEntity<ApiResponse<ServiceDetailResponse>> labResults(@PathVariable UUID id,
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> submitLabResults(@PathVariable UUID id,
                                                                          @Valid @RequestBody LabResultRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Đã lưu kết quả xét nghiệm", paraclinicService.submitLabResults(id, request)));
     }
@@ -97,7 +97,7 @@ public class ParaclinicController {
     /** UC-26: multipart/form-data gồm description, conclusion và một hoặc nhiều tệp ảnh trong phần "files". */
     @PostMapping(path = {"/imaging-results/{id}", "/service-details/{id}/imaging-result"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('IMAGING_TECHNICIAN')")
-    public ResponseEntity<ApiResponse<ServiceDetailResponse>> imagingResult(
+    public ResponseEntity<ApiResponse<ServiceDetailResponse>> submitImagingResult(
             @PathVariable UUID id,
             @RequestParam(required = false) String description,
             @RequestParam(required = false) String conclusion,
@@ -109,7 +109,7 @@ public class ParaclinicController {
     /** Xin URL ký tạm (1 giờ) của một tệp ảnh CĐHA; ảnh được tải ở GET /files/** chỉ bằng chữ ký (Quy chuẩn 7.5). */
     @GetMapping("/imaging-attachments/{id}/url")
     @PreAuthorize("hasAnyRole('PET_OWNER','RECEPTIONIST','VETERINARIAN','IMAGING_TECHNICIAN','ADMIN')")
-    public ResponseEntity<ApiResponse<FileUrlSigner.SignedUrl>> attachmentUrl(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success(paraclinicService.attachmentUrl(id)));
+    public ResponseEntity<ApiResponse<FileUrlSigner.SignedUrl>> getAttachmentUrl(@PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.success(paraclinicService.getAttachmentUrl(id)));
     }
 }

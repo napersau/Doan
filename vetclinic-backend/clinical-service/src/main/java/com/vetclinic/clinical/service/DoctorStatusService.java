@@ -16,8 +16,8 @@ import java.util.List;
  */
 public interface DoctorStatusService {
 
-    DoctorStatus statusOf(UUID doctorId);
+    DoctorStatus getStatus(UUID doctorId);
 
     /** Bảng trạng thái Bác sĩ: mọi Bác sĩ đang ACTIVE kèm số phòng, trạng thái và số ca đang chờ. */
-    List<DoctorStatusResponse> board();
+    List<DoctorStatusResponse> getStatusBoard();
 }

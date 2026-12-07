@@ -30,7 +30,7 @@ public class ServicePriceBook {
 
     /** Giá đang áp dụng ngay bây giờ, dùng để lập hóa đơn lúc chỉ định / tiếp đón. */
     @Transactional(readOnly = true)
-    public ServicePrice current(UUID serviceId) {
+    public ServicePrice getCurrentPrice(UUID serviceId) {
         return priceRepository.findEffective(serviceId, clock.instant())
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_PRICE_NOT_FOUND));   // CLIN_1315
     }

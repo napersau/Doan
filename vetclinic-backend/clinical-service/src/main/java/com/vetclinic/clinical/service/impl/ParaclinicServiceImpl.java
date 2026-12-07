@@ -138,12 +138,12 @@ public class ParaclinicServiceImpl implements ParaclinicService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<QueueItemResponse> queue(QueueType queueType) {
+    public List<QueueItemResponse> getQueue(QueueType queueType) {
         requireParaclinical(queueType);
-        List<TicketView> tickets = new ArrayList<>(redis.waitingViews(java.time.LocalDate.now(clock), queueType, null));
+        List<TicketView> tickets = new ArrayList<>(redis.findWaitingTickets(java.time.LocalDate.now(clock), queueType, null));
         Set<UUID> seen = tickets.stream().map(TicketView::id).collect(Collectors.toCollection(HashSet::new));
         for (UUID visitId : detailRepository.findInProgressByQueueType(queueType.name()).stream().map(VisitServiceDetail::getVisitId).distinct().toList()) {
-            for (TicketView t : queue.openTicketsOf(visitId)) {
+            for (TicketView t : queue.findOpenTickets(visitId)) {
                 if (t.queueType() == queueType && seen.add(t.id())) {
                     tickets.add(t);   // phiếu IN_SERVICE của phòng
                 }
@@ -186,7 +186,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
                 .collect(Collectors.toMap(PetVisit::getId, v -> v));
         Map<UUID, List<VisitServiceDetail>> siblings = detailRepository.findByVisitIdInOrderByIdAsc(visitIds).stream()
                 .collect(Collectors.groupingBy(VisitServiceDetail::getVisitId));
-        Map<UUID, ServiceDetailAction> latestAction = latestActions(siblings.values().stream().flatMap(List::stream)
+        Map<UUID, ServiceDetailAction> latestAction = findLatestActions(siblings.values().stream().flatMap(List::stream)
                 .map(VisitServiceDetail::getId).toList());
 
         return rows.stream()
@@ -198,9 +198,9 @@ public class ParaclinicServiceImpl implements ParaclinicService {
                     return new QueueItemResponse(d.getId(), v.getId(), v.getVisitCode(), v.getPet().getId(),
                             v.getPet().getName(), v.getPet().getSpecies().getName(), d.getService().getId(),
                             d.getService().getName(), d.getService().getCategory().getCode(), v.isEmergency(), d.getStatus(),
-                            queueType == QueueType.LABORATORY ? labStage(d, latestAction.get(d.getId())) : null,
+                            queueType == QueueType.LABORATORY ? determineLabStage(d, latestAction.get(d.getId())) : null,
                             queueType == QueueType.IMAGING
-                                    ? labBadge(siblings.getOrDefault(d.getVisitId(), List.of()), latestAction) : null,
+                                    ? determineLabBadge(siblings.getOrDefault(d.getVisitId(), List.of()), latestAction) : null,
                             d.getNotes(), d.getCreatedAt(), t.id(), t.ticketNo(), t.priority(), t.status(),
                             t.issuedAt(), t.lastCalledAt());
                 })
@@ -208,7 +208,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
     }
 
     /** action mới nhất của từng chỉ định (lịch sử luôn có dòng ORDERED đầu tiên). */
-    private Map<UUID, ServiceDetailAction> latestActions(List<UUID> detailIds) {
+    private Map<UUID, ServiceDetailAction> findLatestActions(List<UUID> detailIds) {
         Map<UUID, ServiceDetailAction> latest = new HashMap<>();
         for (VisitServiceDetailHistory h : detailHistoryRepository.findByVisitServiceDetailIdInOrderByIdAsc(detailIds)) {
             latest.put(h.getVisitServiceDetailId(), h.getAction());   // đã sắp theo id tăng dần: dòng cuối thắng
@@ -217,7 +217,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
     }
 
     /** Trạng thái con của dịch vụ Lab: QUEUED (ORDERED) / SAMPLING (START_PROCESSING) / ANALYZING (SAMPLE_COLLECTED). */
-    static String labStage(VisitServiceDetail d, ServiceDetailAction latestAction) {
+    static String determineLabStage(VisitServiceDetail d, ServiceDetailAction latestAction) {
         if (d.getStatus() == ServiceDetailStatus.PENDING) {
             return "QUEUED";
         }
@@ -231,10 +231,10 @@ public class ParaclinicServiceImpl implements ParaclinicService {
      * EX-09 / FR-36: huy hiệu liên phòng trên hàng đợi CĐHA. SAMPLING nếu có dịch vụ Lab của ca đang lấy mẫu; SAMPLE_COLLECTED nếu
      * các dịch vụ Lab đang làm đều đã lấy mẫu xong (sẵn sàng chụp); null nếu không có dịch vụ Lab IN_PROGRESS.
      */
-    static String labBadge(List<VisitServiceDetail> siblings, Map<UUID, ServiceDetailAction> latestAction) {
+    static String determineLabBadge(List<VisitServiceDetail> siblings, Map<UUID, ServiceDetailAction> latestAction) {
         boolean anyLab = false;
         for (VisitServiceDetail s : siblings) {
-            if (s.getService().getCategory().is(ServiceCategory.LABORATORY) && s.getStatus() == ServiceDetailStatus.IN_PROGRESS) {
+            if (s.getService().getCategory().hasCode(ServiceCategory.LABORATORY) && s.getStatus() == ServiceDetailStatus.IN_PROGRESS) {
                 anyLab = true;
                 if (latestAction.getOrDefault(s.getId(), ServiceDetailAction.START_PROCESSING) != ServiceDetailAction.SAMPLE_COLLECTED) {
                     return "SAMPLING";
@@ -248,27 +248,27 @@ public class ParaclinicServiceImpl implements ParaclinicService {
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ServiceDetailResponse sampleCollected(UUID detailId) {
+    public ServiceDetailResponse markSampleCollected(UUID detailId) {
         UUID actor = SecurityUtils.getCurrentUserId();
         Ctx c = lockForAction(detailId);
         assertOperator(c.detail(), false);
-        if (!c.detail().getService().getCategory().is(ServiceCategory.LABORATORY)) {
+        if (!c.detail().getService().getCategory().hasCode(ServiceCategory.LABORATORY)) {
             throw new AppException(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, "Chỉ xét nghiệm mới có bước lấy mẫu");
         }
         requireDetailStatus(c.detail(), ServiceDetailStatus.IN_PROGRESS, "Phải bắt đầu thực hiện (lấy mẫu) trước khi ghi nhận đã lấy mẫu");
         requireVisitWaitingResults(c.visit());
-        if (latestActions(List.of(detailId)).get(detailId) == ServiceDetailAction.SAMPLE_COLLECTED) {
+        if (findLatestActions(List.of(detailId)).get(detailId) == ServiceDetailAction.SAMPLE_COLLECTED) {
             throw new AppException(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, "Đã ghi nhận lấy mẫu cho chỉ định này rồi");
         }
         // Trạng thái vẫn IN_PROGRESS; "đang phân tích" suy ra từ action mới nhất
-        support.recordDetail(detailId, ServiceDetailStatus.IN_PROGRESS, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.SAMPLE_COLLECTED,
+        support.recordDetailHistory(detailId, ServiceDetailStatus.IN_PROGRESS, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.SAMPLE_COLLECTED,
                 actor, null);
         return assembler.toServiceDetail(c.detail());
     }
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ServiceDetailResponse perform(UUID detailId) {
+    public ServiceDetailResponse completeInRoomService(UUID detailId) {
         UUID actor = SecurityUtils.getCurrentUserId();
         Ctx c = lockForAction(detailId);
         assertOperator(c.detail(), true);
@@ -290,7 +290,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
         Ctx c = lockForAction(detailId);
         assertOperator(c.detail(), true);
         ServiceCategory category = c.detail().getService().getCategory();
-        if (category.is(ServiceCategory.EXAMINATION)) {
+        if (category.hasCode(ServiceCategory.EXAMINATION)) {
             throw new AppException(ErrorCode.INVALID_SERVICE_DETAIL_STATUS,
                     "Không hủy riêng phí khám: dùng \"Hủy ca / Chuyển viện\" khi khách không tiếp tục khám");
         }
@@ -328,11 +328,11 @@ public class ParaclinicServiceImpl implements ParaclinicService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LabTestItemResponse> labForm(UUID detailId) {
+    public List<LabTestItemResponse> getLabForm(UUID detailId) {
         VisitServiceDetail detail = detailRepository.findById(detailId)
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_DETAIL_NOT_FOUND));
         assertOperator(detail, true);
-        if (!detail.getService().getCategory().is(ServiceCategory.LABORATORY)) {
+        if (!detail.getService().getCategory().hasCode(ServiceCategory.LABORATORY)) {
             throw new AppException(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, "Chỉ định này không phải xét nghiệm");
         }
         PetVisit visit = visitRepository.findWithPetById(detail.getVisitId())
@@ -353,13 +353,13 @@ public class ParaclinicServiceImpl implements ParaclinicService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LabResultResponse> labResults(UUID detailId) {
+    public List<LabResultResponse> getLabResults(UUID detailId) {
         VisitServiceDetail detail = detailRepository.findById(detailId)
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_DETAIL_NOT_FOUND));
-        if (!detail.getService().getCategory().is(ServiceCategory.LABORATORY)) {
+        if (!detail.getService().getCategory().hasCode(ServiceCategory.LABORATORY)) {
             throw new AppException(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, "Chỉ định này không phải xét nghiệm");
         }
-        return assembler.labResultsOf(detailId);
+        return assembler.findLabResults(detailId);
     }
 
     @Override
@@ -368,7 +368,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
         UUID actor = SecurityUtils.getCurrentUserId();
         Ctx c = lockForAction(detailId);
         assertOperator(c.detail(), false);
-        if (!c.detail().getService().getCategory().is(ServiceCategory.LABORATORY)) {
+        if (!c.detail().getService().getCategory().hasCode(ServiceCategory.LABORATORY)) {
             throw new AppException(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, "Chỉ định này không phải xét nghiệm");
         }
         requireDetailStatus(c.detail(), ServiceDetailStatus.IN_PROGRESS,
@@ -407,7 +407,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
                     .minValueSnapshot(range.getMinValue())
                     .maxValueSnapshot(range.getMaxValue())
                     .performedBy(actor)
-                    .notes(blankToNull(item.notes()))
+                    .notes(convertBlankToNull(item.notes()))
                     .build());
         }
         // Gói xét nghiệm có chỉ số nào thì phải nhập đủ chỉ số đó (dịch vụ chưa cấu hình gói thì không áp dụng)
@@ -438,7 +438,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
         if (SecurityUtils.getCurrentRole().orElse(null) != RoleCode.IMAGING_TECHNICIAN) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
-        if (blankToNull(description) == null || blankToNull(conclusion) == null) {
+        if (convertBlankToNull(description) == null || convertBlankToNull(conclusion) == null) {
             throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Phải nhập mô tả hình ảnh và kết luận");
         }
         if (files == null || files.isEmpty()) {
@@ -468,7 +468,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
                                               List<ImagingStorage.StoredFile> stored) {
         Ctx c = lockForAction(detailId);
         assertOperator(c.detail(), false);
-        if (!c.detail().getService().getCategory().is(ServiceCategory.IMAGING)) {
+        if (!c.detail().getService().getCategory().hasCode(ServiceCategory.IMAGING)) {
             throw new AppException(ErrorCode.INVALID_SERVICE_DETAIL_STATUS, "Chỉ định này không phải chẩn đoán hình ảnh");
         }
         requireDetailStatus(c.detail(), ServiceDetailStatus.IN_PROGRESS,
@@ -489,7 +489,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
 
     @Override
     @Transactional(readOnly = true)
-    public FileUrlSigner.SignedUrl attachmentUrl(UUID attachmentId) {
+    public FileUrlSigner.SignedUrl getAttachmentUrl(UUID attachmentId) {
         UUID actor = SecurityUtils.getCurrentUserId();
         RoleCode role = SecurityUtils.getCurrentRole().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
         ImagingAttachment attachment = attachmentRepository.findById(attachmentId)
@@ -521,8 +521,8 @@ public class ParaclinicServiceImpl implements ParaclinicService {
     private void assertOperator(VisitServiceDetail detail, boolean allowDoctor) {
         RoleCode role = SecurityUtils.getCurrentRole().orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
         ServiceCategory category = detail.getService().getCategory();
-        boolean allowed = (category.is(ServiceCategory.LABORATORY) && role == RoleCode.LAB_TECHNICIAN)
-                || (category.is(ServiceCategory.IMAGING) && role == RoleCode.IMAGING_TECHNICIAN)
+        boolean allowed = (category.hasCode(ServiceCategory.LABORATORY) && role == RoleCode.LAB_TECHNICIAN)
+                || (category.hasCode(ServiceCategory.IMAGING) && role == RoleCode.IMAGING_TECHNICIAN)
                 || (allowDoctor && role == RoleCode.VETERINARIAN);
         if (!allowed) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
@@ -533,7 +533,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
         ServiceDetailStatus from = detail.getStatus();
         detail.setStatus(to);
         detailRepository.save(detail);
-        support.recordDetail(detail.getId(), from, to, action, actor, reason);
+        support.recordDetailHistory(detail.getId(), from, to, action, actor, reason);
     }
 
     private void requireDetailStatus(VisitServiceDetail detail, ServiceDetailStatus expected, String message) {
@@ -549,7 +549,7 @@ public class ParaclinicServiceImpl implements ParaclinicService {
         }
     }
 
-    private static String blankToNull(String value) {
+    private static String convertBlankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 }

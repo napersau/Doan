@@ -58,5 +58,5 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
      */
     @Modifying(flushAutomatically = true)
     @Query("update User u set u.lastLoginAt = :at where u.id = :id")
-    int touchLastLogin(@Param("id") UUID id, @Param("at") Instant at);
+    int updateLastLoginTime(@Param("id") UUID id, @Param("at") Instant at);
 }

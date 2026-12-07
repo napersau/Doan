@@ -12,7 +12,7 @@ class CodesTest {
     @Test
     void randomSuffix_hasTheRequestedLengthAndOnlyUnambiguousUppercaseCharacters() {
         for (int i = 0; i < 200; i++) {
-            assertThat(Codes.randomSuffix(6)).hasSize(6).matches("[A-HJ-NP-Z2-9]{6}");
+            assertThat(Codes.generateRandomSuffix(6)).hasSize(6).matches("[A-HJ-NP-Z2-9]{6}");
         }
     }
 
@@ -20,7 +20,7 @@ class CodesTest {
     void randomSuffix_isRandomEnoughNotToCollideInASmallSample() {
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < 2000; i++) {
-            seen.add(Codes.randomSuffix(6));
+            seen.add(Codes.generateRandomSuffix(6));
         }
         assertThat(seen).hasSizeGreaterThan(1990);
     }

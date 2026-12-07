@@ -24,7 +24,7 @@ public interface RevenueFactRepository extends JpaRepository<RevenueFact, Long> 
             where r.revenueType = com.vetclinic.reporting.constant.RevenueType.SERVICE and r.categoryCode in :categories
               and r.visitId in (select v.visitId from VisitFact v where v.businessDate between :from and :to)
             group by r.visitId having sum(r.netAmount) > 0""")
-    List<UUID> visitsWithPositiveNet(@Param("categories") Collection<String> categories, @Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<UUID> findVisitsWithPositiveNet(@Param("categories") Collection<String> categories, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Dựng lại báo cáo: xóa các dòng từ ngày nghiệp vụ {@code from} trở đi (sẽ dựng lại từ outbox). */
     @Modifying
@@ -33,7 +33,9 @@ public interface RevenueFactRepository extends JpaRepository<RevenueFact, Long> 
 
     boolean existsBySourceInvoiceIdAndItemIdAndEntryType(UUID sourceInvoiceId, UUID itemId, RevenueEntryType entryType);
 
-    List<RevenueFact> findBySourceInvoiceIdAndRevenueTypeAndEntryType(UUID sourceInvoiceId, RevenueType revenueType, RevenueEntryType entryType);
+    @Query("select r from RevenueFact r where r.sourceInvoiceId = :invoiceId and r.revenueType = :revenueType and r.entryType = :entryType")
+    List<RevenueFact> findInvoiceEntries(@Param("invoiceId") UUID invoiceId, @Param("revenueType") RevenueType revenueType,
+                                         @Param("entryType") RevenueEntryType entryType);
 
     @Modifying
     @Query("UPDATE RevenueFact r SET r.doctorName = :name WHERE r.doctorId = :userId")

@@ -47,7 +47,7 @@ class DoctorStatusServiceImplTest {
     void statusOf_isBusyWhenExaminingAPatient() {
         when(visitRepository.existsByDoctorIdAndStatus(uid(1), VisitStatus.IN_PROGRESS)).thenReturn(true);
 
-        assertThat(service.statusOf(uid(1))).isEqualTo(DoctorStatus.BUSY);
+        assertThat(service.getStatus(uid(1))).isEqualTo(DoctorStatus.BUSY);
     }
 
     @Test
@@ -55,14 +55,14 @@ class DoctorStatusServiceImplTest {
         // v3.0: ca WAITING đã gán KHÔNG làm Bác sĩ BUSY (chỉ "có ca IN_PROGRESS" mới BUSY); Lễ tân vẫn xếp thêm bất cứ lúc nào
         when(visitRepository.existsByDoctorIdAndStatus(uid(1), VisitStatus.IN_PROGRESS)).thenReturn(false);
 
-        assertThat(service.statusOf(uid(1))).isEqualTo(DoctorStatus.AVAILABLE);
+        assertThat(service.getStatus(uid(1))).isEqualTo(DoctorStatus.AVAILABLE);
         verify(visitRepository, never()).existsByDoctorIdAndStatus(uid(1), VisitStatus.WAITING);
     }
 
     @Test
     void statusOf_isAvailableWhenNothingIsPending_evenIfResultsAreWaiting() {
         // v3.0 không còn "Khóa ưu tiên": ca RESULTS_READY nằm đầu hàng đợi của bác sĩ nhưng không làm đổi trạng thái bác sĩ
-        assertThat(service.statusOf(uid(1))).isEqualTo(DoctorStatus.AVAILABLE);
+        assertThat(service.getStatus(uid(1))).isEqualTo(DoctorStatus.AVAILABLE);
     }
 
     @Test
@@ -74,7 +74,7 @@ class DoctorStatusServiceImplTest {
     void statusOf_isBusyWhileExaminingAPatient() {
         when(visitRepository.existsByDoctorIdAndStatus(uid(1), VisitStatus.IN_PROGRESS)).thenReturn(true);
 
-        assertThat(service.statusOf(uid(1))).isEqualTo(DoctorStatus.BUSY);
+        assertThat(service.getStatus(uid(1))).isEqualTo(DoctorStatus.BUSY);
     }
 
     @Test
@@ -83,11 +83,11 @@ class DoctorStatusServiceImplTest {
                 doctor(1L, "BS A", "P01"), doctor(2L, "BS B", "P02"), doctor(3L, "BS C", "P03"))));
         when(visitRepository.findDoctorIdsWithStatusIn(List.of(VisitStatus.IN_PROGRESS))).thenReturn(Set.of(uid(1)));
         java.time.LocalDate today = java.time.LocalDate.of(2026, 10, 30);   // CLOCK cố định 30/10/2026
-        when(redis.waitingCount(today, QueueType.DOCTOR, uid(1))).thenReturn(2L);   // ZCARD số phiếu DOCTOR đang chờ
-        when(redis.waitingCount(today, QueueType.DOCTOR, uid(2))).thenReturn(3L);
-        when(redis.waitingCount(today, QueueType.DOCTOR, uid(3))).thenReturn(0L);
+        when(redis.countWaiting(today, QueueType.DOCTOR, uid(1))).thenReturn(2L);   // ZCARD số phiếu DOCTOR đang chờ
+        when(redis.countWaiting(today, QueueType.DOCTOR, uid(2))).thenReturn(3L);
+        when(redis.countWaiting(today, QueueType.DOCTOR, uid(3))).thenReturn(0L);
 
-        List<DoctorStatusResponse> board = service.board();
+        List<DoctorStatusResponse> board = service.getStatusBoard();
 
         assertThat(board).extracting(DoctorStatusResponse::status)
                 .containsExactly(DoctorStatus.BUSY, DoctorStatus.AVAILABLE, DoctorStatus.AVAILABLE);
@@ -99,7 +99,7 @@ class DoctorStatusServiceImplTest {
     void board_failsAsServiceUnavailableWhenAuthReturnsNothing() {
         when(authClient.getActiveDoctors()).thenReturn(null);
 
-        assertError(ErrorCode.SERVICE_UNAVAILABLE, () -> service.board());
+        assertError(ErrorCode.SERVICE_UNAVAILABLE, () -> service.getStatusBoard());
     }
 
     private static UserSummaryResponse doctor(long id, String name, String room) {

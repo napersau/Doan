@@ -47,8 +47,8 @@ public class ReportingRabbitConfig {
         };
         for (String[] entry : queues) {
             String queueName = entry[0];
-            Queue queue = RabbitCommonConfig.durableQueueWithDlq(queueName);
-            Queue deadLetterQueue = RabbitCommonConfig.deadLetterQueue(queueName);
+            Queue queue = RabbitCommonConfig.buildDurableQueue(queueName);
+            Queue deadLetterQueue = RabbitCommonConfig.buildDeadLetterQueue(queueName);
             declarations.add(queue);
             declarations.add(deadLetterQueue);
             declarations.add(BindingBuilder.bind(queue).to(clinicEventsExchange).with(entry[1]));

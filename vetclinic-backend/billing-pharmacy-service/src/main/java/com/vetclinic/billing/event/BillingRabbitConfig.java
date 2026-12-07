@@ -23,12 +23,12 @@ public class BillingRabbitConfig {
 
     @Bean
     public Queue prescriptionCreatedQueue() {
-        return RabbitCommonConfig.durableQueueWithDlq(PRESCRIPTION_CREATED_QUEUE);
+        return RabbitCommonConfig.buildDurableQueue(PRESCRIPTION_CREATED_QUEUE);
     }
 
     @Bean
     public Queue prescriptionCreatedDeadLetterQueue() {
-        return RabbitCommonConfig.deadLetterQueue(PRESCRIPTION_CREATED_QUEUE);
+        return RabbitCommonConfig.buildDeadLetterQueue(PRESCRIPTION_CREATED_QUEUE);
     }
 
     @Bean

@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
  *   <li>{@link ParaclinicalResultsReadyEvent} (T06) -> phiếu DOCTOR priority 1 cho Bác sĩ khám chính, không thu tiền.</li>
  * </ul>
  * Không cần {@code processed_events}: chống phát trùng bằng khóa {@code queue:dedupe:visit:{visitId}:...} (chung với việc dựng lại / đối soát, xem
- * {@link QueueCoordinator#doctorKey}) ngay trong {@code issue_ticket.lua}. Lỗi (Redis không
+ * {@link QueueCoordinator#buildDoctorKey}) ngay trong {@code issue_ticket.lua}. Lỗi (Redis không
  * truy cập được -> CLIN_1318) thì ném lên để RabbitMQ thử lại 3 lần rồi đưa vào DLQ; vì sự kiện nằm trong outbox, đã thu tiền thì chắc chắn tới được đây.
  * Trạng thái ca đọc lại từ MySQL lúc xử lý (không tin payload): ca đã hủy / đã rời bước chờ tương ứng thì không phát phiếu. Dòng đợt khám được KHÓA (FOR UPDATE)
  * suốt lúc kiểm tra + phát phiếu, cùng khóa với mọi chuyển trạng thái (VisitSupport.lock): hủy / đóng ca xảy ra trước thì listener thấy trạng thái mới và bỏ qua,
@@ -75,7 +75,7 @@ public class QueueIssuerListener {
                 byQueue.computeIfAbsent(line.queueType(), k -> new ArrayList<>()).add(line);
             }
         }
-        List<TicketView> open = queue.openTicketsOf(visit.getId());
+        List<TicketView> open = queue.findOpenTickets(visit.getId());
         for (Map.Entry<String, List<ServiceInvoicePaidEvent.Line>> entry : byQueue.entrySet()) {
             QueueType type = QueueType.valueOf(entry.getKey());
             List<UUID> detailIds = entry.getValue().stream().map(ServiceInvoicePaidEvent.Line::visitServiceDetailId).toList();
@@ -84,7 +84,7 @@ public class QueueIssuerListener {
                 boolean hasTicket = open.stream().anyMatch(t -> t.queueType() == QueueType.DOCTOR);
                 if (visit.getStatus() == VisitStatus.WAITING && !hasTicket) {
                     queue.issue(visit, QueueType.DOCTOR, visit.getDoctorId(), priority, e.paidAt(), e.cashierId(), detailIds,
-                            QueueCoordinator.doctorKey(visit.getId(), false), null);
+                            QueueCoordinator.buildDoctorKey(visit.getId(), false), null);
                 }
             } else {
                 Set<UUID> alreadyTicketed = open.stream().filter(t -> t.queueType() != QueueType.DOCTOR)
@@ -96,7 +96,7 @@ public class QueueIssuerListener {
                         .filter(id -> details.containsKey(id) && details.get(id).getStatus() == ServiceDetailStatus.PENDING
                                 && !alreadyTicketed.contains(id)).toList();
                 if (!ticketable.isEmpty()) {
-                    queue.issue(visit, type, null, priority, e.paidAt(), e.cashierId(), ticketable, QueueCoordinator.roomKey(visit.getId(), type, ticketable), null);
+                    queue.issue(visit, type, null, priority, e.paidAt(), e.cashierId(), ticketable, QueueCoordinator.buildRoomKey(visit.getId(), type, ticketable), null);
                 }
             }
         }
@@ -106,17 +106,17 @@ public class QueueIssuerListener {
     public void onVisitCheckedIn(VisitCheckedInEvent event) {
         tx.executeWithoutResult(s -> {
             PetVisit visit = visitRepository.findByIdForUpdate(event.visitId()).orElse(null);
-            if (visit == null || visit.getStatus() != VisitStatus.WAITING || queue.activeDoctorTicket(visit.getId()).isPresent()) {
+            if (visit == null || visit.getStatus() != VisitStatus.WAITING || queue.findActiveDoctorTicket(visit.getId()).isPresent()) {
                 return;
             }
             // Ca thường chờ nộp phí khám mới có phiếu; chỉ ca cấp cứu (khám trước, thu sau) hoặc phí khám không thu trước theo danh mục được phát ngay
             boolean noPrepayment = detailRepository.findByVisitIdOrderByIdAsc(visit.getId()).stream()
-                    .anyMatch(d -> d.getService().getCategory().is(ServiceCategory.EXAMINATION) && !d.getService().isRequiresPrepayment());
+                    .anyMatch(d -> d.getService().getCategory().hasCode(ServiceCategory.EXAMINATION) && !d.getService().requiresPrepayment());
             if (!event.emergency() && !noPrepayment) {
                 return;
             }
             queue.issue(visit, QueueType.DOCTOR, visit.getDoctorId(), event.emergency() ? 2 : 0, event.occurredAt(), null, List.of(),
-                    QueueCoordinator.doctorKey(visit.getId(), false), null);
+                    QueueCoordinator.buildDoctorKey(visit.getId(), false), null);
         });
     }
 
@@ -124,11 +124,11 @@ public class QueueIssuerListener {
     public void onResultsReady(ParaclinicalResultsReadyEvent event) {
         tx.executeWithoutResult(s -> {
             PetVisit visit = visitRepository.findByIdForUpdate(event.visitId()).orElse(null);
-            if (visit == null || visit.getStatus() != VisitStatus.RESULTS_READY || queue.activeDoctorTicket(visit.getId()).isPresent()) {
+            if (visit == null || visit.getStatus() != VisitStatus.RESULTS_READY || queue.findActiveDoctorTicket(visit.getId()).isPresent()) {
                 return;
             }
             // T06: ca có đủ kết quả CLS -> phiếu ưu tiên 1 cho Bác sĩ khám chính, không thu tiền (đứng đầu hàng đợi, chỉ sau ca cấp cứu)
-            queue.issue(visit, QueueType.DOCTOR, visit.getDoctorId(), 1, event.occurredAt(), null, List.of(), QueueCoordinator.doctorKey(visit.getId(), true), null);
+            queue.issue(visit, QueueType.DOCTOR, visit.getDoctorId(), 1, event.occurredAt(), null, List.of(), QueueCoordinator.buildDoctorKey(visit.getId(), true), null);
         });
     }
 }

@@ -23,7 +23,7 @@ import java.util.List;
 public class AppointmentRabbitConfig {
 
     public static final String SERVICE_NAME = "appointment-service";
-    // Phải là hằng số compile-time (dùng trong @RabbitListener), nên ghép từ hằng số chứ không gọi EventRouting.queueName()
+    // Phải là hằng số compile-time (dùng trong @RabbitListener), nên ghép từ hằng số chứ không gọi EventRouting.buildQueueName()
     public static final String VISIT_CHECKED_IN_QUEUE = SERVICE_NAME + "." + EventRouting.VISIT_CHECKED_IN;
     public static final String USER_PROFILE_UPDATED_QUEUE = SERVICE_NAME + "." + EventRouting.USER_PROFILE_UPDATED;
     public static final String PET_UPDATED_QUEUE = SERVICE_NAME + "." + EventRouting.PET_UPDATED;
@@ -38,8 +38,8 @@ public class AppointmentRabbitConfig {
         };
         for (String[] entry : queues) {
             String queueName = entry[0];
-            Queue queue = RabbitCommonConfig.durableQueueWithDlq(queueName);
-            Queue deadLetterQueue = RabbitCommonConfig.deadLetterQueue(queueName);
+            Queue queue = RabbitCommonConfig.buildDurableQueue(queueName);
+            Queue deadLetterQueue = RabbitCommonConfig.buildDeadLetterQueue(queueName);
             declarations.add(queue);
             declarations.add(deadLetterQueue);
             declarations.add(BindingBuilder.bind(queue).to(clinicEventsExchange).with(entry[1]));

@@ -90,11 +90,11 @@ class QueueRedisRepositoryLiveTest {
 
         assertThat(List.of(normalEarly.ticketNo(), normalLate.ticketNo(), results.ticketNo(), emergency.ticketNo())).containsExactly(1, 2, 3, 4);
         assertThat(lab.ticketNo()).isEqualTo(1);   // bộ đếm riêng từng loại hàng đợi
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor)).containsExactly(emergency.ticketId(), results.ticketId(), normalEarly.ticketId(), normalLate.ticketId());
-        assertThat(repo.waitingCount(day, QueueType.DOCTOR, doctor)).isEqualTo(4);
-        assertThat(repo.waiting(day, QueueType.LABORATORY, null)).containsExactly(lab.ticketId());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor)).containsExactly(emergency.ticketId(), results.ticketId(), normalEarly.ticketId(), normalLate.ticketId());
+        assertThat(repo.countWaiting(day, QueueType.DOCTOR, doctor)).isEqualTo(4);
+        assertThat(repo.findWaitingTicketIds(day, QueueType.LABORATORY, null)).containsExactly(lab.ticketId());
         assertThat(redis.getExpire("ticket:" + normalEarly.ticketId())).isBetween(1L, 36L * 3600);   // TTL 36 giờ
-        assertThat(repo.ticket(normalEarly.ticketId()).orElseThrow()).containsEntry("status", "WAITING").containsEntry("calledCount", "0")
+        assertThat(repo.findTicketFields(normalEarly.ticketId()).orElseThrow()).containsEntry("status", "WAITING").containsEntry("calledCount", "0")
                 .containsEntry("ticketNo", "1").containsEntry("petName", "Lu");
     }
 
@@ -110,8 +110,8 @@ class QueueRedisRepositoryLiveTest {
         assertThat(again.ticketId()).isEqualTo(first.ticketId());
         assertThat(again.ticketNo()).isEqualTo(first.ticketNo());
         assertThat(next.ticketNo()).isEqualTo(first.ticketNo() + 1);   // nhận lại sự kiện không tốn số
-        assertThat(repo.waitingCount(day, QueueType.DOCTOR, doctor)).isEqualTo(2);
-        assertThat(repo.openTicketsOf(visit)).containsExactly(first.ticketId());
+        assertThat(repo.countWaiting(day, QueueType.DOCTOR, doctor)).isEqualTo(2);
+        assertThat(repo.findTicketIds(visit)).containsExactly(first.ticketId());
     }
 
     @Test
@@ -127,7 +127,7 @@ class QueueRedisRepositoryLiveTest {
                 numbers.add(f.get().ticketNo());
             }
             assertThat(numbers.stream().sorted().toList()).isEqualTo(java.util.stream.IntStream.rangeClosed(1, 50).boxed().toList());
-            assertThat(repo.waitingCount(day, QueueType.IMAGING, null)).isEqualTo(50);
+            assertThat(repo.countWaiting(day, QueueType.IMAGING, null)).isEqualTo(50);
         } finally {
             pool.shutdownNow();
         }
@@ -141,8 +141,8 @@ class QueueRedisRepositoryLiveTest {
 
         assertThat(repo.call(b.ticketId())).isEqualTo(new CallResult(QueueOutcome.OK, 1));
         assertThat(repo.call(b.ticketId())).isEqualTo(new CallResult(QueueOutcome.OK, 2));   // "Gọi lại"
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor)).containsExactly(a.ticketId(), b.ticketId());   // thứ tự không đổi
-        assertThat(repo.ticket(b.ticketId()).orElseThrow()).containsEntry("status", "WAITING").containsEntry("calledCount", "2").containsKey("lastCalledAt");
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor)).containsExactly(a.ticketId(), b.ticketId());   // thứ tự không đổi
+        assertThat(repo.findTicketFields(b.ticketId()).orElseThrow()).containsEntry("status", "WAITING").containsEntry("calledCount", "2").containsKey("lastCalledAt");
         assertThat(repo.call(UUID.randomUUID())).isEqualTo(new CallResult(QueueOutcome.NOT_FOUND, 0));
     }
 
@@ -164,8 +164,8 @@ class QueueRedisRepositoryLiveTest {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor)).isEmpty();   // đang phục vụ thì rời danh sách chờ
-        assertThat(repo.ticket(ticket.ticketId()).orElseThrow()).containsEntry("status", "IN_SERVICE").containsKey("startedAt");
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor)).isEmpty();   // đang phục vụ thì rời danh sách chờ
+        assertThat(repo.findTicketFields(ticket.ticketId()).orElseThrow()).containsEntry("status", "IN_SERVICE").containsKey("startedAt");
         assertThat(repo.call(ticket.ticketId()).outcome()).isEqualTo(QueueOutcome.NOT_WAITING);   // không gọi được phiếu đang phục vụ
     }
 
@@ -177,8 +177,8 @@ class QueueRedisRepositoryLiveTest {
         assertThat(repo.start(first.ticketId())).isEqualTo(QueueOutcome.OK);
         assertThat(repo.isDoctorBusy(doctor)).isTrue();
         assertThat(repo.start(second.ticketId())).isEqualTo(QueueOutcome.DOCTOR_BUSY);
-        assertThat(repo.ticket(second.ticketId()).orElseThrow()).containsEntry("status", "WAITING");   // bị từ chối thì phiếu không đổi
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor)).containsExactly(second.ticketId());
+        assertThat(repo.findTicketFields(second.ticketId()).orElseThrow()).containsEntry("status", "WAITING");   // bị từ chối thì phiếu không đổi
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor)).containsExactly(second.ticketId());
 
         assertThat(repo.finish(first.ticketId())).isTrue();
         assertThat(repo.isDoctorBusy(doctor)).isFalse();
@@ -205,15 +205,15 @@ class QueueRedisRepositoryLiveTest {
         IssuedTicket late = issue(QueueType.DOCTOR, other, 0, t0.plusSeconds(50));
 
         assertThat(repo.move(b.ticketId(), other)).isEqualTo(QueueOutcome.OK);
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor)).containsExactly(a.ticketId());
-        assertThat(repo.waiting(day, QueueType.DOCTOR, other)).containsExactly(early.ticketId(), b.ticketId(), late.ticketId());   // chèn đúng theo giờ phát
-        assertThat(repo.ticket(b.ticketId()).orElseThrow()).containsEntry("ticketNo", String.valueOf(b.ticketNo())).containsEntry("doctorId", other.toString());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor)).containsExactly(a.ticketId());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, other)).containsExactly(early.ticketId(), b.ticketId(), late.ticketId());   // chèn đúng theo giờ phát
+        assertThat(repo.findTicketFields(b.ticketId()).orElseThrow()).containsEntry("ticketNo", String.valueOf(b.ticketNo())).containsEntry("doctorId", other.toString());
 
         assertThat(repo.move(b.ticketId(), null)).isEqualTo(QueueOutcome.OK);   // về danh sách chờ phân công
-        assertThat(repo.waiting(day, QueueType.DOCTOR, null)).containsExactly(b.ticketId());
-        assertThat(repo.waiting(day, QueueType.DOCTOR, other)).containsExactly(early.ticketId(), late.ticketId());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, null)).containsExactly(b.ticketId());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, other)).containsExactly(early.ticketId(), late.ticketId());
         assertThat(repo.move(b.ticketId(), doctor)).isEqualTo(QueueOutcome.OK);   // phân công lại
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor)).containsExactly(a.ticketId(), b.ticketId());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor)).containsExactly(a.ticketId(), b.ticketId());
     }
 
     @Test
@@ -230,12 +230,12 @@ class QueueRedisRepositoryLiveTest {
         UUID visit = UUID.randomUUID();
         IssuedTicket waiting = repo.issue(request(UUID.randomUUID().toString(), QueueType.DOCTOR, doctor, visit, 0, Instant.now()));
         IssuedTicket lab = repo.issue(request(UUID.randomUUID().toString(), QueueType.LABORATORY, null, visit, 0, Instant.now()));
-        assertThat(repo.openTicketsOf(visit)).containsExactlyInAnyOrder(waiting.ticketId(), lab.ticketId());
+        assertThat(repo.findTicketIds(visit)).containsExactlyInAnyOrder(waiting.ticketId(), lab.ticketId());
 
         assertThat(repo.finish(waiting.ticketId())).isTrue();   // hủy khi còn chờ cũng gỡ khỏi hàng đợi
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor)).isEmpty();
-        assertThat(repo.ticket(waiting.ticketId())).isEmpty();
-        assertThat(repo.openTicketsOf(visit)).containsExactly(lab.ticketId());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor)).isEmpty();
+        assertThat(repo.findTicketFields(waiting.ticketId())).isEmpty();
+        assertThat(repo.findTicketIds(visit)).containsExactly(lab.ticketId());
         assertThat(repo.finish(waiting.ticketId())).isFalse();   // chạy lại: không lỗi
         assertThat(repo.finish(lab.ticketId())).isTrue();
         assertThat(redis.hasKey("queue:visit:" + visit)).isFalse();   // Set rỗng tự biến mất
@@ -254,25 +254,25 @@ class QueueRedisRepositoryLiveTest {
 
     @Test
     void ensureSeqAtLeast_raisesTheCounterToTheHistoryMaximum_neverLowersIt_soNewNumbersDoNotCollideWithTheHistory() {
-        assertThat(repo.seqExists(day, QueueType.DOCTOR)).isFalse();
-        repo.ensureSeqAtLeast(day, QueueType.DOCTOR, 7);   // Redis mất bộ đếm; lịch sử đã dùng tới số 7
-        assertThat(repo.seqExists(day, QueueType.DOCTOR)).isTrue();
-        assertThat(redis.getExpire("queue:seq:" + QueueKeys.day(day) + ":DOCTOR")).isBetween(1L, 48L * 3600);
+        assertThat(repo.isSequenceInitialized(day, QueueType.DOCTOR)).isFalse();
+        repo.ensureSequenceAtLeast(day, QueueType.DOCTOR, 7);   // Redis mất bộ đếm; lịch sử đã dùng tới số 7
+        assertThat(repo.isSequenceInitialized(day, QueueType.DOCTOR)).isTrue();
+        assertThat(redis.getExpire("queue:seq:" + QueueKeys.formatDay(day) + ":DOCTOR")).isBetween(1L, 48L * 3600);
         assertThat(issue(QueueType.DOCTOR, doctor, 0, Instant.now()).ticketNo()).isEqualTo(8);   // số kế tiếp là 8
-        repo.ensureSeqAtLeast(day, QueueType.DOCTOR, 3);   // số nhỏ hơn bộ đếm hiện tại: không hạ
+        repo.ensureSequenceAtLeast(day, QueueType.DOCTOR, 3);   // số nhỏ hơn bộ đếm hiện tại: không hạ
         assertThat(issue(QueueType.DOCTOR, doctor, 0, Instant.now()).ticketNo()).isEqualTo(9);
-        repo.ensureSeqAtLeast(day, QueueType.DOCTOR, 20);
+        repo.ensureSequenceAtLeast(day, QueueType.DOCTOR, 20);
         assertThat(issue(QueueType.DOCTOR, doctor, 0, Instant.now()).ticketNo()).isEqualTo(21);
     }
 
     @Test
     void metaKey_marksTheDayAsBuilt_andDisappearsWhenRedisIsWiped() {
-        assertThat(repo.metaPresent(day)).isFalse();
-        repo.markMeta(day, Instant.now());
-        assertThat(repo.metaPresent(day)).isTrue();
-        assertThat(redis.getExpire(QueueKeys.meta(day))).isBetween(1L, 48L * 3600);
-        redis.delete(QueueKeys.meta(day));   // mô phỏng Redis bị xóa
-        assertThat(repo.metaPresent(day)).isFalse();
+        assertThat(repo.isMetaPresent(day)).isFalse();
+        repo.markQueueInitialized(day, Instant.now());
+        assertThat(repo.isMetaPresent(day)).isTrue();
+        assertThat(redis.getExpire(QueueKeys.buildMetaKey(day))).isBetween(1L, 48L * 3600);
+        redis.delete(QueueKeys.buildMetaKey(day));   // mô phỏng Redis bị xóa
+        assertThat(repo.isMetaPresent(day)).isFalse();
     }
 
     @Test
@@ -296,6 +296,6 @@ class QueueRedisRepositoryLiveTest {
     @Test
     void collectionsOfTicketIdsAreReadableAsStrings() {
         IssuedTicket t = issue(QueueType.DOCTOR, doctor, 0, Instant.now());
-        assertThat(repo.waiting(day, QueueType.DOCTOR, doctor).stream().map(UUID::toString).collect(Collectors.toList())).containsExactly(t.ticketId().toString());
+        assertThat(repo.findWaitingTicketIds(day, QueueType.DOCTOR, doctor).stream().map(UUID::toString).collect(Collectors.toList())).containsExactly(t.ticketId().toString());
     }
 }

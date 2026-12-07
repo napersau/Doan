@@ -107,7 +107,7 @@ class QueueRebuildServiceTest {
     }
 
     private void invoices(ServiceInvoice... invoices) {
-        lenient().when(support.invoicesOf(any())).thenAnswer(inv -> {
+        lenient().when(support.findInvoices(any())).thenAnswer(inv -> {
             java.util.Map<UUID, ServiceInvoice> map = new java.util.HashMap<>();
             for (ServiceInvoice i : invoices) {
                 map.put(i.getVisitServiceDetailId(), i);
@@ -128,8 +128,8 @@ class QueueRebuildServiceTest {
         QueueRebuildService.Result result = service.rebuild(Duration.ZERO);
 
         assertThat(result).isEqualTo(new QueueRebuildService.Result(true, 1, 0, 0));
-        verify(queue).issue(eq(v), eq(QueueType.DOCTOR), eq(DOCTOR), eq(0), eq(T_130), isNull(), eq(List.of()), eq(QueueCoordinator.doctorKey(lid(100L), false)), isNull());
-        verify(redis).markMeta(TODAY, NOW);   // đánh dấu hàng đợi hôm nay đã được dựng
+        verify(queue).issue(eq(v), eq(QueueType.DOCTOR), eq(DOCTOR), eq(0), eq(T_130), isNull(), eq(List.of()), eq(QueueCoordinator.buildDoctorKey(lid(100L), false)), isNull());
+        verify(redis).markQueueInitialized(TODAY, NOW);   // đánh dấu hàng đợi hôm nay đã được dựng
     }
 
     @Test
@@ -140,11 +140,11 @@ class QueueRebuildServiceTest {
         waiting(unpaid, ticketed, noExam);
         details(detail(1L, 100L, exam(), ServiceDetailStatus.PENDING), detail(2L, 101L, exam(), ServiceDetailStatus.PENDING));
         invoices(invoice(1L, PaymentStatus.PENDING, null), invoice(2L, PaymentStatus.PAID, T_130));
-        lenient().when(queue.activeDoctorTicket(lid(101L))).thenReturn(java.util.Optional.of(ticket(60L, QueueType.DOCTOR, 101L, DOCTOR, 1, 0, TicketStatus.WAITING)));
+        lenient().when(queue.findActiveDoctorTicket(lid(101L))).thenReturn(java.util.Optional.of(ticket(60L, QueueType.DOCTOR, 101L, DOCTOR, 1, 0, TicketStatus.WAITING)));
 
         QueueRebuildService.Result result = service.rebuild(Duration.ZERO);
 
-        assertThat(result.total()).isZero();   // chưa nộp phí: ở mục "chờ nộp phí"; đã có phiếu: không phát lại (idempotent)
+        assertThat(result.countTotal()).isZero();   // chưa nộp phí: ở mục "chờ nộp phí"; đã có phiếu: không phát lại (idempotent)
         verify(queue, never()).issue(any(), any(), any(), anyInt(), any(), any(), anyList(), anyString(), any());
     }
 
@@ -158,7 +158,7 @@ class QueueRebuildServiceTest {
 
         service.rebuild(Duration.ZERO);
 
-        verify(queue).issue(eq(v), eq(QueueType.DOCTOR), eq(DOCTOR), eq(2), eq(v.getCheckedInAt()), isNull(), eq(List.of()), eq(QueueCoordinator.doctorKey(lid(100L), false)), isNull());
+        verify(queue).issue(eq(v), eq(QueueType.DOCTOR), eq(DOCTOR), eq(2), eq(v.getCheckedInAt()), isNull(), eq(List.of()), eq(QueueCoordinator.buildDoctorKey(lid(100L), false)), isNull());
     }
 
     @Test
@@ -196,9 +196,9 @@ class QueueRebuildServiceTest {
         details(detail(1L, 100L, exam(), ServiceDetailStatus.PENDING));
         invoices(invoice(1L, PaymentStatus.PAID, T_150));   // thu cách đây 10 phút
 
-        assertThat(service.rebuild(Duration.ofMinutes(30)).total()).isZero();   // mới hơn mức tuổi tối thiểu: sự kiện còn đang tới
+        assertThat(service.rebuild(Duration.ofMinutes(30)).countTotal()).isZero();   // mới hơn mức tuổi tối thiểu: sự kiện còn đang tới
         verify(queue, never()).issue(any(), any(), any(), anyInt(), any(), any(), anyList(), anyString(), any());
-        assertThat(service.rebuild(Duration.ofMinutes(5)).total()).isEqualTo(1);
+        assertThat(service.rebuild(Duration.ofMinutes(5)).countTotal()).isEqualTo(1);
     }
 
     @Test
@@ -227,7 +227,7 @@ class QueueRebuildServiceTest {
         QueueRebuildService.Result result = service.rebuild(Duration.ZERO);
 
         assertThat(result.doctorTickets()).isEqualTo(1);
-        verify(queue).issue(eq(v), eq(QueueType.DOCTOR), eq(DOCTOR), eq(1), eq(T_140), isNull(), eq(List.of()), eq(QueueCoordinator.doctorKey(lid(100L), true)), isNull());
+        verify(queue).issue(eq(v), eq(QueueType.DOCTOR), eq(DOCTOR), eq(1), eq(T_140), isNull(), eq(List.of()), eq(QueueCoordinator.buildDoctorKey(lid(100L), true)), isNull());
     }
 
     // ================================================================== phiếu phòng XN / CĐHA
@@ -249,15 +249,15 @@ class QueueRebuildServiceTest {
                 detail(9L, 100L, vaccine, ServiceDetailStatus.PENDING));  // dịch vụ tại phòng -> không có phiếu
         invoices(invoice(2L, PaymentStatus.PAID, T_140), invoice(3L, PaymentStatus.PAID, T_130), invoice(4L, PaymentStatus.PAID, T_150),
                 invoice(5L, PaymentStatus.PENDING, null), invoice(6L, PaymentStatus.PAID, T_130), invoice(7L, PaymentStatus.PAID, T_130));
-        when(queue.openTicketsOf(lid(100L))).thenReturn(List.of(ticket(70L, QueueType.IMAGING, 100L, null, 1, 0, TicketStatus.WAITING, List.of(lid(6L)))));
+        when(queue.findOpenTickets(lid(100L))).thenReturn(List.of(ticket(70L, QueueType.IMAGING, 100L, null, 1, 0, TicketStatus.WAITING, List.of(lid(6L)))));
 
         QueueRebuildService.Result result = service.rebuild(Duration.ZERO);
 
         assertThat(result).isEqualTo(new QueueRebuildService.Result(true, 0, 2, 0));
         verify(queue).issue(eq(v), eq(QueueType.LABORATORY), isNull(), eq(0), eq(T_140), isNull(), eq(List.of(lid(2L))),
-                eq(QueueCoordinator.roomKey(lid(100L), QueueType.LABORATORY, List.of(lid(2L)))), isNull());
+                eq(QueueCoordinator.buildRoomKey(lid(100L), QueueType.LABORATORY, List.of(lid(2L)))), isNull());
         verify(queue).issue(eq(v), eq(QueueType.IMAGING), isNull(), eq(0), eq(T_130), isNull(), eq(List.of(lid(3L), lid(4L))),   // giờ của phiếu = giờ thu sớm nhất
-                eq(QueueCoordinator.roomKey(lid(100L), QueueType.IMAGING, List.of(lid(3L), lid(4L)))), isNull());
+                eq(QueueCoordinator.buildRoomKey(lid(100L), QueueType.IMAGING, List.of(lid(3L), lid(4L)))), isNull());
     }
 
     @Test
@@ -278,10 +278,10 @@ class QueueRebuildServiceTest {
 
     @Test
     void metaPresent_asksRedisAboutTodaysMetaKey() {
-        when(redis.metaPresent(TODAY)).thenReturn(true, false);
+        when(redis.isMetaPresent(TODAY)).thenReturn(true, false);
 
-        assertThat(service.metaPresent()).isTrue();
-        assertThat(service.metaPresent()).isFalse();
+        assertThat(service.isMetaPresent()).isTrue();
+        assertThat(service.isMetaPresent()).isFalse();
     }
 
     @Test
@@ -289,7 +289,7 @@ class QueueRebuildServiceTest {
         QueueRebuildService.Result result = service.rebuild(Duration.ZERO);
 
         assertThat(result).isEqualTo(new QueueRebuildService.Result(true, 0, 0, 0));
-        verify(redis).markMeta(TODAY, NOW);
+        verify(redis).markQueueInitialized(TODAY, NOW);
         assertThat(Map.of()).isEmpty();
     }
 }

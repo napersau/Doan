@@ -18,7 +18,9 @@ public interface DoctorDailyPerformanceRepository extends JpaRepository<DoctorDa
     @Query("DELETE FROM DoctorDailyPerformance d WHERE d.businessDate >= :from")
     int deleteFromDate(@Param("from") LocalDate from);
 
-    List<DoctorDailyPerformance> findByBusinessDateBetweenOrderByBusinessDateAsc(LocalDate from, LocalDate to);
+    /** Các dòng hiệu suất trong khoảng ngày (cả hai đầu), ngày cũ trước. */
+    @Query("select d from DoctorDailyPerformance d where d.businessDate between :from and :to order by d.businessDate")
+    List<DoctorDailyPerformance> findInDateRange(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /**
      * Cộng dồn nguyên tử số ca / doanh thu dịch vụ của một Bác sĩ trong ngày (upsert một câu lệnh). {@code doctorId} truyền dạng 16 byte

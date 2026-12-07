@@ -19,14 +19,14 @@ class MedicineInvoiceAmountsTest {
     void standardFlow_tenClavamoxAtFivePercentVat() {
         List<MedicineInvoiceItem> items = List.of(line(10, "15000", "0.05"));
 
-        assertThat(MedicineInvoiceAmounts.beforeVat(items)).isEqualByComparingTo("150000.00");
-        assertThat(MedicineInvoiceAmounts.vat(items)).isEqualByComparingTo("7500.00");
-        assertThat(MedicineInvoiceAmounts.payable(items, BigDecimal.ZERO)).isEqualByComparingTo("157500.00");
+        assertThat(MedicineInvoiceAmounts.calculateBeforeVat(items)).isEqualByComparingTo("150000.00");
+        assertThat(MedicineInvoiceAmounts.calculateVat(items)).isEqualByComparingTo("7500.00");
+        assertThat(MedicineInvoiceAmounts.calculatePayable(items, BigDecimal.ZERO)).isEqualByComparingTo("157500.00");
     }
 
     @Test
     void editedToEightPills_keepsSnapshotPrice() {
-        assertThat(MedicineInvoiceAmounts.payable(List.of(line(8, "15000", "0.05")), BigDecimal.ZERO))
+        assertThat(MedicineInvoiceAmounts.calculatePayable(List.of(line(8, "15000", "0.05")), BigDecimal.ZERO))
                 .isEqualByComparingTo("126000.00");
     }
 
@@ -34,16 +34,16 @@ class MedicineInvoiceAmountsTest {
     void eachLineKeepsItsOwnVatRate_andDiscountIsSubtractedFromTheTotal() {
         List<MedicineInvoiceItem> items = List.of(line(10, "15000", "0.05"), line(1, "180000", "0.10"));
 
-        assertThat(MedicineInvoiceAmounts.beforeVat(items)).isEqualByComparingTo("330000.00");
-        assertThat(MedicineInvoiceAmounts.vat(items)).isEqualByComparingTo("25500.00");   // 7.500 + 18.000
-        assertThat(MedicineInvoiceAmounts.payable(items, new BigDecimal("5500"))).isEqualByComparingTo("350000.00");
-        assertThat(MedicineInvoiceAmounts.gross(items)).isEqualByComparingTo("355500");   // trần của giảm giá
+        assertThat(MedicineInvoiceAmounts.calculateBeforeVat(items)).isEqualByComparingTo("330000.00");
+        assertThat(MedicineInvoiceAmounts.calculateVat(items)).isEqualByComparingTo("25500.00");   // 7.500 + 18.000
+        assertThat(MedicineInvoiceAmounts.calculatePayable(items, new BigDecimal("5500"))).isEqualByComparingTo("350000.00");
+        assertThat(MedicineInvoiceAmounts.calculateGross(items)).isEqualByComparingTo("355500");   // trần của giảm giá
     }
 
     @Test
     void roundsHalfUpToTwoDecimals() {
         // 3 × 333,33 × 1,05 = 1049,9895 -> 1049,99 (HALF_UP)
-        assertThat(MedicineInvoiceAmounts.payable(List.of(line(3, "333.33", "0.05")), BigDecimal.ZERO))
+        assertThat(MedicineInvoiceAmounts.calculatePayable(List.of(line(3, "333.33", "0.05")), BigDecimal.ZERO))
                 .isEqualByComparingTo("1049.99");
     }
 }

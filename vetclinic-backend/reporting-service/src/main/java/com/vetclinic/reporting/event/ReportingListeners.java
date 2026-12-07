@@ -35,41 +35,41 @@ public class ReportingListeners {
 
     @RabbitListener(queues = ReportingRabbitConfig.VISIT_CHECKED_IN_QUEUE)
     public void onVisitCheckedIn(VisitCheckedInEvent event) {
-        processor.visitCheckedIn(event);
+        processor.handleVisitCheckedIn(event);
     }
 
     @RabbitListener(queues = ReportingRabbitConfig.VISIT_COMPLETED_QUEUE)
     public void onVisitCompleted(VisitCompletedEvent event) {
-        processor.visitCompleted(event);
+        processor.handleVisitCompleted(event);
     }
 
     @RabbitListener(queues = ReportingRabbitConfig.VISIT_CANCELLED_QUEUE)
     public void onVisitCancelled(VisitCancelledEvent event) {
-        processor.visitCancelled(event);
+        processor.handleVisitCancelled(event);
     }
 
     @RabbitListener(queues = ReportingRabbitConfig.INVOICE_SERVICE_PAID_QUEUE)
     public void onServiceInvoicePaid(ServiceInvoicePaidEvent event) {
-        processor.serviceInvoicePaid(event);
+        processor.handleServiceInvoicePaid(event);
     }
 
     @RabbitListener(queues = ReportingRabbitConfig.INVOICE_SERVICE_REFUNDED_QUEUE)
     public void onServiceInvoiceRefunded(ServiceInvoiceRefundedEvent event) {
-        processor.serviceInvoiceRefunded(event);
+        processor.handleServiceInvoiceRefunded(event);
     }
 
     @RabbitListener(queues = ReportingRabbitConfig.MEDICINE_INVOICE_PAID_QUEUE)
     public void onMedicineInvoicePaid(MedicineInvoicePaidEvent event) {
-        processor.medicineInvoicePaid(event);
+        processor.handleMedicineInvoicePaid(event);
     }
 
     @RabbitListener(queues = ReportingRabbitConfig.USER_PROFILE_UPDATED_QUEUE)
     public void onUserProfileUpdated(UserProfileUpdatedEvent event) {
-        processor.userProfileUpdated(event);
+        processor.handleUserProfileUpdated(event);
     }
 
     @RabbitListener(queues = ReportingRabbitConfig.PET_UPDATED_QUEUE)
     public void onPetUpdated(PetUpdatedEvent event) {
-        processor.petUpdated(event);
+        processor.handlePetUpdated(event);
     }
 }

@@ -48,7 +48,7 @@ public final class UserSpecifications {
      * Danh sách NHÂN SỰ: chỉ tài khoản có hồ sơ nhân sự; từ khóa tìm thêm theo mã nhân viên và số phòng.
      * Dùng cho {@code GET /api/v1/staff} (Admin).
      */
-    public static Specification<User> staff(RoleCode role, UserStatus status, String keyword) {
+    public static Specification<User> filterStaff(RoleCode role, UserStatus status, String keyword) {
         return (root, query, cb) -> {
             Join<Object, Object> staff = root.join("staffProfile");
             Predicate base = filter(role, status, null).toPredicate(root, query, cb);

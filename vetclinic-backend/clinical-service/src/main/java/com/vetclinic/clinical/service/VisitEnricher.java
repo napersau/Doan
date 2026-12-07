@@ -37,7 +37,7 @@ public class VisitEnricher {
         if (doctorIds.isEmpty()) {
             return visits;
         }
-        Map<UUID, UserSummaryResponse> doctors = doctorsOf(doctorIds);
+        Map<UUID, UserSummaryResponse> doctors = findDoctors(doctorIds);
         return visits.stream().map(v -> {
             if (v.doctorId() == null) {
                 return v;
@@ -48,7 +48,7 @@ public class VisitEnricher {
         }).toList();
     }
 
-    private Map<UUID, UserSummaryResponse> doctorsOf(Set<UUID> doctorIds) {
+    private Map<UUID, UserSummaryResponse> findDoctors(Set<UUID> doctorIds) {
         try {
             ApiResponse<List<UserSummaryResponse>> response = authClient.getUsers(List.copyOf(doctorIds));
             Map<UUID, UserSummaryResponse> doctors = new HashMap<>();

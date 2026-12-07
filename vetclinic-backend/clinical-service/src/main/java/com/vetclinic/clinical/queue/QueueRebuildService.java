@@ -54,11 +54,11 @@ public class QueueRebuildService {
 
     /** Kết quả một lần dựng. {@code ran = false}: đang có lần dựng khác chạy nên bỏ qua. */
     public record Result(boolean ran, int doctorTickets, int roomTickets, int alreadyIssued) {
-        static Result busy() {
+        static Result createBusyResult() {
             return new Result(false, 0, 0, 0);
         }
 
-        public int total() {
+        public int countTotal() {
             return doctorTickets + roomTickets;
         }
     }
@@ -91,24 +91,24 @@ public class QueueRebuildService {
     }
 
     /** Hàng đợi của hôm nay còn nguyên (khóa queue:meta)? Redis lỗi thì ném CLIN_1318. */
-    public boolean metaPresent() {
-        return redis.metaPresent(LocalDate.now(clock));
+    public boolean isMetaPresent() {
+        return redis.isMetaPresent(LocalDate.now(clock));
     }
 
     public Result rebuild(Duration minAge) {
         if (!lock.tryLock()) {
-            return Result.busy();
+            return Result.createBusyResult();
         }
         try {
-            Result result = readTx.execute(s -> doRebuild(minAge));
-            redis.markMeta(LocalDate.now(clock), clock.instant());
+            Result result = readTx.execute(s -> rebuildFromDatabase(minAge));
+            redis.markQueueInitialized(LocalDate.now(clock), clock.instant());
             return result;
         } finally {
             lock.unlock();
         }
     }
 
-    private Result doRebuild(Duration minAge) {
+    private Result rebuildFromDatabase(Duration minAge) {
         Instant cutoff = clock.instant().minus(minAge);
         List<Candidate> candidates = new ArrayList<>();
         collectDoctorWaiting(cutoff, candidates);
@@ -142,10 +142,10 @@ public class QueueRebuildService {
         if (waiting.isEmpty()) {
             return;
         }
-        Map<UUID, List<VisitServiceDetail>> detailsByVisit = detailsOf(waiting);
-        Map<UUID, ServiceInvoice> invoices = support.invoicesOf(detailsByVisit.values().stream().flatMap(List::stream).map(VisitServiceDetail::getId).toList());
+        Map<UUID, List<VisitServiceDetail>> detailsByVisit = findDetails(waiting);
+        Map<UUID, ServiceInvoice> invoices = support.findInvoices(detailsByVisit.values().stream().flatMap(List::stream).map(VisitServiceDetail::getId).toList());
         for (PetVisit visit : waiting) {
-            if (queue.activeDoctorTicket(visit.getId()).isPresent()) {
+            if (queue.findActiveDoctorTicket(visit.getId()).isPresent()) {
                 continue;
             }
             Instant at;
@@ -155,12 +155,12 @@ public class QueueRebuildService {
                 at = visit.getCheckedInAt();
             } else {
                 VisitServiceDetail exam = detailsByVisit.getOrDefault(visit.getId(), List.of()).stream()
-                        .filter(d -> d.getService().getCategory().is(ServiceCategory.EXAMINATION)).findFirst().orElse(null);
+                        .filter(d -> d.getService().getCategory().hasCode(ServiceCategory.EXAMINATION)).findFirst().orElse(null);
                 if (exam == null) {
                     continue;
                 }
                 ServiceInvoice invoice = invoices.get(exam.getId());
-                if (!exam.getService().isRequiresPrepayment()) {
+                if (!exam.getService().requiresPrepayment()) {
                     at = visit.getCheckedInAt();   // phí khám không thu trước theo danh mục
                 } else if (invoice != null && invoice.getPaymentStatus() == PaymentStatus.PAID && invoice.getPaidAt() != null) {
                     at = invoice.getPaidAt();      // thu phí khám xong mới có phiếu
@@ -171,7 +171,7 @@ public class QueueRebuildService {
             if (at.isAfter(cutoff)) {
                 continue;                          // sự kiện còn đang trên đường tới
             }
-            out.add(new Candidate(QueueType.DOCTOR, visit, visit.getDoctorId(), priority, at, List.of(), QueueCoordinator.doctorKey(visit.getId(), false)));
+            out.add(new Candidate(QueueType.DOCTOR, visit, visit.getDoctorId(), priority, at, List.of(), QueueCoordinator.buildDoctorKey(visit.getId(), false)));
         }
     }
 
@@ -179,7 +179,7 @@ public class QueueRebuildService {
 
     private void collectResultsReady(Instant cutoff, List<Candidate> out) {
         for (PetVisit visit : visitRepository.findByStatusOrderByIdAsc(VisitStatus.RESULTS_READY)) {
-            if (queue.activeDoctorTicket(visit.getId()).isPresent()) {
+            if (queue.findActiveDoctorTicket(visit.getId()).isPresent()) {
                 continue;
             }
             Instant at = historyRepository.findByVisitIdOrderByIdAsc(visit.getId()).stream()
@@ -188,7 +188,7 @@ public class QueueRebuildService {
             if (at.isAfter(cutoff)) {
                 continue;
             }
-            out.add(new Candidate(QueueType.DOCTOR, visit, visit.getDoctorId(), 1, at, List.of(), QueueCoordinator.doctorKey(visit.getId(), true)));
+            out.add(new Candidate(QueueType.DOCTOR, visit, visit.getDoctorId(), 1, at, List.of(), QueueCoordinator.buildDoctorKey(visit.getId(), true)));
         }
     }
 
@@ -199,10 +199,10 @@ public class QueueRebuildService {
         if (visits.isEmpty()) {
             return;
         }
-        Map<UUID, List<VisitServiceDetail>> detailsByVisit = detailsOf(visits);
-        Map<UUID, ServiceInvoice> invoices = support.invoicesOf(detailsByVisit.values().stream().flatMap(List::stream).map(VisitServiceDetail::getId).toList());
+        Map<UUID, List<VisitServiceDetail>> detailsByVisit = findDetails(visits);
+        Map<UUID, ServiceInvoice> invoices = support.findInvoices(detailsByVisit.values().stream().flatMap(List::stream).map(VisitServiceDetail::getId).toList());
         for (PetVisit visit : visits) {
-            Set<UUID> ticketed = queue.openTicketsOf(visit.getId()).stream().filter(t -> t.queueType() != QueueType.DOCTOR)
+            Set<UUID> ticketed = queue.findOpenTickets(visit.getId()).stream().filter(t -> t.queueType() != QueueType.DOCTOR)
                     .flatMap(t -> t.vsdIds().stream()).collect(Collectors.toSet());
             Map<QueueType, List<VisitServiceDetail>> byRoom = new LinkedHashMap<>();
             Map<UUID, Instant> times = new LinkedHashMap<>();
@@ -214,25 +214,25 @@ public class QueueRebuildService {
                 ServiceInvoice invoice = invoices.get(d.getId());
                 boolean paid = invoice != null && invoice.getPaymentStatus() == PaymentStatus.PAID && invoice.getPaidAt() != null;
                 // Đã thu tiền thì phiếu có từ giờ thu; ca cấp cứu / dịch vụ không thu trước có phiếu từ lúc chỉ định
-                if (!paid && !visit.isEmergency() && d.getService().isRequiresPrepayment()) {
+                if (!paid && !visit.isEmergency() && d.getService().requiresPrepayment()) {
                     continue;
                 }
                 Instant at = paid ? invoice.getPaidAt() : d.getCreatedAt();
                 if (at.isAfter(cutoff)) {
                     continue;
                 }
-                byRoom.computeIfAbsent(category.queueTypeOrNull(), k -> new ArrayList<>()).add(d);
+                byRoom.computeIfAbsent(category.parseQueueTypeOrNull(), k -> new ArrayList<>()).add(d);
                 times.put(d.getId(), at);
             }
             byRoom.forEach((type, group) -> {
                 List<UUID> ids = group.stream().map(VisitServiceDetail::getId).sorted().toList();
                 Instant at = group.stream().map(d -> times.get(d.getId())).min(Comparator.naturalOrder()).orElseThrow();
-                out.add(new Candidate(type, visit, null, visit.isEmergency() ? 2 : 0, at, ids, QueueCoordinator.roomKey(visit.getId(), type, ids)));
+                out.add(new Candidate(type, visit, null, visit.isEmergency() ? 2 : 0, at, ids, QueueCoordinator.buildRoomKey(visit.getId(), type, ids)));
             });
         }
     }
 
-    private Map<UUID, List<VisitServiceDetail>> detailsOf(List<PetVisit> visits) {
+    private Map<UUID, List<VisitServiceDetail>> findDetails(List<PetVisit> visits) {
         return detailRepository.findByVisitIdInOrderByIdAsc(visits.stream().map(PetVisit::getId).toList()).stream()
                 .collect(Collectors.groupingBy(VisitServiceDetail::getVisitId, LinkedHashMap::new, Collectors.toList()));
     }

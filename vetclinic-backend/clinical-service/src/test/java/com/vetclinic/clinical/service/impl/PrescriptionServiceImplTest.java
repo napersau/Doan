@@ -139,7 +139,7 @@ class PrescriptionServiceImplTest {
         assertThat(response.doctorName()).isEqualTo("BS Tiến");
         assertThat(response.stockWarnings()).isEmpty();
         assertThat(response.allergyWarning()).isNull();
-        verify(invoiceClient, never()).status(any());   // đơn mới chưa có hóa đơn để kiểm tra
+        verify(invoiceClient, never()).getStatus(any());   // đơn mới chưa có hóa đơn để kiểm tra
     }
 
     @Test
@@ -174,7 +174,7 @@ class PrescriptionServiceImplTest {
         Prescription existing = existing();
         PrescriptionItem amoxLine = existing.getItems().get(0);
         when(prescriptionRepository.findWithItemsByVisitId(VISIT)).thenReturn(Optional.of(existing));
-        when(invoiceClient.status(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "PENDING")));
+        when(invoiceClient.getStatus(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "PENDING")));
         UUID third = uid(303);
         when(medicineClient.getMedicine(third)).thenReturn(ApiResponse.success(new MedicineInfo(third, "MED_V", "Vitamin", "Viên", 50, 5, true, List.of())));
 
@@ -191,7 +191,7 @@ class PrescriptionServiceImplTest {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
         inProgressVisit();   // đã mở lại hồ sơ (T14) nhưng khách đã trả tiền thuốc
         when(prescriptionRepository.findWithItemsByVisitId(VISIT)).thenReturn(Optional.of(existing()));
-        when(invoiceClient.status(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "PAID")));
+        when(invoiceClient.getStatus(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "PAID")));
 
         assertError(ErrorCode.PRESCRIPTION_LOCKED, () -> service.save(VISIT, request(rx(AMOX, 1))));
         verify(prescriptionRepository, never()).saveAndFlush(any());
@@ -202,7 +202,7 @@ class PrescriptionServiceImplTest {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
         inProgressVisit();
         when(prescriptionRepository.findWithItemsByVisitId(VISIT)).thenReturn(Optional.of(existing()));
-        when(invoiceClient.status(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "CANCELLED")));
+        when(invoiceClient.getStatus(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "CANCELLED")));
 
         assertThat(service.save(VISIT, request(rx(AMOX, 1))).items()).hasSize(1);
     }
@@ -258,7 +258,7 @@ class PrescriptionServiceImplTest {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
         inProgressVisit();
         when(prescriptionRepository.findWithItemsByVisitId(VISIT)).thenReturn(Optional.of(existing()));
-        when(invoiceClient.status(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "PENDING")));
+        when(invoiceClient.getStatus(PRESCRIPTION)).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, uid(900), "PENDING")));
 
         PrescriptionResponse response = service.getByVisit(VISIT);
 
@@ -273,7 +273,7 @@ class PrescriptionServiceImplTest {
         loginAs(RECEPTIONIST, RoleCode.RECEPTIONIST);
         inProgressVisit();
         when(prescriptionRepository.findWithItemsByVisitId(VISIT)).thenReturn(Optional.of(existing()));
-        when(invoiceClient.status(any())).thenThrow(new RuntimeException("billing down"));
+        when(invoiceClient.getStatus(any())).thenThrow(new RuntimeException("billing down"));
 
         PrescriptionResponse response = service.getByVisit(VISIT);
 
@@ -297,9 +297,9 @@ class PrescriptionServiceImplTest {
         loginAs(OWNER, RoleCode.PET_OWNER);
         inProgressVisit();
         when(prescriptionRepository.findWithItemsByVisitId(VISIT)).thenReturn(Optional.of(existing()));
-        when(invoiceClient.status(any())).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, null, null)));
+        when(invoiceClient.getStatus(any())).thenReturn(ApiResponse.success(new MedicineInvoiceStatus(PRESCRIPTION, null, null)));
 
-        assertThat(service.print(VISIT).items()).hasSize(2);
+        assertThat(service.getForPrinting(VISIT).items()).hasSize(2);
     }
 
     @Test
@@ -308,10 +308,10 @@ class PrescriptionServiceImplTest {
         existing.setDoctorNotes("Uống đủ liều");
         when(prescriptionRepository.findWithItemsByVisitIdIn(List.of(VISIT, lid(101L)))).thenReturn(List.of(existing));
 
-        Map<UUID, PrescriptionSummary> summaries = service.summariesByVisit(List.of(VISIT, lid(101L)));
+        Map<UUID, PrescriptionSummary> summaries = service.getSummariesByVisit(List.of(VISIT, lid(101L)));
 
         assertThat(summaries).containsOnlyKeys(VISIT);
         assertThat(summaries.get(VISIT).items()).extracting(PrescriptionSummary.Item::medicineName).containsExactly("Clavamox 250mg", "Drontal Plus");
-        assertThat(service.summariesByVisit(List.of())).isEmpty();
+        assertThat(service.getSummariesByVisit(List.of())).isEmpty();
     }
 }

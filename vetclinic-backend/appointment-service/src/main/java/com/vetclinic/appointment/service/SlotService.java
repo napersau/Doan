@@ -30,17 +30,17 @@ public class SlotService {
     public List<SlotAvailabilityResponse> getSlots(LocalDate date) {
         slotPolicy.assertDateInRange(date);
 
-        int capacity = slotPolicy.activeDoctorCapacity();
+        int capacity = slotPolicy.getActiveDoctorCapacity();
         Map<LocalTime, Long> booked = new HashMap<>();
         for (SlotBookedCount row : appointmentRepository.countBookedBySlot(date, AppointmentStatus.OCCUPYING)) {
             booked.put(row.startTime(), row.count());
         }
 
-        return properties.slots().stream().map(start -> {
+        return properties.parseSlotStartTimes().stream().map(start -> {
             int bookedCount = booked.getOrDefault(start, 0L).intValue();
             int remaining = Math.max(capacity - bookedCount, 0);
             boolean past = slotPolicy.isPast(date, start);
-            return new SlotAvailabilityResponse(start, slotPolicy.endOf(start), capacity, bookedCount, remaining,
+            return new SlotAvailabilityResponse(start, slotPolicy.getEndTime(start), capacity, bookedCount, remaining,
                     !past && remaining > 0, past);
         }).toList();
     }

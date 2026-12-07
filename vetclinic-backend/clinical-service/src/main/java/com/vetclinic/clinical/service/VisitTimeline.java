@@ -35,11 +35,11 @@ public class VisitTimeline {
 
     private final PetVisitStatusHistoryRepository historyRepository;
 
-    public Times of(PetVisit visit) {
-        return ofAll(List.of(visit)).getOrDefault(visit.getId(), Times.EMPTY);
+    public Times computeFor(PetVisit visit) {
+        return computeForAll(List.of(visit)).getOrDefault(visit.getId(), Times.EMPTY);
     }
 
-    public Map<UUID, Times> ofAll(Collection<PetVisit> visits) {
+    public Map<UUID, Times> computeForAll(Collection<PetVisit> visits) {
         if (visits.isEmpty()) {
             return Map.of();
         }

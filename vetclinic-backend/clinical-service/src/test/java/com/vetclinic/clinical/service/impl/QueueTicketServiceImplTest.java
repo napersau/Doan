@@ -121,7 +121,7 @@ class QueueTicketServiceImplTest {
         stubRoom(DOCTOR, RoleCode.VETERINARIAN, "P101");
         TicketView head = ticket(60L, QueueType.DOCTOR, 100L, DOCTOR, 4, 0, TicketStatus.WAITING);
         TicketView next = ticket(61L, QueueType.DOCTOR, 101L, DOCTOR, 5, 0, TicketStatus.WAITING);
-        when(redis.waitingViews(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of(head, next));
+        when(redis.findWaitingTickets(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of(head, next));
         when(redis.call(tid(60L))).thenReturn(new CallResult(QueueOutcome.OK, 1));
         when(visitRepository.findWithPetById(lid(100L))).thenReturn(Optional.of(visit(100L, VisitStatus.WAITING, DOCTOR)));
 
@@ -144,7 +144,7 @@ class QueueTicketServiceImplTest {
     @Test
     void callNext_emptyQueue_CLIN_1303_whileExamining_CLIN_1302_andWrongRoleIsDenied() {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
-        when(redis.waitingViews(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of());
+        when(redis.findWaitingTickets(TODAY, QueueType.DOCTOR, DOCTOR)).thenReturn(List.of());
         assertError(ErrorCode.QUEUE_EMPTY, () -> service.callNext(QueueType.DOCTOR));
 
         when(visitRepository.existsByDoctorIdAndStatus(DOCTOR, VisitStatus.IN_PROGRESS)).thenReturn(true);   // kể cả khi hàng đợi trống
@@ -163,7 +163,7 @@ class QueueTicketServiceImplTest {
         loginAs(LAB_TECH, RoleCode.LAB_TECHNICIAN);
         stubRoom(LAB_TECH, RoleCode.LAB_TECHNICIAN, "P201");
         TicketView head = ticket(70L, QueueType.LABORATORY, 102L, null, 1, 0, TicketStatus.WAITING);
-        when(redis.waitingViews(TODAY, QueueType.LABORATORY, null)).thenReturn(List.of(head));   // hàng đợi phòng dùng ALL, không theo Bác sĩ
+        when(redis.findWaitingTickets(TODAY, QueueType.LABORATORY, null)).thenReturn(List.of(head));   // hàng đợi phòng dùng ALL, không theo Bác sĩ
         when(redis.call(tid(70L))).thenReturn(new CallResult(QueueOutcome.OK, 1));
         when(visitRepository.findWithPetById(lid(102L))).thenReturn(Optional.of(visit(102L, VisitStatus.WAITING_RESULTS, DOCTOR)));
 
@@ -176,7 +176,7 @@ class QueueTicketServiceImplTest {
         loginAs(LAB_TECH, RoleCode.LAB_TECHNICIAN);
         stubRoom(LAB_TECH, RoleCode.LAB_TECHNICIAN, "P201");
         TicketView third = ticket(72L, QueueType.LABORATORY, 102L, null, 3, 0, TicketStatus.WAITING);
-        when(redis.view(tid(72L))).thenReturn(Optional.of(third));
+        when(redis.findTicket(tid(72L))).thenReturn(Optional.of(third));
         when(redis.call(tid(72L))).thenReturn(new CallResult(QueueOutcome.OK, 2));   // "Gọi lại" lần hai
         when(visitRepository.findWithPetById(lid(102L))).thenReturn(Optional.of(visit(102L, VisitStatus.WAITING_RESULTS, DOCTOR)));
 
@@ -195,9 +195,9 @@ class QueueTicketServiceImplTest {
     @Test
     void call_isRefusedForAnotherDoctorsTicket_aTicketNotWaiting_andAnUnknownTicket() {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
-        when(redis.view(tid(60L))).thenReturn(Optional.of(ticket(60L, QueueType.DOCTOR, 100L, OTHER_DOCTOR, 1, 0, TicketStatus.WAITING)));
-        when(redis.view(tid(61L))).thenReturn(Optional.of(ticket(61L, QueueType.DOCTOR, 101L, DOCTOR, 2, 0, TicketStatus.IN_SERVICE)));
-        when(redis.view(tid(99L))).thenReturn(Optional.empty());
+        when(redis.findTicket(tid(60L))).thenReturn(Optional.of(ticket(60L, QueueType.DOCTOR, 100L, OTHER_DOCTOR, 1, 0, TicketStatus.WAITING)));
+        when(redis.findTicket(tid(61L))).thenReturn(Optional.of(ticket(61L, QueueType.DOCTOR, 101L, DOCTOR, 2, 0, TicketStatus.IN_SERVICE)));
+        when(redis.findTicket(tid(99L))).thenReturn(Optional.empty());
 
         assertError(ErrorCode.NOT_ASSIGNED_DOCTOR, () -> service.call(tid(60L)));
         assertError(ErrorCode.TICKET_NOT_WAITING, () -> service.call(tid(61L)));
@@ -209,7 +209,7 @@ class QueueTicketServiceImplTest {
     @Test
     void call_aTicketThatVanishedOrWasStartedBetweenTheReadAndTheLuaScript_isRefused() {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);
-        when(redis.view(tid(60L))).thenReturn(Optional.of(ticket(60L, QueueType.DOCTOR, 100L, DOCTOR, 1, 0, TicketStatus.WAITING)));
+        when(redis.findTicket(tid(60L))).thenReturn(Optional.of(ticket(60L, QueueType.DOCTOR, 100L, DOCTOR, 1, 0, TicketStatus.WAITING)));
         when(redis.call(tid(60L))).thenReturn(new CallResult(QueueOutcome.NOT_WAITING, 0), new CallResult(QueueOutcome.NOT_FOUND, 0));
 
         assertError(ErrorCode.TICKET_NOT_WAITING, () -> service.call(tid(60L)));
@@ -226,7 +226,7 @@ class QueueTicketServiceImplTest {
         VisitServiceDetail xray = detail(2L, 100L, XRAY, ServiceDetailStatus.PENDING);
         TicketView t = ticket(80L, QueueType.IMAGING, 100L, null, 1, 0, TicketStatus.WAITING, List.of(lid(2L), lid(1L)));
         PetVisit visit = visit(100L, VisitStatus.WAITING_RESULTS, DOCTOR);
-        when(redis.view(tid(80L))).thenReturn(Optional.of(t));
+        when(redis.findTicket(tid(80L))).thenReturn(Optional.of(t));
         when(detailRepository.findByIdForUpdate(lid(1L))).thenReturn(Optional.of(us));
         when(detailRepository.findByIdForUpdate(lid(2L))).thenReturn(Optional.of(xray));
         when(support.lock(lid(100L))).thenReturn(visit);
@@ -237,35 +237,35 @@ class QueueTicketServiceImplTest {
         assertThat(started.status()).isEqualTo(TicketStatus.IN_SERVICE);
         assertThat(us.getStatus()).isEqualTo(ServiceDetailStatus.IN_PROGRESS);
         assertThat(xray.getStatus()).isEqualTo(ServiceDetailStatus.IN_PROGRESS);
-        verify(support).recordDetail(lid(1L), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.START_PROCESSING, IMAGING_TECH, null);
-        verify(support).recordDetail(lid(2L), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.START_PROCESSING, IMAGING_TECH, null);
+        verify(support).recordDetailHistory(lid(1L), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.START_PROCESSING, IMAGING_TECH, null);
+        verify(support).recordDetailHistory(lid(2L), ServiceDetailStatus.PENDING, ServiceDetailStatus.IN_PROGRESS, ServiceDetailAction.START_PROCESSING, IMAGING_TECH, null);
         verify(queue).startRoomTicketAfterCommit(tid(80L));
     }
 
     @Test
     void start_isRefusedForADoctorTicket_theWrongRoom_aTicketAlreadyStarted_aSecondConcurrentStart_andAVisitNoLongerWaiting() {
         loginAs(LAB_TECH, RoleCode.LAB_TECHNICIAN);
-        when(redis.view(tid(60L))).thenReturn(Optional.of(ticket(60L, QueueType.DOCTOR, 100L, DOCTOR, 1, 0, TicketStatus.WAITING)));
+        when(redis.findTicket(tid(60L))).thenReturn(Optional.of(ticket(60L, QueueType.DOCTOR, 100L, DOCTOR, 1, 0, TicketStatus.WAITING)));
         assertError(ErrorCode.INVALID_INPUT_DATA, () -> service.start(tid(60L)));   // phiếu Bác sĩ bắt đầu bằng start-exam
 
-        when(redis.view(tid(80L))).thenReturn(Optional.of(ticket(80L, QueueType.IMAGING, 100L, null, 1, 0, TicketStatus.WAITING)));
+        when(redis.findTicket(tid(80L))).thenReturn(Optional.of(ticket(80L, QueueType.IMAGING, 100L, null, 1, 0, TicketStatus.WAITING)));
         assertError(ErrorCode.ACCESS_DENIED, () -> service.start(tid(80L)));        // KTV Lab không bắt đầu phiếu CĐHA
 
         // phiếu đã IN_SERVICE trên Redis
-        when(redis.view(tid(70L))).thenReturn(Optional.of(ticket(70L, QueueType.LABORATORY, 101L, null, 1, 0, TicketStatus.IN_SERVICE, List.of(lid(3L)))));
+        when(redis.findTicket(tid(70L))).thenReturn(Optional.of(ticket(70L, QueueType.LABORATORY, 101L, null, 1, 0, TicketStatus.IN_SERVICE, List.of(lid(3L)))));
         assertError(ErrorCode.TICKET_NOT_WAITING, () -> service.start(tid(70L)));
 
         // hai người cùng bấm: Redis còn thấy WAITING nhưng người thắng đã đổi dịch vụ sang IN_PROGRESS -> người thua nhận CLIN_1313
-        when(redis.view(tid(71L))).thenReturn(Optional.of(ticket(71L, QueueType.LABORATORY, 101L, null, 2, 0, TicketStatus.WAITING, List.of(lid(3L)))));
+        when(redis.findTicket(tid(71L))).thenReturn(Optional.of(ticket(71L, QueueType.LABORATORY, 101L, null, 2, 0, TicketStatus.WAITING, List.of(lid(3L)))));
         when(detailRepository.findByIdForUpdate(lid(3L))).thenReturn(Optional.of(detail(3L, 101L, CBC, ServiceDetailStatus.IN_PROGRESS)));
         when(support.lock(lid(101L))).thenReturn(visit(101L, VisitStatus.WAITING_RESULTS, DOCTOR));
         assertError(ErrorCode.TICKET_NOT_WAITING, () -> service.start(tid(71L)));
 
-        when(redis.view(tid(72L))).thenReturn(Optional.of(ticket(72L, QueueType.LABORATORY, 102L, null, 3, 0, TicketStatus.WAITING, List.of(lid(4L)))));
+        when(redis.findTicket(tid(72L))).thenReturn(Optional.of(ticket(72L, QueueType.LABORATORY, 102L, null, 3, 0, TicketStatus.WAITING, List.of(lid(4L)))));
         when(detailRepository.findByIdForUpdate(lid(4L))).thenReturn(Optional.of(detail(4L, 102L, CBC, ServiceDetailStatus.PENDING)));
         when(support.lock(lid(102L))).thenReturn(visit(102L, VisitStatus.COMPLETED, DOCTOR));
         assertError(ErrorCode.INVALID_STATUS_TRANSITION, () -> service.start(tid(72L)));
-        verify(support, never()).recordDetail(any(), any(), any(), any(), any(), any());
+        verify(support, never()).recordDetailHistory(any(), any(), any(), any(), any(), any());
         verify(queue, never()).startRoomTicketAfterCommit(any());
     }
 }

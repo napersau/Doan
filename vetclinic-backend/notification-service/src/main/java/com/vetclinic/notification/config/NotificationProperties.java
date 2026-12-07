@@ -30,7 +30,7 @@ public record NotificationProperties(
         ZoneId.of(zone); // sai múi giờ thì dừng ngay lúc khởi động
     }
 
-    public ZoneId zoneId() {
+    public ZoneId getZoneId() {
         return ZoneId.of(zone);
     }
 }

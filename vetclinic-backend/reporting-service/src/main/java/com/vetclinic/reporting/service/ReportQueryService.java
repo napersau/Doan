@@ -54,7 +54,7 @@ public class ReportQueryService {
     record Range(LocalDate from, LocalDate to) {
     }
 
-    Range range(LocalDate fromDate, LocalDate toDate) {
+    Range resolveRange(LocalDate fromDate, LocalDate toDate) {
         LocalDate to = toDate != null ? toDate : LocalDate.now(clock);
         LocalDate from = fromDate != null ? fromDate : to.minusDays(DEFAULT_DAYS - 1L);
         if (from.isAfter(to)) {
@@ -77,14 +77,14 @@ public class ReportQueryService {
     // ================================================================== doanh thu
 
     /** Mỗi dòng = (ngày, loại): cộng các nhóm trong ngày; tổng toàn kỳ kèm cột riêng dịch vụ / thuốc. */
-    public RevenueDailyResponse revenueDaily(LocalDate fromDate, LocalDate toDate, String typeParam) {
-        Range range = range(fromDate, toDate);
+    public RevenueDailyResponse getDailyRevenue(LocalDate fromDate, LocalDate toDate, String typeParam) {
+        Range range = resolveRange(fromDate, toDate);
         RevenueType type = normalizeType(typeParam);
         Map<String, Acc> byDayAndType = new TreeMap<>();
         Acc total = new Acc();
         BigDecimal serviceNet = BigDecimal.ZERO;
         BigDecimal medicineNet = BigDecimal.ZERO;
-        for (DailyRevenueSummary s : summaries.findByBusinessDateBetweenOrderByBusinessDateAscRevenueTypeAscCategoryCodeAsc(range.from(), range.to())) {
+        for (DailyRevenueSummary s : summaries.findInDateRange(range.from(), range.to())) {
             if (type != null && type != s.getRevenueType()) {
                 continue;
             }
@@ -98,11 +98,11 @@ public class ReportQueryService {
         }
         List<RevenueDailyResponse.Item> items = byDayAndType.values().stream()
                 .map(a -> new RevenueDailyResponse.Item(a.date, a.type, a.lines, a.before, a.vat, a.discount, a.net)).toList();
-        return new RevenueDailyResponse(range.from(), range.to(), type == null ? null : type.name(), total.totals(serviceNet, medicineNet), items);
+        return new RevenueDailyResponse(range.from(), range.to(), type == null ? null : type.name(), total.toTotals(serviceNet, medicineNet), items);
     }
 
     /** Theo tháng ({@code month=yyyy-MM}) hoặc theo khoảng ngày; hai cách không dùng cùng lúc. */
-    public RevenueByCategoryResponse revenueByCategory(String month, LocalDate fromDate, LocalDate toDate) {
+    public RevenueByCategoryResponse getRevenueByCategory(String month, LocalDate fromDate, LocalDate toDate) {
         Range range;
         String monthLabel = null;
         if (month != null && !month.isBlank()) {
@@ -117,13 +117,13 @@ public class ReportQueryService {
                 throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Tháng phải có dạng yyyy-MM, ví dụ 2026-11");
             }
         } else {
-            range = range(fromDate, toDate);
+            range = resolveRange(fromDate, toDate);
         }
         Map<String, Acc> byCategory = new LinkedHashMap<>();
         Acc total = new Acc();
         BigDecimal serviceNet = BigDecimal.ZERO;
         BigDecimal medicineNet = BigDecimal.ZERO;
-        for (DailyRevenueSummary s : summaries.findByBusinessDateBetweenOrderByBusinessDateAscRevenueTypeAscCategoryCodeAsc(range.from(), range.to())) {
+        for (DailyRevenueSummary s : summaries.findInDateRange(range.from(), range.to())) {
             Acc acc = byCategory.computeIfAbsent(s.getRevenueType() + "|" + s.getCategoryCode(), k -> new Acc(null, s.getRevenueType().name()));
             acc.categoryCode = s.getCategoryCode();
             acc.categoryName = s.getCategoryName();   // dòng mới nhất (thứ tự ngày tăng dần) mang tên mới nhất
@@ -138,17 +138,17 @@ public class ReportQueryService {
         List<RevenueByCategoryResponse.Item> items = byCategory.values().stream()
                 .sorted(java.util.Comparator.comparing((Acc a) -> a.type).thenComparing(a -> a.net.negate()))
                 .map(a -> new RevenueByCategoryResponse.Item(a.type, a.categoryCode, a.categoryName, a.lines, a.before, a.vat, a.discount, a.net)).toList();
-        return new RevenueByCategoryResponse(monthLabel, range.from(), range.to(), total.totals(serviceNet, medicineNet), items);
+        return new RevenueByCategoryResponse(monthLabel, range.from(), range.to(), total.toTotals(serviceNet, medicineNet), items);
     }
 
     // ================================================================== Bác sĩ, ca khám
 
-    public DoctorPerformanceResponse doctorPerformance(LocalDate fromDate, LocalDate toDate) {
-        Range range = range(fromDate, toDate);
+    public DoctorPerformanceResponse getDoctorPerformance(LocalDate fromDate, LocalDate toDate) {
+        Range range = resolveRange(fromDate, toDate);
         Map<UUID, long[]> counts = new LinkedHashMap<>();
         Map<UUID, BigDecimal> revenue = new LinkedHashMap<>();
         Map<UUID, String> names = new LinkedHashMap<>();
-        for (DoctorDailyPerformance p : performances.findByBusinessDateBetweenOrderByBusinessDateAsc(range.from(), range.to())) {
+        for (DoctorDailyPerformance p : performances.findInDateRange(range.from(), range.to())) {
             long[] c = counts.computeIfAbsent(p.getDoctorId(), k -> new long[3]);
             c[0] += p.getCompletedVisits();
             c[1] += p.getCancelledVisits();
@@ -165,11 +165,11 @@ public class ReportQueryService {
     }
 
     /** {@code date} là cách viết tắt của {@code from = to = date}. */
-    public VisitSummaryResponse visitSummary(LocalDate date, LocalDate fromDate, LocalDate toDate) {
+    public VisitSummaryResponse getVisitSummary(LocalDate date, LocalDate fromDate, LocalDate toDate) {
         if (date != null && (fromDate != null || toDate != null)) {
             throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Chỉ truyền date hoặc from / to, không truyền cả hai");
         }
-        Range range = date != null ? new Range(date, date) : range(fromDate, toDate);
+        Range range = date != null ? new Range(date, date) : resolveRange(fromDate, toDate);
         Map<String, Long> byStatus = new LinkedHashMap<>();
         byStatus.put("WAITING", 0L);
         byStatus.put("COMPLETED", 0L);
@@ -181,8 +181,8 @@ public class ReportQueryService {
             total += row.total();
             emergency += row.emergency();
         }
-        long paraclinical = revenueFacts.visitsWithPositiveNet(PARACLINICAL_CATEGORIES, range.from(), range.to()).size();
-        List<VisitSummaryResponse.DoctorLoad> doctors = visits.doctorLoads(range.from(), range.to()).stream()
+        long paraclinical = revenueFacts.findVisitsWithPositiveNet(PARACLINICAL_CATEGORIES, range.from(), range.to()).size();
+        List<VisitSummaryResponse.DoctorLoad> doctors = visits.findDoctorLoads(range.from(), range.to()).stream()
                 .map(r -> new VisitSummaryResponse.DoctorLoad(r.doctorId(), r.doctorName(), r.assigned(), r.completed())).toList();
         return new VisitSummaryResponse(range.from(), range.to(), total, byStatus.get("COMPLETED"), byStatus.get("CANCELLED"), emergency,
                 Math.max(total - paraclinical, 0), paraclinical, byStatus, doctors);
@@ -216,7 +216,7 @@ public class ReportQueryService {
             net = net.add(s.getNetAmount());
         }
 
-        RevenueDailyResponse.Totals totals(BigDecimal serviceNet, BigDecimal medicineNet) {
+        RevenueDailyResponse.Totals toTotals(BigDecimal serviceNet, BigDecimal medicineNet) {
             return new RevenueDailyResponse.Totals(lines, before, vat, discount, net, serviceNet, medicineNet);
         }
     }

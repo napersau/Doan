@@ -34,7 +34,7 @@ public class FileController {
     private final ImagingStorage storage;
 
     @GetMapping("/files/**")
-    public ResponseEntity<Resource> file(HttpServletRequest request,
+    public ResponseEntity<Resource> downloadFile(HttpServletRequest request,
                                          @RequestParam(required = false) Long exp,
                                          @RequestParam(required = false) String sig) {
         String path = request.getRequestURI();

@@ -25,7 +25,7 @@ public final class MedicineSpecifications {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (keyword != null && !keyword.isBlank()) {
-                String like = "%" + escape(keyword.trim().toLowerCase(Locale.ROOT)) + "%";
+                String like = "%" + escapeLike(keyword.trim().toLowerCase(Locale.ROOT)) + "%";
                 Subquery<Long> byIngredient = query.subquery(Long.class);
                 Root<MedicineIngredient> ingredient = byIngredient.from(MedicineIngredient.class);
                 byIngredient.select(cb.literal(1L)).where(cb.equal(ingredient.get("medicine"), root),
@@ -49,7 +49,7 @@ public final class MedicineSpecifications {
         };
     }
 
-    private static String escape(String value) {
+    private static String escapeLike(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

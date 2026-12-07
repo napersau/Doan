@@ -21,8 +21,8 @@ public interface PrescriptionService {
     PrescriptionResponse getByVisit(UUID visitId);
 
     /** In đơn cho khách mua ngoài (BR-32): chỉ đọc, không tạo hóa đơn, không đổi gì trong hệ thống. */
-    PrescriptionResponse print(UUID visitId);
+    PrescriptionResponse getForPrinting(UUID visitId);
 
     /** Bệnh án trọn đời: đơn thuốc của nhiều đợt khám, khóa theo id đợt khám. */
-    Map<UUID, PrescriptionSummary> summariesByVisit(Collection<UUID> visitIds);
+    Map<UUID, PrescriptionSummary> getSummariesByVisit(Collection<UUID> visitIds);
 }

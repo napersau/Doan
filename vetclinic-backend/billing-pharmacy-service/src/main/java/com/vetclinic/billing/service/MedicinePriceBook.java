@@ -31,7 +31,7 @@ public class MedicinePriceBook {
 
     /** Giá đang áp dụng ngay bây giờ, dùng để lập hóa đơn thuốc. */
     @Transactional(readOnly = true)
-    public MedicinePrice current(UUID medicineId) {
+    public MedicinePrice getCurrentPrice(UUID medicineId) {
         return priceRepository.findEffective(medicineId, clock.instant())
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICINE_PRICE_NOT_FOUND));   // PHARM_1412
     }

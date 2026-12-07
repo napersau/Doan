@@ -65,15 +65,15 @@ public class ReportingProjectionService {
         visitFacts.save(VisitFact.builder()
                 .visitId(e.visitId())
                 .visitCode(e.visitCode())
-                .businessDate(businessDate(e.occurredAt()))
+                .businessDate(toBusinessDate(e.occurredAt()))
                 .checkedInAt(e.occurredAt())
                 .currentStatus(VisitFact.WAITING)
                 .emergency(e.emergency())
                 .petId(e.petId())
-                .petName(orElse(e.petName(), UNKNOWN))
-                .speciesCode(orElse(e.speciesCode(), "UNKNOWN"))
+                .petName(defaultIfBlank(e.petName(), UNKNOWN))
+                .speciesCode(defaultIfBlank(e.speciesCode(), "UNKNOWN"))
                 .ownerId(e.ownerId() == null ? NIL_UUID : e.ownerId())
-                .ownerName(orElse(e.ownerName(), UNKNOWN))
+                .ownerName(defaultIfBlank(e.ownerName(), UNKNOWN))
                 .doctorId(e.doctorId())
                 .doctorName(e.doctorName())
                 .build());
@@ -93,7 +93,7 @@ public class ReportingProjectionService {
         fact.setCompletedAt(e.occurredAt());
         visitFacts.save(fact);
         if (fact.getDoctorId() != null) {
-            performance(businessDate(e.occurredAt()), fact.getDoctorId(), fact.getDoctorName(), 1, 0, fact.isEmergency() ? 1 : 0, BigDecimal.ZERO);
+            accumulateDoctorPerformance(toBusinessDate(e.occurredAt()), fact.getDoctorId(), fact.getDoctorName(), 1, 0, fact.isEmergency() ? 1 : 0, BigDecimal.ZERO);
         }
     }
 
@@ -109,7 +109,7 @@ public class ReportingProjectionService {
         fact.setCurrentStatus(VisitFact.CANCELLED);
         visitFacts.save(fact);
         if (fact.getDoctorId() != null) {
-            performance(businessDate(e.occurredAt()), fact.getDoctorId(), fact.getDoctorName(), 0, 1, 0, BigDecimal.ZERO);
+            accumulateDoctorPerformance(toBusinessDate(e.occurredAt()), fact.getDoctorId(), fact.getDoctorName(), 0, 1, 0, BigDecimal.ZERO);
         }
     }
 
@@ -120,23 +120,23 @@ public class ReportingProjectionService {
         VisitFact visit = visitFacts.findById(e.visitId()).orElse(null);   // chỉ để lấy tên Bác sĩ; thiếu thì để trống
         UUID doctorId = e.doctorId() != null ? e.doctorId() : visit == null ? null : visit.getDoctorId();
         // tên Bác sĩ theo sự kiện thu (không phụ thuộc sự kiện tiếp đón có tới trước hay không), thiếu thì lấy ở visit_facts
-        String doctorName = e.doctorName() != null && !e.doctorName().isBlank() ? e.doctorName() : doctorName(visit, doctorId);
+        String doctorName = e.doctorName() != null && !e.doctorName().isBlank() ? e.doctorName() : resolveDoctorName(visit, doctorId);
         Instant at = e.paidAt() != null ? e.paidAt() : e.occurredAt();
-        LocalDate date = businessDate(at);
+        LocalDate date = toBusinessDate(at);
         for (ServiceInvoicePaidEvent.Line line : e.lines()) {
             if (revenueFacts.existsBySourceInvoiceIdAndItemIdAndEntryType(line.invoiceId(), line.serviceId(), RevenueEntryType.SALE)) {
                 continue;
             }
-            BigDecimal before = money(line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())));
-            BigDecimal discount = money(line.discountAmount() == null ? BigDecimal.ZERO : line.discountAmount());
-            BigDecimal net = line.payableAmount() != null ? money(line.payableAmount())
-                    : money(line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())).multiply(BigDecimal.ONE.add(line.vatRate())).subtract(discount));
+            BigDecimal before = roundMoney(line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())));
+            BigDecimal discount = roundMoney(line.discountAmount() == null ? BigDecimal.ZERO : line.discountAmount());
+            BigDecimal net = line.payableAmount() != null ? roundMoney(line.payableAmount())
+                    : roundMoney(line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())).multiply(BigDecimal.ONE.add(line.vatRate())).subtract(discount));
             BigDecimal vat = net.add(discount).subtract(before);   // before + vat - discount = net (khớp VIEW của clinical)
             write(RevenueFact.builder()
                     .revenueType(RevenueType.SERVICE).entryType(RevenueEntryType.SALE)
                     .sourceInvoiceId(line.invoiceId()).invoiceCode(line.invoiceCode())
                     .itemId(line.serviceId()).itemCode(line.serviceCode()).itemName(line.serviceName())
-                    .categoryCode(line.category()).categoryName(orElse(line.categoryName(), line.category()))
+                    .categoryCode(line.category()).categoryName(defaultIfBlank(line.categoryName(), line.category()))
                     .visitId(e.visitId()).doctorId(doctorId).doctorName(doctorName).cashierId(e.cashierId())
                     .businessDate(date).occurredAt(at).quantity(line.quantity())
                     .amountBeforeVat(before).vatAmount(vat).discountAmount(discount).netAmount(net)
@@ -146,7 +146,7 @@ public class ReportingProjectionService {
 
     @Transactional
     public void onServiceInvoiceRefunded(ServiceInvoiceRefundedEvent e) {
-        List<RevenueFact> sales = revenueFacts.findBySourceInvoiceIdAndRevenueTypeAndEntryType(e.invoiceId(), RevenueType.SERVICE, RevenueEntryType.SALE);
+        List<RevenueFact> sales = revenueFacts.findInvoiceEntries(e.invoiceId(), RevenueType.SERVICE, RevenueEntryType.SALE);
         if (sales.isEmpty()) {
             throw new IllegalStateException("Hoàn tiền hóa đơn " + e.invoiceCode() + " nhưng chưa thấy dòng thu tương ứng (sự kiện thu đến chậm)");
         }
@@ -163,7 +163,7 @@ public class ReportingProjectionService {
                     .itemId(sale.getItemId()).itemCode(sale.getItemCode()).itemName(sale.getItemName())
                     .categoryCode(sale.getCategoryCode()).categoryName(sale.getCategoryName())
                     .visitId(sale.getVisitId()).doctorId(sale.getDoctorId()).doctorName(sale.getDoctorName()).cashierId(e.actorUserId())
-                    .businessDate(businessDate(e.occurredAt())).occurredAt(e.occurredAt()).quantity(-sale.getQuantity())
+                    .businessDate(toBusinessDate(e.occurredAt())).occurredAt(e.occurredAt()).quantity(-sale.getQuantity())
                     .amountBeforeVat(sale.getAmountBeforeVat().negate()).vatAmount(sale.getVatAmount().negate())
                     .discountAmount(sale.getDiscountAmount().negate()).netAmount(sale.getNetAmount().negate())
                     .build());
@@ -178,16 +178,16 @@ public class ReportingProjectionService {
         }
         VisitFact visit = e.visitId() == null ? null : visitFacts.findById(e.visitId()).orElse(null);
         UUID doctorId = visit == null ? null : visit.getDoctorId();
-        String doctorName = doctorName(visit, doctorId);
+        String doctorName = resolveDoctorName(visit, doctorId);
         Instant at = e.paidAt() != null ? e.paidAt() : e.occurredAt();
-        LocalDate date = businessDate(at);
+        LocalDate date = toBusinessDate(at);
 
         // Giảm giá của cả hóa đơn chia cho các dòng theo tỷ lệ giá trị (dòng cuối nhận phần dư); số phải trả khớp tuyệt đối payableAmount của sự kiện
         List<MedicineInvoicePaidEvent.Line> lines = e.lines();
         BigDecimal invoiceDiscount = e.discountAmount() == null ? BigDecimal.ZERO : e.discountAmount();
         BigDecimal totalGross = BigDecimal.ZERO;
         for (MedicineInvoicePaidEvent.Line l : lines) {
-            totalGross = totalGross.add(gross(l));
+            totalGross = totalGross.add(calculateGross(l));
         }
         List<RevenueFact> built = new ArrayList<>();
         BigDecimal allocated = BigDecimal.ZERO;
@@ -201,20 +201,20 @@ public class ReportingProjectionService {
             } else if (totalGross.signum() == 0) {
                 discount = BigDecimal.ZERO;
             } else {
-                discount = money(invoiceDiscount.multiply(gross(l)).divide(totalGross, 6, RoundingMode.HALF_UP));
+                discount = roundMoney(invoiceDiscount.multiply(calculateGross(l)).divide(totalGross, 6, RoundingMode.HALF_UP));
             }
             allocated = allocated.add(discount);
-            BigDecimal before = money(l.unitPrice().multiply(BigDecimal.valueOf(l.quantity())));
-            BigDecimal net = money(gross(l)).subtract(discount);
+            BigDecimal before = roundMoney(l.unitPrice().multiply(BigDecimal.valueOf(l.quantity())));
+            BigDecimal net = roundMoney(calculateGross(l)).subtract(discount);
             if (last && e.payableAmount() != null) {
-                net = money(e.payableAmount()).subtract(netSoFar);   // dòng cuối hấp thụ chênh lệch làm tròn
+                net = roundMoney(e.payableAmount()).subtract(netSoFar);   // dòng cuối hấp thụ chênh lệch làm tròn
             }
             netSoFar = netSoFar.add(net);
             built.add(RevenueFact.builder()
                     .revenueType(RevenueType.MEDICINE).entryType(RevenueEntryType.SALE)
                     .sourceInvoiceId(e.invoiceId()).invoiceCode(e.invoiceCode())
                     .itemId(l.medicineId()).itemCode(l.medicineCode()).itemName(l.medicineName())
-                    .categoryCode(orElse(l.categoryCode(), "UNKNOWN")).categoryName(orElse(l.categoryName(), orElse(l.categoryCode(), UNKNOWN)))
+                    .categoryCode(defaultIfBlank(l.categoryCode(), "UNKNOWN")).categoryName(defaultIfBlank(l.categoryName(), defaultIfBlank(l.categoryCode(), UNKNOWN)))
                     .visitId(e.visitId() == null ? NIL_UUID : e.visitId()).doctorId(doctorId).doctorName(doctorName).cashierId(e.actorUserId())
                     .businessDate(date).occurredAt(at).quantity(l.quantity())
                     .amountBeforeVat(before).vatAmount(net.add(discount).subtract(before)).discountAmount(discount).netAmount(net)
@@ -246,7 +246,7 @@ public class ReportingProjectionService {
         if (e.petName() == null || e.petName().isBlank() || e.ownerId() == null) {
             return;   // sự kiện thiếu dữ liệu: không ghi đè cột NOT NULL bằng null
         }
-        int rows = visitFacts.updatePet(e.petId(), e.petName(), e.ownerId(), orElse(e.ownerName(), UNKNOWN));
+        int rows = visitFacts.updatePet(e.petId(), e.petName(), e.ownerId(), defaultIfBlank(e.ownerName(), UNKNOWN));
         if (rows > 0) {
             log.info("Cập nhật thú cưng {} trên {} đợt khám trong báo cáo", e.petId(), rows);
         }
@@ -260,12 +260,12 @@ public class ReportingProjectionService {
         summaries.accumulate(fact.getBusinessDate(), fact.getRevenueType().name(), fact.getCategoryCode(), fact.getCategoryName(), sale ? 1 : -1,
                 fact.getAmountBeforeVat(), fact.getVatAmount(), fact.getDiscountAmount(), fact.getNetAmount());
         if (fact.getRevenueType() == RevenueType.SERVICE && fact.getDoctorId() != null) {
-            performance(fact.getBusinessDate(), fact.getDoctorId(), orElse(fact.getDoctorName(), UNKNOWN), 0, 0, 0, fact.getNetAmount());
+            accumulateDoctorPerformance(fact.getBusinessDate(), fact.getDoctorId(), defaultIfBlank(fact.getDoctorName(), UNKNOWN), 0, 0, 0, fact.getNetAmount());
         }
     }
 
-    private void performance(LocalDate date, UUID doctorId, String doctorName, int completed, int cancelled, int emergency, BigDecimal revenue) {
-        performances.accumulate(date, toBytes(doctorId), orElse(doctorName, UNKNOWN), completed, cancelled, emergency, revenue);
+    private void accumulateDoctorPerformance(LocalDate date, UUID doctorId, String doctorName, int completed, int cancelled, int emergency, BigDecimal revenue) {
+        performances.accumulate(date, toBytes(doctorId), defaultIfBlank(doctorName, UNKNOWN), completed, cancelled, emergency, revenue);
     }
 
     private VisitFact requireVisit(UUID visitId) {
@@ -273,26 +273,26 @@ public class ReportingProjectionService {
         return fact.orElseThrow(() -> new IllegalStateException("Chưa có visit_facts cho đợt khám " + visitId + " (sự kiện tiếp đón đến chậm)"));
     }
 
-    private static String doctorName(VisitFact visit, UUID doctorId) {
+    private static String resolveDoctorName(VisitFact visit, UUID doctorId) {
         if (doctorId == null) {
             return null;
         }
         return visit != null && doctorId.equals(visit.getDoctorId()) ? visit.getDoctorName() : null;
     }
 
-    private static BigDecimal gross(MedicineInvoicePaidEvent.Line l) {
+    private static BigDecimal calculateGross(MedicineInvoicePaidEvent.Line l) {
         return l.unitPrice().multiply(BigDecimal.valueOf(l.quantity())).multiply(BigDecimal.ONE.add(l.vatRate()));
     }
 
-    LocalDate businessDate(Instant instant) {
-        return instant.atZone(properties.zoneId()).toLocalDate();
+    LocalDate toBusinessDate(Instant instant) {
+        return instant.atZone(properties.getZoneId()).toLocalDate();
     }
 
-    static BigDecimal money(BigDecimal value) {
+    static BigDecimal roundMoney(BigDecimal value) {
         return value.setScale(2, RoundingMode.HALF_UP);
     }
 
-    static String orElse(String value, String fallback) {
+    static String defaultIfBlank(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value;
     }
 

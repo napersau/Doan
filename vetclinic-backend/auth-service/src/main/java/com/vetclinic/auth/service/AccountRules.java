@@ -61,7 +61,7 @@ public final class AccountRules {
     }
 
     /** Bộ phận mặc định ghi vào hồ sơ nhân sự khi tạo / đổi vai trò chính. */
-    public static String departmentOf(RoleCode role) {
+    public static String resolveDepartment(RoleCode role) {
         return switch (role) {
             case VETERINARIAN -> "Khám bệnh";
             case RECEPTIONIST -> "Tiếp đón";
@@ -76,7 +76,7 @@ public final class AccountRules {
         return value != null && !value.isBlank();
     }
 
-    public static String blankToNull(String value) {
+    public static String convertBlankToNull(String value) {
         return hasText(value) ? value.trim() : null;
     }
 }

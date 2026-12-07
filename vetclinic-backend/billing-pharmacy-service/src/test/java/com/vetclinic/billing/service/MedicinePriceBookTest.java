@@ -51,7 +51,7 @@ class MedicinePriceBookTest {
         MedicinePrice price = open("15000.00", Instant.parse("2026-01-01T00:00:00Z"));
         when(priceRepository.findEffective(mid(1), NOW)).thenReturn(Optional.of(price));
 
-        assertThat(book().current(mid(1))).isSameAs(price);
+        assertThat(book().getCurrentPrice(mid(1))).isSameAs(price);
     }
 
     @Test
@@ -59,7 +59,7 @@ class MedicinePriceBookTest {
         UUID unpriced = mid(99);
         when(priceRepository.findEffective(unpriced, NOW)).thenReturn(Optional.empty());
 
-        assertError(ErrorCode.MEDICINE_PRICE_NOT_FOUND, () -> book().current(unpriced));   // PHARM_1412: không lập hóa đơn khi chưa có giá
+        assertError(ErrorCode.MEDICINE_PRICE_NOT_FOUND, () -> book().getCurrentPrice(unpriced));   // PHARM_1412: không lập hóa đơn khi chưa có giá
     }
 
     @Test

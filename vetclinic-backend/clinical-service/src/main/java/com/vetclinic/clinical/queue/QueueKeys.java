@@ -23,49 +23,49 @@ public final class QueueKeys {
     private QueueKeys() {
     }
 
-    public static String day(LocalDate date) {
+    public static String formatDay(LocalDate date) {
         return DAY.format(date);
     }
 
     /** Chủ của hàng đợi: Bác sĩ (hoặc UNASSIGNED) với DOCTOR, ALL với phòng XN / CĐHA. */
-    public static String owner(QueueType type, UUID doctorId) {
+    public static String resolveOwner(QueueType type, UUID doctorId) {
         if (type != QueueType.DOCTOR) {
             return ALL;
         }
         return doctorId == null ? UNASSIGNED : doctorId.toString();
     }
 
-    public static String queue(LocalDate date, QueueType type, UUID doctorId) {
-        return "queue:" + day(date) + ":" + type.name() + ":" + owner(type, doctorId);
+    public static String buildQueueKey(LocalDate date, QueueType type, UUID doctorId) {
+        return "queue:" + formatDay(date) + ":" + type.name() + ":" + resolveOwner(type, doctorId);
     }
 
-    public static String seq(LocalDate date, QueueType type) {
-        return "queue:seq:" + day(date) + ":" + type.name();
+    public static String buildSequenceKey(LocalDate date, QueueType type) {
+        return "queue:seq:" + formatDay(date) + ":" + type.name();
     }
 
-    public static String dedupe(String dedupeKey) {
+    public static String buildDedupeKey(String dedupeKey) {
         return "queue:dedupe:" + dedupeKey;
     }
 
-    public static String visit(UUID visitId) {
+    public static String buildVisitKey(UUID visitId) {
         return "queue:visit:" + visitId;
     }
 
     /** Dấu "hàng đợi của ngày này đã được dựng / còn nguyên": mất khóa này (Redis bị xóa) thì QueueRebuildJob / QueueReconcileJob dựng lại từ MySQL. */
-    public static String meta(LocalDate date) {
-        return "queue:meta:" + day(date);
+    public static String buildMetaKey(LocalDate date) {
+        return "queue:meta:" + formatDay(date);
     }
 
-    public static String ticket(UUID ticketId) {
+    public static String buildTicketKey(UUID ticketId) {
         return "ticket:" + ticketId;
     }
 
-    public static String busy(UUID doctorId) {
+    public static String buildBusyKey(UUID doctorId) {
         return "queue:busy:" + doctorId;
     }
 
     /** Điểm sắp xếp: priority 2 (cấp cứu) trước, rồi 1 (ca có kết quả CLS), rồi 0; cùng mức thì ai đến trước phục vụ trước. */
-    public static long score(int priority, long epochMillis) {
+    public static long calculateScore(int priority, long epochMillis) {
         if (priority < 0 || priority > 2) {
             throw new IllegalArgumentException("priority phải thuộc 0..2: " + priority);
         }

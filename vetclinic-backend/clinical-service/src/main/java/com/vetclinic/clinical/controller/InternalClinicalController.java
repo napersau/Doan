@@ -29,7 +29,7 @@ public class InternalClinicalController {
      * không còn endpoint tra thú cưng theo chủ hay theo lô.)
      */
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<PetSummaryResponse>> pet(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<PetSummaryResponse>> getPetSummary(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.success(petService.getSummary(id)));
     }
 }

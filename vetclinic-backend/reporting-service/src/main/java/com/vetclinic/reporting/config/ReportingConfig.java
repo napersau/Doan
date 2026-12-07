@@ -11,6 +11,6 @@ public class ReportingConfig {
     /** Đồng hồ giờ phòng khám (thay được trong test); dùng cho processed_events và mọi phép tính ngày. */
     @Bean
     public Clock reportingClock(ReportingProperties properties) {
-        return Clock.system(properties.zoneId());
+        return Clock.system(properties.getZoneId());
     }
 }

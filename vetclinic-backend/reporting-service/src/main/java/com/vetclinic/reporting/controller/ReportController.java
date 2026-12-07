@@ -31,36 +31,36 @@ public class ReportController {
 
     /** Doanh thu từng ngày (đã trừ hoàn tiền), lọc theo {@code type=SERVICE|MEDICINE} hoặc cả hai. */
     @GetMapping("/revenue/daily")
-    public ResponseEntity<ApiResponse<RevenueDailyResponse>> revenueDaily(
+    public ResponseEntity<ApiResponse<RevenueDailyResponse>> getDailyRevenue(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String type) {
-        return ResponseEntity.ok(ApiResponse.success(reports.revenueDaily(from, to, type)));
+        return ResponseEntity.ok(ApiResponse.success(reports.getDailyRevenue(from, to, type)));
     }
 
     /** Doanh thu theo nhóm dịch vụ / nhóm thuốc: {@code month=yyyy-MM} hoặc {@code from}/{@code to}. */
     @GetMapping("/revenue/by-category")
-    public ResponseEntity<ApiResponse<RevenueByCategoryResponse>> revenueByCategory(
+    public ResponseEntity<ApiResponse<RevenueByCategoryResponse>> getRevenueByCategory(
             @RequestParam(required = false) String month,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(ApiResponse.success(reports.revenueByCategory(month, from, to)));
+        return ResponseEntity.ok(ApiResponse.success(reports.getRevenueByCategory(month, from, to)));
     }
 
     /** Hiệu suất từng Bác sĩ: ca hoàn tất / hủy / cấp cứu và doanh thu dịch vụ. */
     @GetMapping("/doctors/performance")
-    public ResponseEntity<ApiResponse<DoctorPerformanceResponse>> doctorPerformance(
+    public ResponseEntity<ApiResponse<DoctorPerformanceResponse>> getDoctorPerformance(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(ApiResponse.success(reports.doctorPerformance(from, to)));
+        return ResponseEntity.ok(ApiResponse.success(reports.getDoctorPerformance(from, to)));
     }
 
     /** Tổng hợp ca khám (FR-70): {@code date=} (một ngày) hoặc {@code from}/{@code to}. */
     @GetMapping("/visits/summary")
-    public ResponseEntity<ApiResponse<VisitSummaryResponse>> visitSummary(
+    public ResponseEntity<ApiResponse<VisitSummaryResponse>> getVisitSummary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(ApiResponse.success(reports.visitSummary(date, from, to)));
+        return ResponseEntity.ok(ApiResponse.success(reports.getVisitSummary(date, from, to)));
     }
 }

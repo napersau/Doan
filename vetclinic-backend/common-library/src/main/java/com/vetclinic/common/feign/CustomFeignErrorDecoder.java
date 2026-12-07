@@ -34,10 +34,10 @@ public class CustomFeignErrorDecoder implements ErrorDecoder {
                 log.warn("Không đọc được body lỗi từ Feign [{}] status={}: {}", methodKey, response.status(), e.getMessage());
             }
         }
-        return new AppException(fallbackFor(response.status()));
+        return new AppException(resolveFallbackError(response.status()));
     }
 
-    private static ErrorCode fallbackFor(int status) {
+    private static ErrorCode resolveFallbackError(int status) {
         return switch (status) {
             case 400 -> ErrorCode.INVALID_INPUT_DATA;
             case 401 -> ErrorCode.UNAUTHORIZED;

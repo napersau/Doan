@@ -58,7 +58,7 @@ public class StaffController {
     /** Bác sĩ theo trạng thái tài khoản (mặc định ACTIVE) kèm số phòng: màn hình điều phối và chọn bác sĩ. */
     @GetMapping("/doctors")
     @PreAuthorize("hasAnyRole('ADMIN','RECEPTIONIST')")
-    public ResponseEntity<ApiResponse<List<UserSummaryResponse>>> doctors(@RequestParam(required = false) UserStatus status) {
+    public ResponseEntity<ApiResponse<List<UserSummaryResponse>>> getDoctors(@RequestParam(required = false) UserStatus status) {
         return ResponseEntity.ok(ApiResponse.success(userService.getDoctors(status)));
     }
 

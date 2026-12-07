@@ -86,12 +86,12 @@ class AuthServiceImplTest {
         assertThat(response.user().roles()).containsExactly(RoleCode.ADMIN);
         assertThat(response.user().id()).isEqualTo(USER_ID);
         // Mốc đăng nhập ghi bằng UPDATE ngay đầu giao dịch (tránh deadlock khi đăng nhập đồng thời), không qua entity
-        verify(userRepository).touchLastLogin(eq(USER_ID), any(java.time.Instant.class));
+        verify(userRepository).updateLastLoginTime(eq(USER_ID), any(java.time.Instant.class));
 
         ArgumentCaptor<RefreshToken> saved = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository).save(saved.capture());
         // CSDL chỉ giữ giá trị băm SHA-256; token gốc chỉ nằm trong phản hồi cho client
-        assertThat(saved.getValue().getTokenHash()).isEqualTo(TokenHasher.sha256Hex(response.refreshToken()))
+        assertThat(saved.getValue().getTokenHash()).isEqualTo(TokenHasher.hashSha256(response.refreshToken()))
                 .hasSize(64).isNotEqualTo(response.refreshToken());
         assertThat(saved.getValue().isRevoked()).isFalse();
         assertThat(saved.getValue().getExpiryDate()).isAfter(Instant.now().plus(Duration.ofDays(6)));
@@ -162,7 +162,7 @@ class AuthServiceImplTest {
     @Test
     void refresh_withActiveToken_rotatesAndIssuesNewPair() {
         RefreshToken old = refreshToken("old-token", false, Instant.now().plus(Duration.ofDays(1)));
-        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex("old-token"))).thenReturn(Optional.of(old));
+        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256("old-token"))).thenReturn(Optional.of(old));
         when(refreshTokenRepository.revokeIfActive(old.getId())).thenReturn(1);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -178,7 +178,7 @@ class AuthServiceImplTest {
     @Test
     void refresh_withRevokedToken_revokesAllSessionsAndThrows() {
         RefreshToken stolen = refreshToken("stolen", true, Instant.now().plus(Duration.ofDays(1)));
-        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex("stolen"))).thenReturn(Optional.of(stolen));
+        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256("stolen"))).thenReturn(Optional.of(stolen));
 
         assertThatThrownBy(() -> service.refresh("stolen"))
                 .isInstanceOf(AppException.class)
@@ -191,7 +191,7 @@ class AuthServiceImplTest {
     @Test
     void refresh_whenLosingRaceToConcurrentRequest_isTreatedAsReuse() {
         RefreshToken token = refreshToken("raced", false, Instant.now().plus(Duration.ofDays(1)));
-        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex("raced"))).thenReturn(Optional.of(token));
+        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256("raced"))).thenReturn(Optional.of(token));
         when(refreshTokenRepository.revokeIfActive(token.getId())).thenReturn(0);
 
         assertThatThrownBy(() -> service.refresh("raced"))
@@ -205,7 +205,7 @@ class AuthServiceImplTest {
     @Test
     void refresh_withExpiredToken_throwsExpired() {
         RefreshToken expired = refreshToken("expired", false, Instant.now().minusSeconds(60));
-        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex("expired"))).thenReturn(Optional.of(expired));
+        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256("expired"))).thenReturn(Optional.of(expired));
 
         assertThatThrownBy(() -> service.refresh("expired"))
                 .isInstanceOf(AppException.class)
@@ -216,7 +216,7 @@ class AuthServiceImplTest {
 
     @Test
     void refresh_withUnknownToken_throwsNotFound() {
-        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex("nope"))).thenReturn(Optional.empty());
+        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256("nope"))).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.refresh("nope"))
                 .isInstanceOf(AppException.class)
@@ -227,7 +227,7 @@ class AuthServiceImplTest {
     void refresh_whenAccountWasLockedAfterIssuing_revokesAllAndRefuses() {
         RefreshToken token = refreshToken("t", false, Instant.now().plus(Duration.ofDays(1)));
         token.getUser().setStatus(UserStatus.LOCKED);
-        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex("t"))).thenReturn(Optional.of(token));
+        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256("t"))).thenReturn(Optional.of(token));
         when(refreshTokenRepository.revokeIfActive(token.getId())).thenReturn(1);
 
         assertThatThrownBy(() -> service.refresh("t"))
@@ -241,7 +241,7 @@ class AuthServiceImplTest {
     @Test
     void refresh_storesOnlyTheHashOfTheNewToken() {
         RefreshToken old = refreshToken("old-token", false, Instant.now().plus(Duration.ofDays(1)));
-        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.sha256Hex("old-token"))).thenReturn(Optional.of(old));
+        when(refreshTokenRepository.findByTokenHashWithUser(TokenHasher.hashSha256("old-token"))).thenReturn(Optional.of(old));
         when(refreshTokenRepository.revokeIfActive(old.getId())).thenReturn(1);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -249,7 +249,7 @@ class AuthServiceImplTest {
 
         ArgumentCaptor<RefreshToken> saved = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository).save(saved.capture());
-        assertThat(saved.getValue().getTokenHash()).isEqualTo(TokenHasher.sha256Hex(response.refreshToken()));
+        assertThat(saved.getValue().getTokenHash()).isEqualTo(TokenHasher.hashSha256(response.refreshToken()));
     }
 
     // ------------------------------------------------------------------ logout
@@ -258,7 +258,7 @@ class AuthServiceImplTest {
     void logout_revokesGivenToken() {
         service.logout("abc");
 
-        verify(refreshTokenRepository).revokeByTokenHash(TokenHasher.sha256Hex("abc"));
+        verify(refreshTokenRepository).revokeByTokenHash(TokenHasher.hashSha256("abc"));
     }
 
     // ------------------------------------------------------------------ fixtures
@@ -282,7 +282,7 @@ class AuthServiceImplTest {
         return RefreshToken.builder()
                 .id(10L)
                 .user(user(UserStatus.ACTIVE))
-                .tokenHash(TokenHasher.sha256Hex(value))
+                .tokenHash(TokenHasher.hashSha256(value))
                 .revoked(revoked)
                 .expiryDate(expiry)
                 .build();

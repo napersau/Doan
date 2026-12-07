@@ -48,7 +48,7 @@ public class FileUrlSigner {
     public SignedUrl sign(String fileKey) {
         Instant expiresAt = clock.instant().plus(properties.urlTtl());
         long exp = expiresAt.getEpochSecond();
-        return new SignedUrl(PREFIX + fileKey + "?exp=" + exp + "&sig=" + signature(fileKey, exp), Instant.ofEpochSecond(exp));
+        return new SignedUrl(PREFIX + fileKey + "?exp=" + exp + "&sig=" + computeSignature(fileKey, exp), Instant.ofEpochSecond(exp));
     }
 
     /** @throws AppException ACCESS_DENIED nếu chữ ký sai hoặc đã hết hạn (không phân biệt để không lộ thông tin). */
@@ -56,13 +56,13 @@ public class FileUrlSigner {
         if (exp == null || sig == null || sig.isBlank() || exp < clock.instant().getEpochSecond()) {
             throw new AppException(ErrorCode.ACCESS_DENIED, "Liên kết tệp không hợp lệ hoặc đã hết hạn");
         }
-        byte[] expected = signature(fileKey, exp).getBytes(StandardCharsets.UTF_8);
+        byte[] expected = computeSignature(fileKey, exp).getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(expected, sig.getBytes(StandardCharsets.UTF_8))) {   // so sánh thời gian hằng số
             throw new AppException(ErrorCode.ACCESS_DENIED, "Liên kết tệp không hợp lệ hoặc đã hết hạn");
         }
     }
 
-    private String signature(String fileKey, long exp) {
+    private String computeSignature(String fileKey, long exp) {
         try {
             Mac mac = Mac.getInstance(ALGORITHM);
             mac.init(new SecretKeySpec(secret, ALGORITHM));
