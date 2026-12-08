@@ -107,8 +107,8 @@ Exchange topic `clinic.events`; mỗi consumer có queue riêng `<service>.<rout
 |---|---|
 | `appointment.booked` / `.status_changed` / `.no_show` | appointment → notification |
 | `visit.checked_in` | clinical → appointment (CHECKED_IN), notification, reporting, clinical (phát phiếu cấp cứu) |
-| `invoice.service_paid` | clinical → clinical (`QueueIssuerListener`), reporting, notification |
-| `invoice.service_refunded`, `visit.cancelled` | clinical → reporting, notification |
+| `invoice.service_paid` | clinical → clinical (`QueueIssuerListener`), reporting |
+| `invoice.service_refunded`, `visit.cancelled` | clinical → reporting |
 | `visit.results_ready` | clinical → clinical (phiếu `priority 1`), notification |
 | `visit.completed` | clinical → reporting, notification |
 | `prescription.created` | clinical → billing (hóa đơn nháp) |

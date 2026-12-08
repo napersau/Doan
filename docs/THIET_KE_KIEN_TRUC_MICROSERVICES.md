@@ -144,14 +144,14 @@ Không service nào ghi dữ liệu vào service khác qua Feign; endpoint nội
 | `AppointmentNoShowEvent` | `appointment.no_show` | appointment | **notification:** báo lịch bị đánh dấu vắng mặt. |
 | `PetUpdatedEvent` | `pet.updated` | clinical | **appointment:** cập nhật `pet_name_snapshot`; **reporting:** cập nhật `visit_facts.pet_name`. |
 | `VisitCheckedInEvent` | `visit.checked_in` | clinical | **appointment:** `CONFIRMED → CHECKED_IN`; **clinical (queue-issuer):** nếu `isEmergency` → phát phiếu `DOCTOR` `priority = 2`; **reporting:** tạo dòng `visit_facts`; **notification:** thêm mục "Chờ thu phí khám" ở màn hình Thu tiền. |
-| `ServiceInvoicePaidEvent` | `invoice.service_paid` | clinical | **clinical (queue-issuer):** với các hóa đơn của nhóm có `queue_type` (khám, XN, CĐHA) → phát phiếu trên Redis (gộp các dịch vụ cùng phòng của lần thu thành 1 phiếu); **reporting:** ghi `revenue_facts` (SALE), cộng `daily_revenue_summaries`, `doctor_daily_performances`; **notification:** in phiếu thu. Payload: `visitId`, `cashierId`, danh sách hóa đơn (`invoiceId`, `serviceId`, mã, tên, nhóm, `queueType`, số lượng, tiền). |
-| `ServiceInvoiceRefundedEvent` | `invoice.service_refunded` | clinical | **reporting:** ghi dòng `REFUND` (âm); **notification:** báo khách đã hoàn tiền. |
+| `ServiceInvoicePaidEvent` | `invoice.service_paid` | clinical | **clinical (queue-issuer):** với các hóa đơn của nhóm có `queue_type` (khám, XN, CĐHA) → phát phiếu trên Redis (gộp các dịch vụ cùng phòng của lần thu thành 1 phiếu); **reporting:** ghi `revenue_facts` (SALE), cộng `daily_revenue_summaries`, `doctor_daily_performances`. Payload: `visitId`, `cashierId`, danh sách hóa đơn (`invoiceId`, `serviceId`, mã, tên, nhóm, `queueType`, số lượng, tiền). |
+| `ServiceInvoiceRefundedEvent` | `invoice.service_refunded` | clinical | **reporting:** ghi dòng `REFUND` (âm). |
 | `QueueTicketIssuedEvent` | `queue.ticket_issued` | clinical (gửi trực tiếp sau Lua script) | **notification:** làm mới hàng đợi Bác sĩ / Lab / CĐHA; gửi số phiếu, số phòng tới ứng dụng khách. Payload: `ticketId`, `queueType`, `ticketNo`, `visitId`, `doctorId`, `priority`. |
 | `PatientCalledEvent` | `visit.patient_called` | clinical (gửi trực tiếp) | **notification:** hiển thị gọi số trên màn hình sảnh, báo khách vào phòng. Phát mỗi lần bấm "Gọi" / "Gọi lại"; payload có `ticketNo`, `roomNumber`, `calledCount`. |
 | `ParaclinicalResultsReadyEvent` | `visit.results_ready` | clinical | **clinical (queue-issuer):** phát phiếu `DOCTOR` `priority = 1` cho Bác sĩ khám chính; **notification:** huy hiệu "Có kết quả", báo khách chờ tại sảnh. |
 | `PrescriptionCreatedEvent` | `prescription.created` | clinical | **billing-pharmacy:** tạo `medicine_invoices` `PENDING` (nháp) + `medicine_invoice_items` theo đơn, chụp tên khách / thú cưng / Bác sĩ. Phát khi Bác sĩ chốt ca (đơn thuốc bị khóa từ đây). Payload: `prescriptionId`, `visitId`, `customerName`, `customerPhone`, `petName`, `doctorName`, các dòng (`medicineId`, `quantity`). |
 | `VisitCompletedEvent` | `visit.completed` | clinical | **reporting:** cập nhật `visit_facts` (`completed_at`, Bác sĩ), tăng `completed_visits`; **notification:** gửi phiếu thu điện tử, báo bệnh án đã có trên Portal. |
-| `VisitCancelledEvent` | `visit.cancelled` | clinical | **reporting:** cập nhật trạng thái, tăng `cancelled_visits`; **notification:** báo các màn hình liên quan. |
+| `VisitCancelledEvent` | `visit.cancelled` | clinical | **reporting:** cập nhật trạng thái, tăng `cancelled_visits`. |
 | `MedicineInvoicePaidEvent` | `pharmacy.medicine_invoice_paid` | billing-pharmacy | **reporting:** ghi `revenue_facts` (MEDICINE); **notification:** gửi hóa đơn thuốc và hướng dẫn dùng thuốc. Không làm đổi trạng thái đợt khám. |
 | `MedicineLowStockEvent` | `pharmacy.low_stock` | billing-pharmacy | **notification:** cảnh báo Quản trị viên khi `quantity_on_hand <= min_stock_alert`. |
 
@@ -302,7 +302,7 @@ sequenceDiagram
     Client->>GW: POST /api/v1/auth/login (username, password)
     GW->>Auth: Forward (route công khai)
     Auth->>Auth: Kiểm tra BCrypt, trạng thái ACTIVE
-    Auth-->>GW: Access Token (sub = userId UUID, roles = ["VETERINARIAN"]) + Refresh Token
+    Auth-->>GW: Access Token (userId = UUID, sub = UUID, roles = ["VETERINARIAN"]) + Refresh Token
     GW-->>Client: Cặp token
 
     Client->>GW: GET /api/v1/clinical/pet-visits/my-queue

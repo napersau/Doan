@@ -34,6 +34,7 @@ Lập khi kết thúc bước 8.4 của `LO_TRINH_SUA_CODE_V4.md`. **Tôi không
 - **Đơn thuốc / thuốc:** đơn bắt buộc ≥ 1 thuốc (không xóa được đơn đã lưu); "đã `PAID` thì chặn sửa đơn" kiểm tra lúc LƯU ĐƠN, không chặn mở lại hồ sơ T14; trang "Bán thuốc" riêng của Lễ tân bỏ, thao tác ở trang chi tiết Thu ngân.
 - **API / cấu hình nhỏ:** giữ `GET /auth/me` (chưa thêm `GET /users/me`); chưa thêm `GET /clinical/lab-test-items/{code}/reference-ranges` (có `ranges` kèm danh sách); khóa cấu hình lưu tệp là `app.storage.*`; `UpdatePetRequest` có thêm `ownerId` (chuyển chủ, Lễ tân); `GET /internal/pets` theo lô / theo chủ bỏ; `service_categories` không có mã lỗi riêng (dùng `INVALID_INPUT_DATA`, `CLIN_1327` khi trùng mã); danh sách đợt khám không kèm chẩn đoán; Admin chỉ liệt kê nhân sự (chủ nuôi do Lễ tân quản lý).
 - **Chưa làm / ngoài phạm vi:** Rate Limiting ở Gateway (mục A.1–A.2), màn hình sảnh, hoàn tiền hóa đơn thuốc, SMS, quên mật khẩu tự phục vụ, ca kíp / nghỉ phép Bác sĩ.
+- **Đã đồng bộ tài liệu theo mã nguồn (08/12/2026):** `notification-service` lắng nghe 11 sự kiện (bỏ `invoice.service_paid`, `invoice.service_refunded`, `visit.cancelled` khỏi danh sách consumer của `notification`); `api-gateway` chặn `/internal/**` bằng cách không khai báo route (trả `401 SYS_1002` khi chưa đăng nhập, `404` khi có JWT); Access Token chứa cả `sub` và `userId` (UUID chuỗi) và Gateway đọc claim `userId` gắn vào header `X-User-Id`.
 
 ## C. Việc nên làm thêm trước khi nộp (không chặn demo)
 

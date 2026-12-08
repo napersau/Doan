@@ -993,14 +993,14 @@ public class IdempotentConsumer {
 | `AppointmentNoShowEvent` | `appointment.no_show` | appointment | notification |
 | `PetUpdatedEvent` | `pet.updated` | clinical | appointment, reporting |
 | `VisitCheckedInEvent` | `visit.checked_in` | clinical | appointment, clinical (`clinical.queue-issuer`, ca cấp cứu), reporting, notification |
-| `ServiceInvoicePaidEvent` | `invoice.service_paid` | clinical | clinical (`clinical.queue-issuer`), reporting, notification |
-| `ServiceInvoiceRefundedEvent` | `invoice.service_refunded` | clinical | reporting, notification |
+| `ServiceInvoicePaidEvent` | `invoice.service_paid` | clinical | clinical (`clinical.queue-issuer`), reporting |
+| `ServiceInvoiceRefundedEvent` | `invoice.service_refunded` | clinical | reporting |
 | `QueueTicketIssuedEvent` | `queue.ticket_issued` | clinical (trực tiếp) | notification |
 | `PatientCalledEvent` | `visit.patient_called` | clinical (trực tiếp) | notification |
 | `ParaclinicalResultsReadyEvent` | `visit.results_ready` | clinical | clinical (`clinical.queue-issuer`), notification |
 | `PrescriptionCreatedEvent` | `prescription.created` | clinical | billing-pharmacy (`billing.prescription-created`) |
 | `VisitCompletedEvent` | `visit.completed` | clinical | reporting, notification |
-| `VisitCancelledEvent` | `visit.cancelled` | clinical | reporting, notification |
+| `VisitCancelledEvent` | `visit.cancelled` | clinical | reporting |
 | `MedicineInvoicePaidEvent` | `pharmacy.medicine_invoice_paid` | billing-pharmacy | reporting, notification |
 | `MedicineLowStockEvent` | `pharmacy.low_stock` | billing-pharmacy | notification |
 
@@ -1079,8 +1079,8 @@ public class QueueIssuerListener {
 > **Quy tắc Phòng chống Giả mạo Quyền & Trả đúng mã lỗi:**
 > 1. Kẻ xấu có thể tự thêm Header `X-User-Roles: ADMIN` từ bên ngoài. Gateway **xóa toàn bộ** các Headers này trước khi giải mã JWT và gán Headers nội bộ mới.
 > 2. Với route **không công khai**, nếu thiếu / sai / hết hạn token, Gateway **trả ngay `401` (SYS_1002)**, không chuyển tiếp request. Nhờ đó Axios Interceptor nhận `401` và tự gọi `/api/v1/auth/refresh`. (Nếu Gateway chuyển tiếp request không có header, service bên dưới sẽ trả `403`, Frontend không biết cần làm mới token.)
-> 3. Gateway chặn mọi request tới `/internal/**` từ bên ngoài.
-> 4. Claim `roles` là **danh sách** mã vai trò **không có tiền tố** (`["VETERINARIAN", "ADMIN"]`, v4.0: một tài khoản có thể nhiều vai trò qua `user_roles`); header `X-User-Roles` nối các mã bằng dấu phẩy. Claim `sub` / header `X-User-Id` là UUID dạng chuỗi.
+> 3. Gateway chặn mọi request tới `/internal/**` từ bên ngoài bằng cách **không khai báo route định tuyến** cho `/internal/**` trong `application.yml` (request chưa có JWT hợp lệ bị filter từ chối `401 SYS_1002`; request có JWT hợp lệ trả `404 Not Found` do không khớp route nào).
+> 4. Claim `roles` là **danh sách** mã vai trò **không có tiền tố** (`["VETERINARIAN", "ADMIN"]`, v4.0: một tài khoản có thể nhiều vai trò qua `user_roles`); header `X-User-Roles` nối các mã bằng dấu phẩy. Access Token chứa cả `sub` và `userId` (UUID dạng chuỗi); Gateway đọc claim `userId` (`claims.get("userId")`) để gắn header `X-User-Id`.
 
 ```java
 @Component
@@ -1099,11 +1099,6 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getPath().value();
 
-        // 0. Không cho bên ngoài gọi endpoint nội bộ
-        if (matcher.match("/internal/**", path)) {
-            return writeError(exchange, HttpStatus.FORBIDDEN, "SYS_1003", "Không được phép truy cập");
-        }
-
         // 1. XÓA HEADER NỘI BỘ NẾU CLIENT CỐ TÌNH TRUYỀN VÀO ĐỂ GIẢ MẠO
         ServerHttpRequest.Builder builder = request.mutate()
                 .headers(h -> { h.remove("X-User-Id"); h.remove("X-User-Roles"); });
@@ -1116,12 +1111,13 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
                 return chain.filter(exchange.mutate().request(builder.build()).build());
             }
             // 2. Route cần đăng nhập mà thiếu/sai/hết hạn token -> 401 để Frontend gọi /refresh
+            //    (/internal/** không có route trong Gateway: chưa đăng nhập -> 401, có JWT -> 404)
             return writeError(exchange, HttpStatus.UNAUTHORIZED, "SYS_1002", "Chưa đăng nhập hoặc token đã hết hạn");
         }
 
         // 3. Gán Header chính thống từ Claims (role KHÔNG có tiền tố ROLE_)
         Claims claims = jwtValidator.getClaims(token);
-        builder.header("X-User-Id", claims.getSubject());                                   // UUID chuỗi
+        builder.header("X-User-Id", String.valueOf(claims.get("userId")));                  // UUID chuỗi
         builder.header("X-User-Roles", String.join(",", claims.get("roles", List.class)));
         return chain.filter(exchange.mutate().request(builder.build()).build());
     }
@@ -1303,7 +1299,7 @@ Nhằm đảm bảo an toàn cao nhất trước nguy cơ lộ lọt JWT nhưng 
 #### 1. Bảng Thông số Thời hạn & Chiến lược Token
 | Loại Token | Thời hạn sống (TTL) | Nơi lưu trữ / Quản lý | Nội dung / Payload |
 | :--- | :---: | :--- | :--- |
-| **Access Token** | **30 phút** (1,800 giây) | Ký số JWT (HMAC-SHA256), Stateless | `sub` (userId UUID), `username`, `fullName`, `roles` (danh sách mã vai trò **không có tiền tố**; tiền tố `ROLE_` chỉ thêm tại `HeaderAuthenticationFilter`), `exp`, `iat` |
+| **Access Token** | **30 phút** (1,800 giây) | Ký số JWT (HMAC-SHA256), Stateless | `userId` (UUID dạng chuỗi — Gateway đọc claim này gắn vào `X-User-Id`), `sub` (UUID), `jti`, `username`, `fullName`, `roomNumber` (nếu có), `roles` (danh sách mã vai trò **không có tiền tố**; tiền tố `ROLE_` chỉ thêm tại `HeaderAuthenticationFilter`), `exp`, `iat` |
 | **Refresh Token** | **7 ngày** (604,800 giây) | Chuỗi ngẫu nhiên 256 bit (`SecureRandom`, Base64URL) trả cho client; CSDL chỉ lưu **SHA-256** của chuỗi (`refresh_tokens.token_hash`) | Ánh xạ tới `user_id`, có cờ `revoked` và `expiry_date`. Lộ CSDL không dùng lại được token |
 
 #### 2. Nguyên tắc An ninh Xoay Vòng Token (Refresh Token Rotation)
