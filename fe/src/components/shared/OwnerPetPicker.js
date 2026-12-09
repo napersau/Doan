@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { petsApi, usersApi } from '../../api/endpoints';
 import useAsync from '../../hooks/useAsync';
 import useDebounced from '../../hooks/useDebounced';
@@ -6,6 +7,10 @@ import { Button, Field, Select, SearchBox } from '../ui';
 import CustomerFormDialog from './CustomerFormDialog';
 import PetFormDialog from './PetFormDialog';
 import { sameId } from '../../lib/ids';
+
+// Hộp thoại của picker KHÔNG được nằm trong <form> của trang chứa nó (khách vãng lai, hộp thoại đặt lịch hộ): form lồng form làm nút lưu
+// của hộp thoại tải lại cả trang thay vì gọi API. Portal vào vỏ giao diện (giữ biến theme `.admin-shell`), không vào <body>.
+const dialogHost = () => document.querySelector('.admin-shell') || document.body;
 
 /**
  * Chọn chủ nuôi (tìm theo tên / SĐT) rồi chọn thú cưng của họ; có thể tạo mới ngay tại chỗ.
@@ -46,7 +51,11 @@ export default function OwnerPetPicker({ value, onChange, errors = {} }) {
         </Select></Field></div>
       <Button onClick={() => setDialog('pet')}>+ Thêm thú cưng</Button>
     </div>}
-    {dialog === 'customer' && <CustomerFormDialog onClose={() => setDialog(null)} onSaved={(saved) => onChange({ owner: { id: saved.id, fullName: saved.fullName, phoneNumber: saved.phoneNumber, email: saved.email }, pet: null })} />}
-    {dialog === 'pet' && <PetFormDialog ownerId={value.owner.id} onClose={() => setDialog(null)} onSaved={(saved) => { pets.refresh(); onChange({ owner: value.owner, pet: saved }); }} />}
+    {createPortal(
+      // submit của hộp thoại không được lan (theo cây React) lên form của trang chứa picker
+      <div onSubmit={(event) => event.stopPropagation()}>
+        {dialog === 'customer' && <CustomerFormDialog onClose={() => setDialog(null)} onSaved={(saved) => onChange({ owner: { id: saved.id, fullName: saved.fullName, phoneNumber: saved.phoneNumber, email: saved.email }, pet: null })} />}
+        {dialog === 'pet' && <PetFormDialog ownerId={value.owner.id} onClose={() => setDialog(null)} onSaved={(saved) => { pets.refresh(); onChange({ owner: value.owner, pet: saved }); }} />}
+      </div>, dialogHost())}
   </div>;
 }
