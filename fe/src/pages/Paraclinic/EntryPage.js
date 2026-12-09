@@ -10,6 +10,7 @@ import { blankToNull, formatNumber } from '../../lib/format';
 import { sameId } from '../../lib/ids';
 
 const MAX_FILE = 20 * 1024 * 1024;
+const MAX_FILES = 10;
 const ALLOWED = /\.(jpe?g|png|dcm)$/i;
 
 function useQueueItem(kind, detailId) {
@@ -62,24 +63,33 @@ function ImagingForm({ detailId, onDone }) {
   const action = useAction();
   const pick = (event) => {
     const list = Array.from(event.target.files || []);
+    if (list.length > MAX_FILES) {
+      setError(`Chỉ được đính kèm tối đa ${MAX_FILES} tệp mỗi kết quả (đã chọn ${list.length} tệp).`);
+      setFiles([]);
+      event.target.value = '';
+      return;
+    }
     const bad = list.find((file) => !ALLOWED.test(file.name) || file.size > MAX_FILE);
     setError(bad ? `Tệp "${bad.name}" không hợp lệ: chỉ nhận JPEG, PNG hoặc DICOM, tối đa 20 MB mỗi tệp.` : '');
     setFiles(bad ? [] : list);
+    if (bad) event.target.value = '';
   };
   const submit = async (event) => {
     event.preventDefault();
     if (!description.trim()) { setError('Nhập mô tả kết quả.'); return; }
+    if (!conclusion.trim()) { setError('Nhập kết luận chẩn đoán.'); return; }
     if (!files.length) { setError('Đính kèm ít nhất một tệp ảnh.'); return; }
+    if (files.length > MAX_FILES) { setError(`Chỉ được đính kèm tối đa ${MAX_FILES} tệp mỗi kết quả.`); return; }
     setError('');
     if (await action.run(() => paraclinicApi.saveImagingResult(detailId, { description: description.trim(), conclusion: conclusion.trim(), files }))) onDone();
   };
-  return <Panel title="Nhập kết quả chẩn đoán hình ảnh" subtitle="Định dạng JPEG, PNG hoặc DICOM, tối đa 20 MB mỗi tệp. Hệ thống kiểm tra nội dung tệp, không chỉ phần mở rộng.">
+  return <Panel title="Nhập kết quả chẩn đoán hình ảnh" subtitle="Định dạng JPEG, PNG hoặc DICOM, tối đa 20 MB mỗi tệp và 10 tệp mỗi kết quả. Hệ thống kiểm tra nội dung tệp, không chỉ phần mở rộng.">
     <form onSubmit={submit} noValidate className="ui-stack" style={{ gap: 14 }}>
       <Notice notice={action.notice} onClose={action.clear} />
       {error && <div className="ui-alert error" role="alert"><span>{error}</span></div>}
       <Field label="Mô tả *"><Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={4000} /></Field>
-      <Field label="Kết luận"><Textarea value={conclusion} onChange={(event) => setConclusion(event.target.value)} maxLength={2000} rows={2} /></Field>
-      <Field label="Tệp ảnh *" hint={files.length ? `${files.length} tệp đã chọn` : undefined}><input type="file" multiple accept=".jpg,.jpeg,.png,.dcm,image/jpeg,image/png,application/dicom" onChange={pick} /></Field>
+      <Field label="Kết luận *"><Textarea value={conclusion} onChange={(event) => setConclusion(event.target.value)} maxLength={2000} rows={2} /></Field>
+      <Field label="Tệp ảnh *" hint={files.length ? `${files.length}/${MAX_FILES} tệp đã chọn` : `Tối đa ${MAX_FILES} tệp`}><input type="file" multiple accept=".jpg,.jpeg,.png,.dcm,image/jpeg,image/png,application/dicom" onChange={pick} /></Field>
       <div><Button type="submit" variant="primary" busy={action.busy}>Lưu kết quả và hoàn tất</Button></div>
     </form>
   </Panel>;

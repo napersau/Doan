@@ -7,7 +7,6 @@ import com.vetclinic.appointment.dto.response.SlotAvailabilityResponse;
 import com.vetclinic.appointment.repository.AppointmentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -26,7 +25,10 @@ public class SlotService {
     private final SlotPolicy slotPolicy;
     private final AppointmentRepository appointmentRepository;
 
-    @Transactional(readOnly = true)
+    /**
+     * KHÔNG đánh dấu @Transactional: sức chứa hỏi auth-service qua OpenFeign, lời gọi phải nằm ngoài transaction
+     * (quy chuẩn §9.1) để không giữ kết nối CSDL trong lúc chờ (tối đa 2 giây). Chỉ có một truy vấn đọc nên không cần transaction.
+     */
     public List<SlotAvailabilityResponse> getSlots(LocalDate date) {
         slotPolicy.assertDateInRange(date);
 
