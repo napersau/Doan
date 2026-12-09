@@ -173,7 +173,7 @@ services:
     image: vetclinic/appointment-service:latest
     environment:
       <<: *spring-env
-      BOOKING_NO_SHOW_CRON: ${BOOKING_NO_SHOW_CRON:-0 */15 7-21 * * *}
+      BOOKING_NO_SHOW_CRON: ${BOOKING_NO_SHOW_CRON:-0 */5 7-21 * * *}
       BOOKING_PENDING_EXPIRY_CRON: ${BOOKING_PENDING_EXPIRY_CRON:-0 5,20,35,50 7-21 * * *}
     depends_on: *depends-on-infra
     healthcheck:
