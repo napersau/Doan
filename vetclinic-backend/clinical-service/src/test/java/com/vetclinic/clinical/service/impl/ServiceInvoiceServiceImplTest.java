@@ -146,6 +146,7 @@ class ServiceInvoiceServiceImplTest {
         assertThat(xray.category()).isEqualTo(ServiceCategory.IMAGING);
     }
 
+    // [UT-07] Tong tien cong no hoa don dich vu loai tru hoa don da huy
     @Test
     void statement_cancelledInvoicesAreListedButNeverCounted() {
         stubVisit(VisitStatus.WAITING_PAYMENT);

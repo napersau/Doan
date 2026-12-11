@@ -86,6 +86,7 @@ async function main() {
   sql(`UPDATE ${CDB}.pet_visits SET status = 'CANCELLED' WHERE doctor_id IN (${uuidSql(MAI)}, ${uuidSql(AN)}) AND status IN ('IN_PROGRESS', 'WAITING', 'RESULTS_READY', 'WAITING_RESULTS')`);
 
   // =====================================================================================================================
+// [IT-06] Khoa tai khoan Bac si con ca cho va chiu loi khi dich vu ho so gian doan
   step('EX-17: Bác sĩ bị khóa khi còn ca đang chờ trong hàng đợi');
   const [pa, pb] = [await newPet('ex17a'), await newPet('ex17b')];
   const e1 = await admit(pa, MAI); const e2 = await admit(pb, MAI);
@@ -103,6 +104,7 @@ async function main() {
   for (const v of [e1, e2]) await cancelVisit(v);
 
   // =====================================================================================================================
+// [IT-04] Chiu loi khi RabbitMQ tam ngung hoat dong va tu phuc hoi
   step('EX-18 / NFR-09 (1): RabbitMQ dừng ngay sau khi thu tiền, sau khi chốt ca và khi tiếp đón; bật lại thì không mất gì');
   const [pA, pB, pC, pD] = [await newPet('ex18a'), await newPet('ex18b'), await newPet('ex18c'), await newPet('ex18d')];
   const vD = await admit(pD, AN);   // ca có đơn thuốc, đã vào khám, sẽ chốt khi RabbitMQ đang tắt
@@ -141,6 +143,7 @@ async function main() {
   await call('POST', `${CLIN}/pet-visits/${vD}/service-invoices/confirm-payment`, { token: T.rec, body: { invoiceIds: [] } });
   check('hóa đơn thuốc nháp thu được bình thường sau hồi phục', payD.status === 200, brief(payD));
 
+// [IT-05] Chiu loi khi Redis tam ngung va phuc hoi hang doi tu MySQL
   step('EX-18 (2): Redis dừng ngay sau khi thu tiền');
   const vE = (await checkIn(await newPet('ex18e'), MAI)).data.id;
   stop('redis');
@@ -156,6 +159,7 @@ async function main() {
   await cancelVisit(vE);
 
   // =====================================================================================================================
+// [IT-02] Chong xu ly trung su kien (Idempotent Consumer) qua RabbitMQ
   step('EX-19 / NFR-09 (2): sự kiện giao hai lần (thu tiền dịch vụ, đơn thuốc, thu tiền thuốc) không tạo gì thêm');
   const vF = await admit(await newPet('ex19'), AN);
   await startExam(T.an, vF); await savePrescription(T.an, vF, AMOX, 3); await closeVisit(T.an, vF);
@@ -227,6 +231,7 @@ async function main() {
   await call('POST', `${CLIN}/pet-visits/${vI}/service-invoices/confirm-payment`, { token: T.rec, body: { invoiceIds: [] } });
 
   // =====================================================================================================================
+// [IT-03] Xep hang uu tien 3 bac va do tre 6 Lua script tren Redis 7
   step('NFR-10: hàng đợi trên Redis: 10 thao tác đồng thời, ≤ 50 ms, không xung đột; danh sách không gọi chéo service');
   const queuePets = []; for (let i = 0; i < 10; i += 1) queuePets.push(await newPet(`nfr10-${i}`));
   const queueVisits = await Promise.all(queuePets.map((p) => admit(p, MAI)));   // 10 quầy cùng thu phí khám: phát phiếu đồng thời

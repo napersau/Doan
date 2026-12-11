@@ -209,6 +209,7 @@ async function main() {
     check('trang chủ có mục khung giờ còn trống', await b.hasText('Khung giờ còn trống'));
     check('khung giờ tải được không cần đăng nhập', await b.waitFor('document.querySelectorAll("#availability [role=listitem]").length > 0', 15000), (await b.text()).slice(0, 200));
 
+// [ST-01] Khach dang ky, dang nhap va dat lich hen kham truc tuyen
     step('1. Chủ nuôi: đăng ký, thêm thú cưng, đặt lịch');
     await b.reset(); await b.goto('/auth/register');
     await b.fill('Họ và tên', owner.name); await b.fill('Số điện thoại', owner.phone);
@@ -226,6 +227,7 @@ async function main() {
     await b.click('Gửi yêu cầu đặt lịch', 'button[type=submit]');
     check('gửi yêu cầu đặt lịch', await b.hasText('Đã gửi yêu cầu đặt lịch'), (await b.text()).slice(0, 300));
 
+// [ST-03] Tiep nhan thu cung, phan cong Bac si va thu phi kham phat phieu
     step('2. Lễ tân: duyệt lịch, tiếp nhận kèm chọn bác sĩ, thu phí khám → phát phiếu');
     check('lễ tân đăng nhập', await b.login(STAFF.reception.phoneNumber, PASSWORD));
     await b.goto('/reception/appointments');
@@ -250,6 +252,7 @@ async function main() {
     await b.goto('/reception/queue');
     check('bảng điều phối: ca có số phiếu trong hàng đợi riêng của bác sĩ', await b.hasText(STAFF.vet.fullName) && await b.hasText(owner.pet) && await b.hasText('Số '), (await b.text()).slice(0, 400));
 
+// [ST-05] Kham giai doan 1, chi dinh Xet nghiem & CDHA va thu phi can lam sang
     step('3. Bác sĩ: gọi số, gọi lại, khám, dịch vụ tại phòng, chỉ định cận lâm sàng');
     check('bác sĩ đăng nhập', await b.login(STAFF.vet.phoneNumber, PASSWORD));
     check('thấy ca trong hàng đợi riêng', await b.hasText(owner.pet));
@@ -281,6 +284,7 @@ async function main() {
     await b.click('hóa đơn đã chọn', 'button'); await b.click('Đã thu tiền', 'button[type=submit]');
     check('thu XN + CĐHA → phát phiếu phòng xét nghiệm và CĐHA', await b.hasText('Phiếu xếp hàng của ca', 20000) && await b.hasText('Phòng xét nghiệm') && await b.hasText('Phòng CĐHA'), (await b.text()).slice(0, 400));
 
+// [ST-06] KTV Xet nghiem & KTV CDHA thuc hien dich vu va tra ket qua co anh
     step('4. KTV xét nghiệm và KTV CĐHA: gọi số, bắt đầu, lấy mẫu, nhập kết quả');
     check('KTV xét nghiệm đăng nhập', await b.login(STAFF.lab.phoneNumber, PASSWORD));
     check('thấy ca CBC trong hàng đợi lab', await b.hasText(owner.pet));
@@ -304,6 +308,7 @@ async function main() {
     await b.click('Lưu kết quả và hoàn tất', 'button[type=submit]');
     check('lưu kết quả CĐHA kèm ảnh', await b.waitFor('location.pathname === "/imaging/queue"', 15000), (await b.text()).slice(0, 300));
 
+// [ST-07] Kham giai doan 2, ke don co canh bao ton kho va chot dot kham
     step('5. Bác sĩ: ca có kết quả lên đầu, giai đoạn 2, kê đơn (cảnh báo tồn), chốt ca');
     await b.login(STAFF.vet.phoneNumber, PASSWORD);
     check('ca có kết quả hiện huy hiệu và đứng đầu hàng đợi', await b.hasText('Có kết quả') && await b.hasText('Kế tiếp'), (await b.text()).slice(0, 300));
@@ -322,6 +327,7 @@ async function main() {
     await b.click('Chốt ca và chuyển thanh toán'); await b.click('Chốt ca', 'button[type=submit]');
     check('chốt ca, về hàng đợi', await b.waitFor('location.pathname === "/vet/today"', 12000), (await b.text()).slice(0, 300));
 
+// [ST-08] Thu dich vu tai phong kem giam gia va ban thuoc theo don tru ton kho
     step('6. Lễ tân: thu dịch vụ tại phòng (giảm giá), bán thuốc; khám/XN/CĐHA đã thu trước');
     await b.login(STAFF.reception.phoneNumber, PASSWORD);
     await b.goto('/reception/invoices'); await b.click('Chốt ca', '[role=tab]');
@@ -337,6 +343,7 @@ async function main() {
     await b.click('hóa đơn đã chọn', 'button'); await b.click('Đã thu tiền', 'button[type=submit]');
     check('thu hóa đơn cuối (dịch vụ tại phòng): ca hoàn tất cùng giao dịch', await b.hasText('ca khám hoàn tất'), (await b.text()).slice(0, 300));
 
+// [ST-09] Tra cuu benh an dien tu, xem anh CDHA co chu ky tam va thong bao
     step('7. Chủ nuôi: bệnh án + thông báo');
     await b.login(owner.phone, owner.password);
     await b.goto('/portal/medical-history');
@@ -348,6 +355,7 @@ async function main() {
     check('nhận thông báo đã có kết quả', await b.hasText('Đã có kết quả cận lâm sàng', 8000));
     check('nhận thông báo thanh toán thuốc và hoàn tất', await b.hasText('Đã thanh toán thuốc', 8000) && await b.hasText('Thanh toán hoàn tất', 8000));
 
+// [ST-10] Quan tri vien cap nhat bang gia dich vu va xem bao cao doanh thu - hieu suat
     step('8. Admin: các trang quản trị tải được, báo cáo một nguồn (reporting-service)');
     check('admin đăng nhập', await b.login('admin', 'Admin@123'));
     for (const [route, marker] of [['/admin/dashboard', 'Ca khám hôm nay'], ['/admin/users', 'Tài khoản & nhân sự'], ['/admin/visits', 'Đợt khám'], ['/admin/services', 'Khám lâm sàng tổng quát'], ['/admin/lab-config', 'Bạch cầu'], ['/admin/species', 'Chó'], ['/admin/medicines', 'VAT'], ['/admin/reports', 'Doanh thu thực thu']]) {

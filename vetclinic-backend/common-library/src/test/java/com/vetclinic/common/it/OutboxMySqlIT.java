@@ -249,6 +249,7 @@ class OutboxMySqlIT {
         assertThat(relay.publishBatch()).isZero();   // chưa tới hạn gửi lại
     }
 
+    // [IT-01] Ghi va day Transactional Outbox bang SKIP LOCKED tren MySQL 8
     @Test
     void lockedRowsAreSkippedByAConcurrentRelay() throws Exception {
         tx.executeWithoutResult(s -> writer.write("VISIT", AGGREGATE, event()));
@@ -273,6 +274,7 @@ class OutboxMySqlIT {
         assertThat(seenByOther).isEmpty();   // SKIP LOCKED: không chờ, không gửi trùng
     }
 
+    // [IT-02] Chong xu ly trung su kien (Idempotent Consumer) tren MySQL 8
     @Test
     void idempotentConsumerRunsOncePerEventAndListener() {
         UUID eventId = UuidV7.generate();

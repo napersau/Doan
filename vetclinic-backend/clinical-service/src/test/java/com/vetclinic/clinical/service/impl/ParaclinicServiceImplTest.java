@@ -211,6 +211,7 @@ class ParaclinicServiceImplTest {
         assertThat(queue).extracting(QueueItemResponse::labStatus).containsOnlyNulls();   // huy hiệu liên phòng chỉ có ở hàng đợi CĐHA
     }
 
+    // [UT-06] Dich vu can lam sang chua thu tien khong xuat hien trong hang doi
     @Test
     void queue_isEmptyWhenNoTicketHasBeenIssued_unpaidServicesNeverShowUp() {
         when(redis.findWaitingTickets(TODAY, QueueType.IMAGING, null)).thenReturn(List.of());

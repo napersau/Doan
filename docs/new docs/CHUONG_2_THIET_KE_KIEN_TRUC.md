@@ -50,7 +50,7 @@ Hệ thống tách bạch rõ **hai cơ chế giao tiếp** giữa các microser
 | `clinical-service` | `billing-pharmacy-service` | `GET /internal/medicine-invoices/status?prescriptionId=` | Khi mở lại hồ sơ: kiểm tra hóa đơn thuốc đã `PAID` chưa (đã `PAID` thì chặn sửa đơn thuốc). |
 | `notification-service` | `auth-service` | `GET /internal/users/{id}` | Lấy họ tên và email chủ nuôi khi gửi thông báo/email tự động. |
 | `notification-service` | `clinical-service` | `GET /internal/pet-visits/{id}`, `GET /internal/pet-visits/{id}/summary` | Lấy thông tin đợt khám và chủ nuôi khi đẩy thông báo gọi số, hoàn tất ca khám và phiếu thu thuốc. |
-| `reporting-service` | `auth-service`, `clinical-service`, `billing-pharmacy-service` | `GET /internal/outbox` | Chỉ dùng khi Quản trị viên chủ động chạy chức năng **Dựng lại báo cáo**; khi xem báo cáo thông thường không gọi sang dịch vụ nào. |
+| `reporting-service` | `auth-service`, `clinical-service`, `billing-pharmacy-service` | `GET /internal/outbox/events` | Chỉ dùng khi Quản trị viên chủ động chạy chức năng **Dựng lại báo cáo**; khi xem báo cáo thông thường không gọi sang dịch vụ nào. |
 
 2. **Giao tiếp bất đồng bộ qua RabbitMQ (Topic Exchange `clinic.events`):** Dùng cho toàn bộ 17 loại sự kiện lan tỏa trạng thái giữa các dịch vụ, kết hợp mẫu Transactional Outbox và bên nhận Idempotent nhằm bảo đảm không mất và không xử lý trùng sự kiện.
 
@@ -73,3 +73,7 @@ Hệ thống tách bạch rõ **hai cơ chế giao tiếp** giữa các microser
 | `VisitCancelledEvent` | `visit.cancelled` | `clinical` | `reporting`: cập nhật trạng thái và tăng `cancelled_visits`. |
 | `MedicineInvoicePaidEvent` | `pharmacy.medicine_invoice_paid` | `billing-pharmacy` | `reporting`: ghi `revenue_facts` (`MEDICINE`) và cộng doanh thu thuốc; `notification`: gửi thông báo và email phiếu thu thuốc cho Chủ thú cưng (không đổi trạng thái đợt khám). |
 | `MedicineLowStockEvent` | `pharmacy.low_stock` | `billing-pharmacy` | `notification`: gửi cảnh báo tồn kho thấp tới Quản trị viên khi tồn kho nhỏ hơn hoặc bằng ngưỡng cảnh báo. |
+
+#### d. Các quyết định thiết kế kiến trúc (Architecture Decision Records – ADR)
+
+Bảng tổng hợp 10 quyết định thiết kế kiến trúc (`ADR-01` – `ADR-10`) được trình bày tại tài liệu riêng: [BANG_QUYET_DINH_THIET_KE_KIEN_TRUC_ADR.md](BANG_QUYET_DINH_THIET_KE_KIEN_TRUC_ADR.md).

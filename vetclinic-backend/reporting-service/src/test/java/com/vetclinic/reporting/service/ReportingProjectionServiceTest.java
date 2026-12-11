@@ -133,6 +133,7 @@ class ReportingProjectionServiceTest {
         verify(performances).accumulate(eq(LocalDate.of(2026, 11, 21)), any(byte[].class), eq("BS Tiến"), eq(1), eq(0), eq(1), eq(BigDecimal.ZERO));
     }
 
+    // [UT-10] Chieu du lieu bao cao CQRS chong cong trung su kien
     @Test
     void completedTwiceCountsOnce() {
         when(visitFacts.findById(visitId)).thenReturn(Optional.of(fact("COMPLETED", false)));

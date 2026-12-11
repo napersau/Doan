@@ -50,6 +50,7 @@ class SlotServiceTest {
         slotService = new SlotService(properties, new SlotPolicy(properties, CLOCK, authClient), appointmentRepository);
     }
 
+    // [UT-03] Tinh 14 khung gio trong ngay va suc chua theo so Bac si hoat dong
     @Test
     void getSlots_returnsAll14SlotsWithCapacityOfTwoPerActiveDoctor() {
         when(authClient.getActiveDoctorCount()).thenReturn(ApiResponse.success(3L));

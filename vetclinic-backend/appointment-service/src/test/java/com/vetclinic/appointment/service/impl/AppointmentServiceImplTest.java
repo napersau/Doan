@@ -210,6 +210,7 @@ class AppointmentServiceImplTest {
                 SlotLockService.buildPetDayLockName(PET, TOMORROW));
     }
 
+    // [UT-04] Tu choi dat lich khi khung gio da kin suc chua
     @Test
     void create_whenSlotIsFull_throwsCapacityExceededAndSavesNothing() {
         loginAs(OWNER, RoleCode.PET_OWNER);

@@ -209,6 +209,7 @@ class MedicineInvoiceServiceImplTest {
         verify(invoiceRepository, never()).saveAndFlush(any());
     }
 
+    // [UT-09] Tu choi tao trung hoa don thuoc khi su kien giao lai
     @Test
     void createDraft_redeliveredEventForPaidOrCancelledInvoiceDoesNotCreateAnotherInvoice_PHARM_1407() {
         for (PaymentStatus status : List.of(PaymentStatus.PAID, PaymentStatus.CANCELLED)) {

@@ -62,6 +62,7 @@ class ServicePriceBookTest {
         assertError(ErrorCode.SERVICE_PRICE_NOT_FOUND, () -> book().getCurrentPrice(unpriced));   // CLIN_1315: không lập hóa đơn khi chưa có giá
     }
 
+    // [UT-08] Dong ky gia cu khi thiet lap ky gia dich vu moi
     @Test
     void changePrice_closesTheOpenRowWithoutTouchingItsAmountAndAddsANewOne() {
         ServicePrice old = open("100000.00", Instant.parse("2026-01-01T00:00:00Z"));

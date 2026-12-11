@@ -79,6 +79,7 @@ class JwtAuthenticationFilterTest {
         assertThat(headers.containsHeader("X-User-Roles")).isFalse();
     }
 
+    // [UT-01] Xoa header X-User-* gia mao tai API Gateway
     @Test
     void forgedHeadersDoNotSurviveWhenTheTokenIsValid() {
         var seen = new AtomicReference<ServerWebExchange>();

@@ -141,6 +141,7 @@ class QueueTicketServiceImplTest {
         assertThat(event.visitId()).isEqualTo(lid(100L));
     }
 
+    // [UT-05] Kiem soat goi phieu hang doi va quy tac 1 bac si - 1 ca
     @Test
     void callNext_emptyQueue_CLIN_1303_whileExamining_CLIN_1302_andWrongRoleIsDenied() {
         loginAs(DOCTOR, RoleCode.VETERINARIAN);

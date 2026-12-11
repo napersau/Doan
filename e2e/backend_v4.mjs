@@ -86,6 +86,7 @@ async function main() {
   const DOC2 = ID.user.bs_tien; const DOC3 = ID.user.bs_an;
   const S = ID.service; const AMOX = ID.medicine.MED_AMOX; const DRON = ID.medicine.MED_DRON_DOG;
 
+// [IT-09] Tiep nhan tu lich hen dong bo su kien sang appointment-service
   step('A. Luồng chuẩn: thu phí khám → phiếu Bác sĩ; thu XN/CĐHA → phiếu phòng; tổng dịch vụ 530.000đ + thuốc 157.500đ');
   const v1 = (await checkIn(ID.pet.lu, DOC2)).data.id;
   const st0 = await statementOf(v1);
@@ -148,6 +149,7 @@ async function main() {
   const finished = await pay(v1, []);
   check('không còn gì để thu: thu ngân xác nhận (danh sách rỗng) → COMPLETED (T10, AD-03)', finished.status === 200 && (await visitOf(v1)).status === 'COMPLETED', brief(finished));
 
+// [IT-11] Danh gia chi so XN theo nguong loai, chinh sach hoan tien CLS & [ST-04] Luong cap cuu uu tien
   step('A2. Dịch vụ làm tại phòng thu khi chốt ca; cấp cứu khám trước thu sau; hủy XN do phòng khám → hoàn tiền');
   const pIn = await newPet('E2E-inroom');
   const vIn = await admit(pIn, DOC2);
@@ -187,6 +189,7 @@ async function main() {
   check('đã thu: hủy do phòng khám → REFUNDED; khách tự hủy → giữ PAID', rfSt.invoices.find((i) => i.category === 'IMAGING').paymentStatus === 'REFUNDED' && rfSt.invoices.find((i) => i.category === 'LABORATORY').paymentStatus === 'PAID' && Number(rfSt.totalRefunded) === 180000, JSON.stringify(rfSt.invoices.map((i) => i.paymentStatus)));
   await call('POST', `${CLIN}/pet-visits/${vRf}/abandon`, { token: T.rec });
 
+// [IT-12] Chot ca, tao hoa don thuoc nhap, tru ton kho ACID va chan ban vuot ton
   step('B. EX-15 (thiếu kho → rollback, sửa hóa đơn, thu lại) và EX-16 (thu trùng, kể cả đồng thời)');
   const p2 = await newPet('E2E-ex15');
   const v2 = await admit(p2, DOC3);
@@ -232,6 +235,7 @@ async function main() {
   check('EX-16 đồng thời: kho chỉ trừ đúng một lần', (await stockOf(DRON)) === before - 12);
   check('bất biến kho giữ nguyên sau EX-15/16 (Drontal)', sql(`SELECT (SELECT SUM(quantity) FROM pet_clinic_billing_pharmacy_db.inventory_transactions WHERE medicine_id=${medicineIdSql('MED_DRON_DOG')}) - (SELECT quantity_on_hand FROM pet_clinic_billing_pharmacy_db.medicine_stocks WHERE medicine_id=${medicineIdSql('MED_DRON_DOG')})`) === '0');
 
+// [IT-10] Thu tien dich vu dong thoi o 6 quay khong trung so phieu va gop phieu CLS
   step('C. Đua RESULTS_READY: hai KTV hoàn tất cùng lúc (không kẹt WAITING_RESULTS); thu phí khám đồng thời không phát trùng số');
   let stuck = 0;
   for (let round = 1; round <= 3; round += 1) {
@@ -290,6 +294,7 @@ async function main() {
   check('ca xuất hiện ở danh sách công nợ (dịch vụ tại phòng đã làm chưa thu)', (await call('GET', `${CLIN}/pet-visits/with-debt`, { token: T.rec })).data.some((v) => v.id === v5));
   check('thu công nợ về sau, ca giữ COMPLETED, hết công nợ', (await payAllServices(v5)).status === 200 && (await visitOf(v5)).status === 'COMPLETED' && !(await call('GET', `${CLIN}/pet-visits/with-debt`, { token: T.rec })).data.some((v) => v.id === v5));
 
+// [IT-08] Dat lich hen dong thoi kiem chung suc chua lien dich vu qua OpenFeign
   step('F. Đặt lịch đồng thời (sức chứa = bác sĩ ACTIVE × 2) và slots công khai');
   const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
   const slotsBefore = await call('GET', `/api/v1/appointments/slots?date=${day}`);
@@ -301,6 +306,7 @@ async function main() {
   check('9 yêu cầu đồng thời vào khung còn 6 chỗ: đúng 6 thành công, 3 bị từ chối', ok === 6 && booking.filter((r) => r.code === 'APPT_1203').length === 3, booking.map((r) => `${r.status}${r.code ? `/${r.code}` : ''}`).join(' '));
   check('sau đó khung hết chỗ', (await call('GET', `/api/v1/appointments/slots?date=${day}`)).data.find((s) => s.startTime.startsWith('10:00')).available === false);
 
+// [IT-07] Xac thuc JWT, xoay vong Refresh Token va chan /internal/** qua Gateway
   step('G. Refresh token dùng lại bị coi là đánh cắp (Token Rotation)');
   const s0 = await login('khach_lan');
   const r1 = await call('POST', '/api/v1/auth/refresh', { body: { refreshToken: s0.refreshToken } });
@@ -331,6 +337,7 @@ async function main() {
   check('phiếu xếp hàng và gọi số gửi thẳng, không qua outbox (D9)',
     Number(sql("SELECT COUNT(*) FROM pet_clinic_clinical_db.outbox_events WHERE event_type IN ('QueueTicketIssuedEvent', 'PatientCalledEvent')")) === 0);
 
+// [IT-13] Doi chieu so lieu doanh thu CQRS (reporting-service) voi giao dich goc
   step('J. Báo cáo (v4 Phase 7, reporting-service, CQRS): doanh thu luồng chuẩn 530.000 + 157.500, hoàn tiền trừ đúng, nhận trùng sự kiện không cộng hai lần (EX-19)');
   const RDB = 'pet_clinic_reporting_db';
   const money = (query) => Number(sql(query) || 0);

@@ -1402,63 +1402,70 @@ Hóa đơn `CANCELLED` không tính vào doanh thu; hóa đơn `REFUNDED` ghi m�
 
 ## 41. Các quy tắc nghiệp vụ cốt lõi (Business Rules)
 
-### Nhóm khách hàng & Thú cưng
+### Nhóm Khách hàng & Thú cưng
 - **BR-01:** Một khách hàng có thể sở hữu nhiều thú cưng.
 - **BR-02:** Một thú cưng thuộc về một chủ sở hữu chính.
-- **BR-03:** Một thú cưng có thể có nhiều Visit trong suốt vòng đời, nhưng tại một thời điểm chỉ có tối đa một Visit chưa kết thúc.
+- **BR-03:** Một thú cưng có thể có nhiều đợt khám (Visit) trong suốt vòng đời, nhưng tại một thời điểm chỉ có tối đa một đợt khám chưa kết thúc.
 
-### Nhóm Appointment
-- **BR-04:** Khách hàng không được chọn bác sĩ khi đặt lịch.
-- **BR-05:** Appointment chỉ xác định thời gian dự kiến và nhu cầu khám.
-- **BR-06:** Một Appointment chuyển đổi thành tối đa một Visit.
-- **BR-07:** Appointment có thể bị hủy bởi khách hoặc nhân viên kèm lý do (ghi ở lịch sử trạng thái lịch hẹn).
-- **BR-08:** Appointment chuyển thành `NO_SHOW` nếu quá `start_time` + 30 phút mà khách chưa check-in.
+### Nhóm Lịch hẹn (Appointment)
+- **BR-04:** Khách hàng không được chọn bác sĩ khi tự đặt lịch hẹn trực tuyến.
+- **BR-05:** Lịch hẹn chỉ xác định thời gian dự kiến và nhu cầu khám, chưa gắn với bác sĩ khám cụ thể.
+- **BR-06:** Một lịch hẹn chuyển đổi thành tối đa một đợt khám.
+- **BR-07:** Lịch hẹn có thể bị hủy bởi khách hàng hoặc nhân viên kèm lý do và được ghi nhận vào lịch sử trạng thái lịch hẹn.
+- **BR-08:** Lịch hẹn đã xác nhận chuyển sang trạng thái `NO_SHOW` (Vắng mặt) nếu quá giờ hẹn dự kiến 30 phút mà khách chưa đến tiếp nhận.
 
-### Nhóm hàng đợi & Phân công
-- **BR-09:** Visit sau khi tiếp nhận ở trạng thái `WAITING` kèm hóa đơn phí khám; khách nộp phí xong mới được phát phiếu vào danh sách chờ phân công (hoặc thẳng hàng đợi của Bác sĩ được chọn); mọi hàng đợi sắp theo phiếu: cấp cứu → ca có kết quả CLS → còn lại theo giờ phát phiếu.
-- **BR-10:** Lễ tân chịu trách nhiệm phân công bác sĩ phụ trách.
-- **BR-11:** Mỗi bác sĩ có một hàng đợi riêng. Lễ tân được xếp ca `WAITING` vào hàng đợi của bất kỳ bác sĩ đang làm việc nào, bất cứ lúc nào, không phụ thuộc bác sĩ đang rảnh hay đang khám; hệ thống gợi ý bác sĩ có ít người chờ nhất. Ca vừa có kết quả cận lâm sàng được phát phiếu ưu tiên vào hàng đợi của bác sĩ khám chính (sau ca cấp cứu).
-- **BR-12:** Một bác sĩ chỉ khám một ca tại một thời điểm (không có đồng thời 2 ca `IN_PROGRESS`); bác sĩ chỉ được "Gọi" khi không có ca đang khám.
-- **BR-13:** Bác sĩ khám tại số phòng cố định đã được gán sẵn trong hồ sơ nhân sự. Tài khoản Bác sĩ bắt buộc có hồ sơ chuyên môn (số chứng chỉ hành nghề).
+### Nhóm Hàng đợi & Phân công
+- **BR-09:** Mọi hàng đợi sắp xếp theo mức độ ưu tiên: ca cấp cứu → ca đã có kết quả cận lâm sàng → các ca còn lại theo thời điểm phát phiếu.
+- **BR-10:** Lễ tân chịu trách nhiệm phân công, chuyển đổi hoặc gỡ phân công bác sĩ phụ trách cho các ca đang chờ khám.
+- **BR-11:** Mỗi bác sĩ có một hàng đợi riêng; Lễ tân có thể xếp ca đang chờ vào hàng đợi của bất kỳ bác sĩ đang hoạt động nào (hệ thống gợi ý bác sĩ có ít người chờ nhất). Ca vừa có kết quả cận lâm sàng được phát phiếu ưu tiên vào hàng đợi của bác sĩ khám chính (sau ca cấp cứu).
+- **BR-12:** Một bác sĩ chỉ khám một ca tại một thời điểm (không có đồng thời hai ca đang khám); bác sĩ chỉ được gọi ca mới khi không có ca đang khám.
+- **BR-13:** Mỗi bác sĩ khám tại số phòng cố định đã được gán sẵn trong hồ sơ nhân sự.
 
-### Nhóm Visit
-- **BR-14:** Visit có thể sinh ra từ Appointment (`CHECKED_IN`) hoặc tạo trực tiếp từ Walk-in.
-- **BR-15:** Một Visit gắn liền với duy nhất một thú cưng.
-- **BR-16:** Một Visit có một bác sĩ phụ trách chính sau khi phân công.
-- **BR-17:** Một Visit có thể bao gồm nhiều chỉ định dịch vụ (phí khám cũng là một dịch vụ, được tạo tự động khi tiếp đón).
-- **BR-18:** Một Visit có tối đa một Prescription (đơn thuốc, thuộc phân hệ khám); đơn thuốc không chứa giá, không có trạng thái cấp phát, khóa khi chốt ca.
-- **BR-19:** Mỗi dịch vụ được chỉ định có đúng một hóa đơn dịch vụ riêng; một Visit có thể có nhiều hóa đơn dịch vụ. Hệ thống không lưu tổng tiền hóa đơn.
+### Nhóm Đợt khám (Visit)
+- **BR-14:** Đợt khám có thể được khởi tạo từ lịch hẹn đã xác nhận hoặc tiếp nhận trực tiếp từ khách vãng lai.
+- **BR-15:** Một đợt khám gắn liền với duy nhất một thú cưng.
+- **BR-16:** Một đợt khám có một bác sĩ phụ trách chính sau khi được phân công.
+- **BR-17:** Một đợt khám có thể bao gồm nhiều chỉ định dịch vụ (phí khám lâm sàng ban đầu cũng là một dịch vụ, được lập tự động khi tiếp nhận).
+- **BR-18:** Một đợt khám có tối đa một đơn thuốc điện tử; đơn thuốc chỉ mang tính chỉ định chuyên môn (không chứa giá bán, không có trạng thái cấp phát) và bị khóa chỉnh sửa khi chốt đợt khám.
+- **BR-19:** Mỗi dịch vụ được chỉ định gắn với đúng một hóa đơn dịch vụ riêng; một đợt khám có thể có nhiều hóa đơn dịch vụ.
 
-### Nhóm chuyên môn
-- **BR-20:** Phân quyền ghi dữ liệu chuyên môn nghiêm ngặt theo vai trò: `VETERINARIAN` (khám lâm sàng, ra chỉ định, thực hiện dịch vụ tại phòng, chẩn đoán xác định, kê đơn), `LAB_TECHNICIAN` (nhập kết quả xét nghiệm), `IMAGING_TECHNICIAN` (tải tệp ảnh và nhập kết luận chẩn đoán hình ảnh).
-- **BR-21:** Chi phí dịch vụ (gồm cả thuốc / vật tư dùng ngay tại phòng) và chi phí thuốc mang về được ghi trên hai loại hóa đơn độc lập: hóa đơn dịch vụ và hóa đơn thuốc.
+### Nhóm Chuyên môn & Kết quả
+- **BR-20:** Phân quyền ghi dữ liệu chuyên môn nghiêm ngặt theo vai trò: Bác sĩ thú y (khám lâm sàng, ra chỉ định, thực hiện dịch vụ tại phòng, chẩn đoán, kê đơn), KTV Xét nghiệm (nhập kết quả xét nghiệm), KTV Chẩn đoán hình ảnh (tải ảnh y khoa và nhập kết luận chẩn đoán hình ảnh).
+- **BR-21:** Chi phí dịch vụ (gồm cả thuốc và vật tư sử dụng ngay tại phòng) và chi phí thuốc mang về được ghi nhận trên hai loại hóa đơn độc lập: hóa đơn dịch vụ và hóa đơn thuốc.
 - **BR-22:** Mỗi dịch vụ kỹ thuật có thể sinh ra các bản ghi kết quả chi tiết riêng (xét nghiệm, chẩn đoán hình ảnh).
-- **BR-23:** Khoảng tham chiếu xét nghiệm phải phụ thuộc theo loài (`Species`).
-- **BR-24:** Khoảng tham chiếu (min, max) phải được snapshot vào kết quả tại thời điểm thực hiện; nhãn đánh giá được tính khi hiển thị.
+- **BR-23:** Khoảng tham chiếu sinh lý xét nghiệm phụ thuộc theo loài thú cưng.
+- **BR-24:** Khoảng tham chiếu (giá trị tối thiểu, tối đa) được lưu cố định theo kết quả xét nghiệm tại thời điểm thực hiện; nhãn đánh giá (*Thấp*, *Bình thường*, *Cao*) được xác định khi hiển thị.
 
-### Nhóm tài chính & Thanh toán
-- **BR-25:** Đơn giá và thuế suất dịch vụ lấy từ dòng giá đang hiệu lực của bảng giá dịch vụ và được snapshot vào hóa đơn dịch vụ tại thời điểm bác sĩ chỉ định (phí khám: thời điểm tiếp đón). Dòng giá cũ không được sửa số tiền hay xóa.
-- **BR-26:** Đơn giá và thuế suất thuốc lấy từ bảng giá thuốc đang hiệu lực, snapshot vào hóa đơn thuốc nháp và cập nhật lần cuối khi thu tiền (không phải lúc kê đơn).
-- **BR-27:** Hóa đơn dịch vụ được lập tự động lúc chỉ định (phí khám: lúc tiếp đón). Dịch vụ thu trước (khám, Xét nghiệm, CĐHA) được thu ngay; dịch vụ làm tại phòng chỉ thu khi Visit đã được bác sĩ chốt chuyên môn (`WAITING_PAYMENT`) hoặc khi thu công nợ của Visit đã đóng.
-- **BR-28:** Visit chuyển sang `COMPLETED` khi mọi hóa đơn dịch vụ đều `PAID`, `CANCELLED` hoặc `REFUNDED`; việc mua thuốc không ảnh hưởng. Ngoại lệ: khi khách bỏ về (EX-11), Visit được đóng sang `COMPLETED` và các hóa đơn dịch vụ còn `PENDING` giữ làm công nợ.
-- **BR-33:** Khi một dịch vụ được chỉ định bị hủy mà hóa đơn chưa thu, hóa đơn dịch vụ tương ứng chuyển `CANCELLED` trong cùng giao dịch; không có thao tác hủy hóa đơn dịch vụ riêng lẻ. Dịch vụ đã thu bị hủy thì theo BR-36.
-- **BR-34:** Ở hàng đợi bác sĩ, phòng Xét nghiệm và phòng CĐHA, mỗi phiếu có nút "Gọi" (chỉ ghi giờ gọi và phát thông báo, không đổi trạng thái và không đổi thứ tự) và "Bắt đầu"; "Gọi số tiếp theo" là phím tắt gọi người đứng đầu. Khách vắng thì gọi ca khác; khách quay lại thì gọi lại (hệ thống không theo dõi việc quay lại). Ca cấp cứu luôn giữ ưu tiên. Ở phòng Xét nghiệm / CĐHA, các dịch vụ của cùng một đợt khám trong cùng phòng nằm chung một phiếu (gọi một lần).
-- **BR-35 (Thu tiền trước – xếp hàng sau):** Dịch vụ thuộc nhóm được đánh dấu thu trước trong danh mục nhóm dịch vụ (khám lâm sàng, Xét nghiệm, CĐHA) phải thu tiền xong thì hệ thống mới phát phiếu xếp hàng vào hàng đợi phòng tương ứng (phát ngay sau khi thu, qua sự kiện; đã thu thì chắc chắn có phiếu); dịch vụ làm tại phòng làm ngay, thu khi chốt ca. Ngoại lệ: ca cấp cứu phát phiếu ngay (khám trước thu sau); ca có kết quả CLS phát phiếu ưu tiên không thu thêm.
-- **BR-36 (Hoàn tiền):** Phí khám đã nộp không hoàn; khách tự bỏ về / tự hủy dịch vụ đã nộp không được hoàn. Chỉ hoàn (`REFUNDED`) khi phòng khám không thực hiện được dịch vụ Xét nghiệm / CĐHA đã thu.
+### Nhóm Tài chính & Thanh toán
+- **BR-25:** Đơn giá và thuế suất dịch vụ lấy từ kỳ giá đang hiệu lực và được lưu cố định vào hóa đơn dịch vụ tại thời điểm chỉ định (phí khám lưu cố định tại thời điểm tiếp nhận).
+- **BR-26:** Đơn giá và thuế suất thuốc lấy từ kỳ giá đang hiệu lực, áp dụng tạm tính khi lập hóa đơn thuốc nháp và chốt lần cuối tại thời điểm xác nhận thanh toán (không chốt lúc kê đơn).
+- **BR-27:** Hóa đơn dịch vụ được lập tự động khi chỉ định (phí khám lập khi tiếp nhận). Dịch vụ thuộc nhóm thu trước (khám, Xét nghiệm, Chẩn đoán hình ảnh) được thu ngay; dịch vụ làm tại phòng thu khi đợt khám đã chốt chuyên môn (`WAITING_PAYMENT`) hoặc khi thu công nợ của đợt khám đã đóng.
+- **BR-28:** Đợt khám chuyển sang hoàn thành (`COMPLETED`) khi toàn bộ hóa đơn dịch vụ đều đã thanh toán, đã hủy hoặc đã hoàn tiền (độc lập với việc mua thuốc). Trường hợp khách bỏ về giữa chừng, đợt khám được đóng sang hoàn thành và các hóa đơn của dịch vụ đã thực hiện nhưng chưa thu được giữ lại làm công nợ.
 
-### Nhóm kho dược
-- **BR-29:** Thuốc chỉ bị trừ tồn kho khi hóa đơn thuốc được xác nhận thanh toán; chuyển `PAID`, trừ kho và ghi nhật ký `EXPORT_SALE` diễn ra trong cùng một giao dịch.
-- **BR-30:** Không được bán (xuất kho) vượt quá số lượng tồn kho tại thời điểm xác nhận; khi kê đơn, số lượng vượt tồn kho chỉ bị cảnh báo.
-- **BR-31:** Mỗi đơn thuốc có tối đa một hóa đơn thuốc (nháp tự tạo khi chốt ca); hóa đơn thuốc đã thanh toán không được xác nhận lại, nên một đơn thuốc không bị trừ kho nhiều hơn một lần.
-- **BR-32:** Khách hàng được tự chọn mua thuốc tại phòng khám (thu hóa đơn nháp) hoặc mua ngoài theo đơn in (hủy hóa đơn nháp); được mua nhiều hơn, ít hơn hoặc bằng số lượng kê (số kê chỉ để tham khảo), nhưng không vượt tồn kho hiện tại.
+### Nhóm Kho dược & Bán thuốc
+- **BR-29:** Thuốc chỉ bị trừ tồn kho khi hóa đơn thuốc được xác nhận thanh toán; việc chuyển hóa đơn sang đã thanh toán, trừ tồn kho và ghi nhận xuất bán được thực hiện đồng thời.
+- **BR-30:** Không được bán vượt quá số lượng tồn kho hiện tại tại thời điểm xác nhận thanh toán; khi bác sĩ kê đơn, số lượng kê vượt tồn kho chỉ cảnh báo và không chặn lưu đơn.
+- **BR-31:** Mỗi đơn thuốc có tối đa một hóa đơn thuốc (bản nháp tự động tạo khi chốt đợt khám); hóa đơn thuốc đã thanh toán hoặc đã hủy không được xác nhận lại để tránh trừ kho nhiều lần.
+- **BR-32:** Khách hàng có quyền tự chọn mua thuốc tại phòng khám hoặc mua ngoài theo đơn in; khi mua tại phòng khám có thể mua ít hơn, bằng hoặc nhiều hơn số lượng kê (nhưng không vượt tồn kho hiện tại).
 
+### Nhóm Quy tắc Hủy dịch vụ, Hàng đợi & Hoàn tiền
+- **BR-33:** Khi một dịch vụ chỉ định chưa thu tiền bị hủy, hóa đơn dịch vụ tương ứng tự động chuyển sang đã hủy đồng thời; không có thao tác hủy riêng lẻ hóa đơn dịch vụ.
+- **BR-34:** Ở hàng đợi Bác sĩ, phòng Xét nghiệm và phòng Chẩn đoán hình ảnh, thao tác gọi lượt chỉ ghi nhận thời điểm gọi và gửi thông báo tới khách hàng, không làm thay đổi trạng thái hay thứ tự hàng đợi; chỉ khi bắt đầu thực hiện mới chuyển sang đang phục vụ. Khách vắng mặt có thể gọi ca khác và giữ nguyên vị trí ưu tiên để gọi lại sau. Tại phòng Xét nghiệm và Chẩn đoán hình ảnh, các dịch vụ của cùng một đợt khám trong cùng phòng được gộp chung một phiếu.
+- **BR-35 (Thu tiền trước – xếp hàng sau):** Dịch vụ thuộc nhóm thu trước (khám lâm sàng, Xét nghiệm, Chẩn đoán hình ảnh) phải hoàn tất thanh toán mới được phát phiếu vào hàng đợi phòng tương ứng; dịch vụ làm tại phòng được thực hiện ngay và thu khi chốt ca. Ngoại lệ: ca cấp cứu được phát phiếu ưu tiên ngay (khám trước, thu sau); ca đã có kết quả cận lâm sàng được phát phiếu ưu tiên vào hàng đợi Bác sĩ mà không thu thêm phí.
+- **BR-36 (Hoàn tiền):** Phí khám đã nộp không hoàn lại; khách tự bỏ về hoặc tự hủy dịch vụ đã nộp không được hoàn tiền. Chỉ hoàn tiền (`REFUNDED`) khi phòng khám không thể thực hiện được dịch vụ Xét nghiệm hoặc Chẩn đoán hình ảnh đã thu tiền.
 
-### Nhóm dữ liệu, danh mục & người dùng (bổ sung v4.0)
-- **BR-37 (Xóa mềm):** Tài khoản, dịch vụ, thuốc, nhóm, vai trò, thú cưng không bị xóa cứng. Ngừng sử dụng thì không xuất hiện trong lựa chọn mới; dữ liệu cũ tham chiếu tới vẫn hiển thị kèm nhãn "Đã khóa" / "Ngừng sử dụng" thay vì báo lỗi không tìm thấy.
-- **BR-38 (Giá có lịch sử):** Tại một thời điểm, mỗi dịch vụ / thuốc có đúng một dòng giá hiệu lực. Đổi giá = đóng dòng đang áp dụng và thêm dòng mới có thời điểm bắt đầu sau thời điểm bắt đầu của dòng đang áp dụng; không sửa số tiền, không xóa dòng giá.
-- **BR-39 (Phân công Bác sĩ còn hoạt động):** Chỉ được phân công / chuyển ca cho tài khoản có vai trò Bác sĩ đang `ACTIVE`, kiểm tra ngay tại thời điểm phân công. Khi một Bác sĩ bị khóa hoặc nghỉ việc, các phiếu đang chờ của Bác sĩ đó tự chuyển về danh sách chờ phân công và Lễ tân được thông báo.
-- **BR-40 (Hồ sơ khám):** Sinh hiệu đo bao nhiêu lần ghi bấy nhiêu bản ghi (không ghi đè); hồ sơ khám chuyên môn và đơn thuốc chỉ Bác sĩ phụ trách được sửa, khóa khi chốt ca (mở lại theo mục 27).
-- **BR-41 (Hồ sơ người dùng):** Mỗi tài khoản có một hồ sơ cá nhân chung; nhân viên có hồ sơ nhân sự; Bác sĩ có thêm hồ sơ chuyên môn với số chứng chỉ hành nghề duy nhất; khách hàng có hồ sơ khách hàng. Một tài khoản có thể giữ nhiều vai trò.
+### Nhóm Dữ liệu, Danh mục & Nhân sự
+- **BR-37 (Xóa mềm):** Tài khoản, dịch vụ, thuốc, nhóm danh mục, vai trò và thú cưng không bị xóa cứng. Bản ghi ngừng sử dụng không xuất hiện khi tạo mới nhưng dữ liệu lịch sử tham chiếu tới vẫn hiển thị đầy đủ kèm trạng thái ngừng sử dụng.
+- **BR-38 (Giá có lịch sử):** Tại một thời điểm, mỗi dịch vụ hoặc thuốc có đúng một kỳ giá hiệu lực. Cập nhật giá được thực hiện bằng cách đóng kỳ giá hiện tại và tạo kỳ giá mới có thời điểm bắt đầu nằm sau thời điểm bắt đầu của kỳ giá đang mở; không sửa số tiền và không xóa kỳ giá cũ.
+- **BR-39 (Phân công Bác sĩ đang hoạt động):** Chỉ được phân công hoặc chuyển ca cho tài khoản có vai trò Bác sĩ thú y đang hoạt động tại thời điểm thực hiện. Khi tài khoản Bác sĩ bị khóa hoặc ngừng hoạt động, các phiếu đang chờ của Bác sĩ đó tự động chuyển về danh sách chờ phân công và thông báo cho Lễ tân.
+- **BR-40 (Hồ sơ khám & Mở lại hồ sơ):** Mỗi lần đo sinh hiệu được lưu thành bản ghi độc lập (không ghi đè lần đo trước); hồ sơ khám và đơn thuốc chỉ Bác sĩ phụ trách được chỉnh sửa và bị khóa khi chốt ca. Bác sĩ phụ trách chỉ được mở lại hồ sơ (kèm lý do bắt buộc) khi đợt khám đang chờ thanh toán và Bác sĩ không đang khám ca khác; không cho phép sửa đơn thuốc nếu hóa đơn thuốc đã thanh toán.
+- **BR-41 (Hồ sơ người dùng):** Mỗi tài khoản có một hồ sơ cá nhân; nhân viên có hồ sơ nhân sự; Bác sĩ thú y có thêm hồ sơ chuyên môn kèm số chứng chỉ hành nghề duy nhất; khách hàng có hồ sơ khách hàng. Một tài khoản có thể giữ nhiều vai trò.
+
+### Nhóm Giới hạn vận hành & Tham số nghiệp vụ (bổ sung)
+- **BR-42 (Quy định ca khám & Đặt lịch hẹn):** Một ngày làm việc gồm 14 khung giờ khám 30 phút (sáng 08:00–11:00, chiều 13:30–16:30); thời gian đặt lịch hợp lệ từ ngày hiện tại đến tối đa 60 ngày tới; sức chứa tối đa mỗi khung giờ bằng số Bác sĩ thú y đang hoạt động nhân 2; mỗi thú cưng chỉ có tối đa một lịch hẹn hiệu lực trong cùng một ngày.
+- **BR-43 (Tệp ảnh chẩn đoán hình ảnh):** Mỗi kết quả chẩn đoán hình ảnh đính kèm từ 1 đến 10 tệp ảnh (định dạng JPEG, PNG hoặc DICOM; tối đa 20MB mỗi tệp và tổng dung lượng không vượt quá 60MB); quyền truy cập tệp ảnh được cấp tạm thời theo phiên xem để bảo mật hồ sơ bệnh án.
+- **BR-44 (Giảm giá hóa đơn):** Số tiền giảm giá áp dụng trên từng hóa đơn dịch vụ hoặc hóa đơn thuốc không âm và không vượt quá tổng giá trị trước giảm của chính hóa đơn đó.
+- **BR-45 (Phạm vi báo cáo & Đồng bộ số liệu):** Khoảng thời gian tra cứu báo cáo hợp lệ có ngày bắt đầu không lớn hơn ngày kết thúc và tối đa 366 ngày (mặc định 30 ngày gần nhất); thao tác đồng bộ lại số liệu báo cáo áp dụng cho 1 đến 6 ngày gần nhất (mặc định 3 ngày) và không cho phép chạy đồng thời nhiều lần.
 
 ---
 

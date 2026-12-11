@@ -35,6 +35,7 @@ async function main() {
   // chủ nuôi cần email để nhận thư
   await call('PUT', '/api/v1/auth/me', { token: T.owner, body: { fullName: 'Hoàng Thị Lan', email: 'lan.e2e@example.com' } });
 
+// [IT-14] Dong bo thong bao 10 su kien RabbitMQ, WebSocket/STOMP va gui Email
   step('Gọi số / gọi lại / có kết quả / hoàn tất / bán thuốc / tồn kho thấp');
   const pet = (await call('POST', '/api/v1/pets', { token: T.rec, body: { ownerId: ID.user.khach_lan, speciesId: ID.species.CAT, name: `Noti-${Date.now() % 100000}` } })).data.id;
   const visit = (await call('POST', `${CLIN}/pet-visits/check-in`, { token: T.rec, body: { petId: pet, doctorId: ID.user.bs_tien, isEmergency: false } })).data.id;

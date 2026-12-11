@@ -143,6 +143,7 @@ class AuthServiceImplTest {
                 .extracting(e -> ((AppException) e).getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
     }
 
+    // [UT-02] Chan dang nhap sau nhieu lan nhap sai mat khau
     @Test
     void login_afterTooManyFailures_blocksEvenCorrectPassword() {
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(user(UserStatus.ACTIVE)));
