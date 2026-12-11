@@ -1,22 +1,22 @@
 # 3.4. KIỂM THỬ HỆ THỐNG
 
-Trong quá trình hoàn thiện hệ thống Quản lý Phòng khám Thú y, nhóm triển khai kiểm thử tự động ở cả 3 mức với tổng cộng **1.096 ca và điểm kiểm tra**, trải từ từng lớp xử lý riêng lẻ đến luồng chạy thực tế trên trình duyệt:
+Trong quá trình hoàn thiện hệ thống Quản lý Phòng khám Thú y, nhóm triển khai kiểm thử tự động ở cả 3 mức với tổng cộng **1.096 test case**, trải từ từng lớp xử lý riêng lẻ đến luồng chạy thực tế trên trình duyệt:
 
-- **Kiểm thử đơn vị (Unit Testing):** Gồm **63 lớp kiểm thử với 642 phương thức** viết bằng JUnit 5 và Mockito trên cả 8 module backend, tách rời khỏi CSDL để kiểm tra nhanh các hàm nghiệp vụ, phân quyền, tính giá và tổng hợp dữ liệu.
-- **Kiểm thử tích hợp (Integration Testing):** Gồm **337 điểm kiểm tra**, chia làm hai nhóm. Nhóm thứ nhất (**68 kiểm tra**) chạy trực tiếp với MySQL 8, Redis 7 (Lua script), RabbitMQ và thử dừng/khởi động lại một số thành phần (`rabbitmq`, `redis`, `auth-service`, `appointment-service`, `clinical-service`) để kiểm tra khả năng phục hồi. Nhóm thứ hai (**269 kiểm tra**) chạy các luồng gọi API xuyên dịch vụ qua API Gateway, OpenFeign, Transactional Outbox và WebSocket/STOMP trên bộ Docker Compose hoàn chỉnh.
-- **Kiểm thử hệ thống đầu-cuối (System / End-to-End Testing):** Gồm **117 điểm kiểm tra hộp đen** chạy trên giao diện Web React qua trình duyệt Chrome (Chrome DevTools Protocol), đi qua toàn bộ màn hình của 6 vai trò và các kịch bản khám chữa bệnh chính.
+- **Kiểm thử đơn vị (Unit Testing):** Gồm **63 class test với 642 test case** viết bằng JUnit 5 và Mockito trên cả 8 module backend, tách rời khỏi CSDL để kiểm tra nhanh các hàm nghiệp vụ, phân quyền, tính giá và tổng hợp dữ liệu.
+- **Kiểm thử tích hợp (Integration Testing):** Gồm **337 test case**, chia làm hai nhóm. Nhóm thứ nhất (**68 test case**) chạy trực tiếp với MySQL 8, Redis 7 (Lua script), RabbitMQ và thử dừng/khởi động lại một số thành phần (`rabbitmq`, `redis`, `auth-service`, `appointment-service`, `clinical-service`) để kiểm tra khả năng phục hồi. Nhóm thứ hai (**269 test case**) chạy các luồng gọi API xuyên dịch vụ qua API Gateway, OpenFeign, Transactional Outbox và WebSocket/STOMP trên bộ Docker Compose hoàn chỉnh.
+- **Kiểm thử hệ thống đầu-cuối (System / End-to-End Testing):** Gồm **117 test case hộp đen** chạy trên giao diện Web React qua trình duyệt Chrome (Chrome DevTools Protocol), đi qua toàn bộ màn hình của 6 vai trò và các kịch bản khám chữa bệnh chính.
 
-Vì số lượng test trong mã nguồn khá nhiều, phần dưới đây tóm tắt thống kê chung và chọn ra **34 ca kiểm thử tiêu biểu** (đánh mã theo chuẩn **IEEE 829 / ISTQB**: `UT-01` – `UT-10`, `IT-01` – `IT-14`, `ST-01` – `ST-10`) để trình bày chi tiết.
+Vì số lượng test trong mã nguồn khá nhiều, phần dưới đây tóm tắt thống kê chung và chọn ra **34 test case tiêu biểu** (đánh mã theo chuẩn **IEEE 829 / ISTQB**: `UT-01` – `UT-10`, `IT-01` – `IT-14`, `ST-01` – `ST-10`) để trình bày chi tiết.
 
 ---
 
 ## 3.4.1. Kiểm thử đơn vị (Unit Testing)
 
-Ở tầng này, mã nguồn backend có **63 lớp kiểm thử với 642 phương thức**, rải đều trên 8 module. Toàn bộ kiểm thử đơn vị chạy độc lập trong bộ nhớ và **không kết nối CSDL thật** — các lớp Repository, Redis và lời gọi liên dịch vụ đều được giả lập bằng Mockito nên chạy nhanh và không tác động tới dữ liệu. Bảng đầu thống kê số lượng từng module, còn bảng sau lọc ra **10 ca kiểm thử đơn vị tiêu biểu (`UT-01` – `UT-10`)** gắn với những quy tắc dễ phát sinh sai sót nhất.
+Ở tầng này, mã nguồn backend có **63 class test với 642 test case**, rải đều trên 8 module. Toàn bộ Unit Test chạy độc lập trong bộ nhớ và **không kết nối CSDL thật** — các Repository, Redis và lời gọi liên dịch vụ đều được mock bằng Mockito nên chạy nhanh và không tác động tới dữ liệu. Bảng đầu thống kê số lượng từng module, còn bảng sau lọc ra **10 test case tiêu biểu (`UT-01` – `UT-10`)** gắn với những quy tắc dễ phát sinh sai sót nhất.
 
 ### a. Thống kê độ phủ kiểm thử đơn vị theo từng module backend
 
-| STT | Module backend | Công cụ / Framework | Số lớp kiểm thử | Số phương thức kiểm thử | Trọng tâm kiểm chứng |
+| STT | Module backend | Công cụ / Framework | Số class test | Số test case | Trọng tâm kiểm chứng |
 | :---: | :--- | :--- | :---: | :---: | :--- |
 | 1 | `api-gateway` | JUnit 5, Mockito | 1 | 5 | Xác thực JWT HS256, xóa header `X-User-*` giả mạo |
 | 2 | `auth-service` | JUnit 5, Mockito | 6 | 68 | Đăng nhập, khóa dò mật khẩu, Refresh Token Rotation, quản lý nhân sự |
@@ -28,7 +28,7 @@ Vì số lượng test trong mã nguồn khá nhiều, phần dưới đây tóm
 | 8 | `common-library` | JUnit 5, Mockito | 12 | 45 | UUIDv7, `OutboxWriter`/`OutboxRelay`, `IdempotentConsumer`, mã lỗi, Feign |
 | | **Tổng cộng** | | **63** | **642** | **Phủ toàn bộ 8/8 module backend** |
 
-### b. Danh sách 10 ca kiểm thử đơn vị tiêu biểu (`UT-01` – `UT-10`)
+### b. Danh sách 10 test case đơn vị tiêu biểu (`UT-01` – `UT-10`)
 
 | Mã TC | Tên kịch bản kiểm thử | Tiền điều kiện | Dữ liệu đầu vào & Bước thực hiện | Kết quả mong đợi | Trạng thái |
 | :---: | :--- | :--- | :--- | :--- | :---: |
@@ -47,9 +47,9 @@ Vì số lượng test trong mã nguồn khá nhiều, phần dưới đây tóm
 
 ## 3.4.2. Kiểm thử tích hợp (Integration Testing)
 
-Với kiến trúc tách nhiều dịch vụ, lỗi thường không nằm trong từng hàm riêng lẻ mà xuất hiện ở chỗ các dịch vụ gọi nhau hoặc ghi/đọc trên hạ tầng dùng chung. Hệ thống có **337 điểm kiểm tra tích hợp**, gồm **68 kiểm tra hạ tầng và chịu lỗi** (MySQL 8, Redis 7 Lua, RabbitMQ) cùng **269 kiểm tra liên dịch vụ** qua API Gateway, OpenFeign, Outbox và STOMP. Khác với kiểm thử đơn vị, tầng này **có dùng CSDL MySQL 8, Redis 7 và RabbitMQ thật** nhưng chạy trên môi trường container Docker kiểm thử riêng biệt (dựng schema sạch theo Flyway), không dùng chung với CSDL vận hành chính. Hai bảng sau liệt kê **14 ca tiêu biểu (`IT-01` – `IT-14`)** cho hai nhóm này.
+Với kiến trúc tách nhiều dịch vụ, lỗi thường không nằm trong từng hàm riêng lẻ mà xuất hiện ở chỗ các dịch vụ gọi nhau hoặc ghi/đọc trên hạ tầng dùng chung. Hệ thống có **337 test case tích hợp**, gồm **68 test case hạ tầng và chịu lỗi** (MySQL 8, Redis 7 Lua, RabbitMQ) cùng **269 test case liên dịch vụ** qua API Gateway, OpenFeign, Outbox và STOMP. Khác với Unit Test, tầng này **có dùng CSDL MySQL 8, Redis 7 và RabbitMQ thật** nhưng chạy trên môi trường container Docker kiểm thử riêng biệt (dựng schema sạch theo Flyway), không dùng chung với CSDL vận hành chính. Hai bảng sau liệt kê **14 test case tiêu biểu (`IT-01` – `IT-14`)** cho hai nhóm này.
 
-### a. Mức 1 – Các ca kiểm thử tích hợp hạ tầng và chịu lỗi tiêu biểu (`IT-01` – `IT-06`)
+### a. Mức 1 – Các test case tích hợp hạ tầng và chịu lỗi tiêu biểu (`IT-01` – `IT-06`)
 
 | Mã TC | Tên kịch bản kiểm thử | Tiền điều kiện | Dữ liệu đầu vào & Bước thực hiện | Kết quả mong đợi | Trạng thái |
 | :---: | :--- | :--- | :--- | :--- | :---: |
@@ -60,7 +60,7 @@ Với kiến trúc tách nhiều dịch vụ, lỗi thường không nằm trong
 | **IT-05** | Chịu lỗi khi Redis tạm ngừng và phục hồi hàng đợi từ MySQL | Hệ thống có các phiếu đang chờ khám lưu đồng thời trong MySQL và Redis. | Dừng container `redis`; gọi thử API gọi số và thu tiền; sau đó khởi động lại Redis và chạy cơ chế phục hồi hàng đợi. | API gọi số báo mã lỗi `CLIN_1318`, luồng thu tiền vẫn lưu giao dịch MySQL thành công; khi Redis khởi động lại, toàn bộ phiếu chờ được dựng lại đúng thứ tự, không trùng số phiếu. | Đạt |
 | **IT-06** | Khóa tài khoản Bác sĩ còn ca chờ và chịu lỗi khi dịch vụ hồ sơ gián đoạn | Bác sĩ đang có phiếu chờ khám; hệ thống có sẵn lịch hẹn và đợt khám lưu cột bản chụp (snapshot). | (1) Khóa tài khoản Bác sĩ đang có ca chờ; (2) Dừng lần lượt `auth-service`, `appointment-service` và gọi danh sách đợt khám, lịch hẹn. | (1) Phiếu chờ chuyển về danh sách chờ phân công giữ nguyên số thứ tự; (2) Các màn hình danh sách vẫn trả `200 OK` nhờ dữ liệu snapshot, không phát sinh lời gọi mạng chéo. | Đạt |
 
-### b. Mức 2 – Các ca kiểm thử tích hợp liên dịch vụ tiêu biểu (`IT-07` – `IT-14`)
+### b. Mức 2 – Các test case tích hợp liên dịch vụ tiêu biểu (`IT-07` – `IT-14`)
 
 | Mã TC | Tên kịch bản kiểm thử | Tiền điều kiện | Dữ liệu đầu vào & Bước thực hiện | Kết quả mong đợi | Trạng thái |
 | :---: | :--- | :--- | :--- | :--- | :---: |
@@ -77,7 +77,7 @@ Với kiến trúc tách nhiều dịch vụ, lỗi thường không nằm trong
 
 ## 3.4.3. Kiểm thử hệ thống đầu-cuối (System / End-to-End Testing)
 
-Phần kiểm thử giao diện chạy trực tiếp trên Chrome headless với tổng cộng **117 điểm kiểm tra** (**69 điểm** đi theo luồng khám chữa bệnh từ đầu đến cuối và **48 điểm** quét toàn bộ màn hình của 6 vai trò). Kịch bản **chạy trên cụm Docker Compose đầy đủ gồm 5 CSDL MySQL 8, Redis 7 và RabbitMQ thật** với tập dữ liệu mồi (seed data) khởi tạo sạch riêng cho phiên kiểm thử. Trong suốt quá trình chạy, kịch bản tự động theo dõi log trình duyệt và phản hồi mạng để chắc chắn không xuất hiện lỗi JavaScript hay mã lỗi HTTP (`4xx`, `5xx`). Bảng bên dưới tổng hợp **10 kịch bản đầu-cuối tiêu biểu (`ST-01` – `ST-10`)**.
+Phần kiểm thử giao diện chạy trực tiếp trên Chrome headless với tổng cộng **117 test case** (**69 test case** đi theo luồng khám chữa bệnh từ đầu đến cuối và **48 test case** quét toàn bộ màn hình của 6 vai trò). Kịch bản **chạy trên cụm Docker Compose đầy đủ gồm 5 CSDL MySQL 8, Redis 7 và RabbitMQ thật** với tập **seed data** khởi tạo sạch riêng cho phiên kiểm thử. Trong suốt quá trình chạy, kịch bản tự động theo dõi log trình duyệt và phản hồi mạng để chắc chắn không xuất hiện lỗi JavaScript hay mã lỗi HTTP (`4xx`, `5xx`). Bảng bên dưới tổng hợp **10 test case đầu-cuối tiêu biểu (`ST-01` – `ST-10`)**.
 
 | Mã TC | Tên kịch bản kiểm thử | Tiền điều kiện | Các bước thao tác trên giao diện | Kết quả mong đợi | Trạng thái |
 | :---: | :--- | :--- | :--- | :--- | :---: |
@@ -104,4 +104,4 @@ Phần kiểm thử giao diện chạy trực tiếp trên Chrome headless với
 | Kiểm thử hệ thống đầu-cuối (E2E UI) | `fe_smoke_v4.mjs`, `fe_pages_v4.mjs` (Chrome headless) | **117** | Đạt 100% | Phủ toàn bộ 6 vai trò, không phát sinh lỗi JavaScript hay mã lỗi HTTP (`4xx`, `5xx`) |
 | **Tổng cộng** | | **1.096** | **Đạt 100%** | |
 
-Nhìn chung, cả **1.096 ca và điểm kiểm tra** ở 3 tầng đều vượt qua, không ghi nhận sai lệch về công nợ, tồn kho thuốc hay thứ tự hàng đợi khi có nhiều yêu cầu đồng thời. Khi thử ngắt kết nối RabbitMQ, Redis hoặc một vài microservice nghiệp vụ rồi bật lại, các cơ chế Transactional Outbox, Idempotent Consumer, phục hồi hàng đợi từ MySQL và bảng tổng hợp CQRS vẫn đồng bộ lại đủ dữ liệu theo đúng thiết kế.
+Nhìn chung, cả **1.096 test case** ở 3 tầng đều vượt qua, không ghi nhận sai lệch về công nợ, tồn kho thuốc hay thứ tự hàng đợi khi có nhiều yêu cầu đồng thời. Khi thử ngắt kết nối RabbitMQ, Redis hoặc một vài microservice nghiệp vụ rồi bật lại, các cơ chế Transactional Outbox, Idempotent Consumer, phục hồi hàng đợi từ MySQL và bảng tổng hợp CQRS vẫn đồng bộ lại đủ dữ liệu theo đúng thiết kế.
