@@ -1,12 +1,6 @@
 # 3.4. KIỂM THỬ HỆ THỐNG
 
-Trong quá trình hoàn thiện hệ thống Quản lý Phòng khám Thú y, nhóm triển khai kiểm thử tự động ở cả 3 mức với tổng cộng **1.096 test case**, trải từ từng lớp xử lý riêng lẻ đến luồng chạy thực tế trên trình duyệt:
-
-- **Kiểm thử đơn vị (Unit Testing):** Gồm **63 class test với 642 test case** viết bằng JUnit 5 và Mockito trên cả 8 module backend, tách rời khỏi CSDL để kiểm tra nhanh các hàm nghiệp vụ, phân quyền, tính giá và tổng hợp dữ liệu.
-- **Kiểm thử tích hợp (Integration Testing):** Gồm **337 test case**, chia làm hai nhóm. Nhóm thứ nhất (**68 test case**) chạy trực tiếp với MySQL 8, Redis 7 (Lua script), RabbitMQ và thử dừng/khởi động lại một số thành phần (`rabbitmq`, `redis`, `auth-service`, `appointment-service`, `clinical-service`) để kiểm tra khả năng phục hồi. Nhóm thứ hai (**269 test case**) chạy các luồng gọi API xuyên dịch vụ qua API Gateway, OpenFeign, Transactional Outbox và WebSocket/STOMP trên bộ Docker Compose hoàn chỉnh.
-- **Kiểm thử hệ thống đầu-cuối (System / End-to-End Testing):** Gồm **117 test case hộp đen** chạy trên giao diện Web React qua trình duyệt Chrome (Chrome DevTools Protocol), đi qua toàn bộ màn hình của 6 vai trò và các kịch bản khám chữa bệnh chính.
-
-Vì số lượng test trong mã nguồn khá nhiều, phần dưới đây tóm tắt thống kê chung và chọn ra **34 test case tiêu biểu** (đánh mã theo chuẩn **IEEE 829 / ISTQB**: `UT-01` – `UT-10`, `IT-01` – `IT-14`, `ST-01` – `ST-10`) để trình bày chi tiết.
+Hệ thống Quản lý Phòng khám Thú y được kiểm thử tự động ở **3 mức** với tổng cộng **1.096 test case**: kiểm thử đơn vị (**642 test case**), kiểm thử tích hợp (**337 test case**) và kiểm thử End-to-End trên giao diện (**117 test case**). Do số lượng test lớn, các tiểu mục dưới đây trình bày thống kê tổng hợp cùng **34 test case tiêu biểu** (`UT-01` – `UT-10`, `IT-01` – `IT-14`, `ST-01` – `ST-10`) theo chuẩn **IEEE 829 / ISTQB**.
 
 ---
 
@@ -41,7 +35,7 @@ Vì số lượng test trong mã nguồn khá nhiều, phần dưới đây tóm
 | **UT-07** | Tổng tiền công nợ hóa đơn dịch vụ loại trừ hóa đơn đã hủy | Đợt khám có 1 hóa đơn dịch vụ *Chờ thanh toán* (kèm VAT) và 1 hóa đơn dịch vụ *Đã hủy*. | Gọi hàm lập bảng kê công nợ dịch vụ của đợt khám. | Bảng kê vẫn liệt kê đầy đủ lịch sử hóa đơn nhưng tổng tiền cần thu chỉ cộng hóa đơn *Chờ thanh toán* (đã tính VAT), bỏ qua hóa đơn *Đã hủy*. | Đạt |
 | **UT-08** | Đóng kỳ giá cũ khi thiết lập kỳ giá dịch vụ mới | Dịch vụ đang có 1 kỳ giá mở (`effective_to = NULL`, đơn giá `150.000`). | Gọi hàm cập nhật giá với đơn giá mới `200.000` và mốc hiệu lực lớn hơn thời điểm bắt đầu kỳ đang mở. | Kỳ giá cũ được gán thời điểm kết thúc bằng mốc bắt đầu kỳ mới mà không sửa đơn giá cũ; tạo thêm 1 kỳ giá mới đang mở. | Đạt |
 | **UT-09** | Từ chối tạo trùng hóa đơn thuốc khi sự kiện giao lại | Đơn thuốc đã có hóa đơn thuốc ở trạng thái *Đã thanh toán* hoặc *Đã hủy*. | Gọi hàm tạo hóa đơn thuốc nháp lặp lại với cùng mã đơn thuốc. | Ném mã lỗi `PHARM_1407` và không tạo thêm hóa đơn thuốc nháp thứ hai. | Đạt |
-| **UT-10** | Chiếu dữ liệu báo cáo CQRS chống cộng trùng sự kiện | Sự kiện hoàn thành đợt khám (`VisitCompleted`) đã được xử lý 1 lần trong bảng tổng hợp. | Gọi hàm chiếu sự kiện hoàn thành đợt khám lần thứ hai với cùng thông tin đợt khám. | Số lượng ca hoàn thành và số ca cấp cứu của Bác sĩ chỉ được cộng đúng 1 lần, không bị nhân đôi số liệu. | Đạt |
+| **UT-10** | Chiếu dữ liệu báo cáo CQRS chống cộng trùng sự kiện | Sự kiện hoàn thành đợt khám (`VisitCompleted`) đã được xử lý 1 lần trong bảng tổng hợp. | Gọi hàm chiếu sự kiện hoàn thành đợt khám lần thứ hai với cùng thông tin đợt khám. | Bảng thống kê hiệu suất của Bác sĩ không bị cộng dồn thêm lần nữa, số liệu ca hoàn thành giữ nguyên và không bị nhân đôi. | Đạt |
 
 ---
 
@@ -71,13 +65,13 @@ Với kiến trúc tách nhiều dịch vụ, lỗi thường không nằm trong
 | **IT-11** | Đánh giá chỉ số xét nghiệm theo ngưỡng loài và chính sách hoàn tiền khi hủy CLS | Phòng khám có cấu hình khoảng tham chiếu theo loài; 2 dịch vụ CLS đã ở trạng thái `PAID`. | (1) Nhập kết quả chỉ số dưới ngưỡng dưới, trong khoảng và trên ngưỡng trên; (2) Hủy 1 dịch vụ do lỗi phòng khám và 1 dịch vụ do khách tự hủy. | (1) Hệ thống lưu cố định `(min, max)` và gán đúng nhãn `LOW`/`NORMAL`/`HIGH`; (2) Hủy do phòng khám không thực hiện được chuyển hóa đơn sang `REFUNDED`, khách tự hủy giữ nguyên `PAID`. | Đạt |
 | **IT-12** | Chốt ca, tạo hóa đơn thuốc nháp, trừ tồn kho ACID và chặn bán vượt tồn | Thuốc `Clavamox` có tồn kho `200`; Bác sĩ kê đơn `10` viên và chốt đợt khám (`close-visit`). | Chờ sự kiện `PrescriptionCreated` tạo hóa đơn thuốc nháp → xác nhận thanh toán `10` viên → gửi 5 yêu cầu thanh toán đồng thời vượt tồn kho. | Tồn kho giảm chính xác `200 → 190`, tổng tiền hóa đơn thuốc khớp `157.500`; các yêu cầu vượt tồn kho trả `409 Conflict` và rollback nguyên vẹn, tồn kho không bị âm. | Đạt |
 | **IT-13** | Đối chiếu số liệu doanh thu CQRS (`reporting-service`) với giao dịch gốc | Đã hoàn tất chuỗi thanh toán dịch vụ (`530.000`), thanh toán thuốc (`157.500`) và hoàn tiền dịch vụ trong ngày. | Gọi API báo cáo doanh thu ngày và hiệu suất Bác sĩ sau khi sự kiện RabbitMQ được xử lý. | Tổng doanh thu dịch vụ, doanh thu thuốc, khoản hoàn tiền và số ca của Bác sĩ khớp chính xác với VIEW đối chiếu; thời gian phản hồi báo cáo tháng `≤ 2 giây`. | Đạt |
-| **IT-14** | Đồng bộ thông báo 10 sự kiện RabbitMQ, WebSocket/STOMP và gửi Email | `notification-service` kết nối RabbitMQ và máy chủ SMTP cục bộ (Mailpit). | Kích hoạt 10 mốc sự kiện nghiệp vụ; mở kết nối WebSocket/STOMP bằng JWT của từng vai trò và gọi API đánh dấu đã đọc. | Thông báo gửi đúng đối tượng nhận qua cả CSDL lẫn STOMP thời gian thực; chặn đăng ký kênh vai trò khác; đánh dấu đã đọc có tính idempotent; Mailpit nhận đúng email xác nhận. | Đạt |
+| **IT-14** | Đồng bộ thông báo 10 sự kiện RabbitMQ, WebSocket/STOMP và gửi Email | `notification-service` kết nối RabbitMQ và máy chủ SMTP cục bộ (Mailpit). | Kích hoạt 10 mốc sự kiện nghiệp vụ; mở kết nối WebSocket/STOMP bằng JWT của từng vai trò và gọi API đánh dấu đã đọc. | Thông báo gửi đúng đối tượng nhận qua cả API lịch sử thông báo lẫn kênh STOMP thời gian thực; chặn đăng ký kênh vai trò khác; đánh dấu đã đọc có tính idempotent; Mailpit nhận đúng email xác nhận. | Đạt |
 
 ---
 
-## 3.4.3. Kiểm thử hệ thống đầu-cuối (System / End-to-End Testing)
+## 3.4.3. Kiểm thử hệ thống (End-to-End Testing)
 
-Phần kiểm thử giao diện chạy trực tiếp trên Chrome headless với tổng cộng **117 test case** (**69 test case** đi theo luồng khám chữa bệnh từ đầu đến cuối và **48 test case** quét toàn bộ màn hình của 6 vai trò). Kịch bản **chạy trên cụm Docker Compose đầy đủ gồm 5 CSDL MySQL 8, Redis 7 và RabbitMQ thật** với tập **seed data** khởi tạo sạch riêng cho phiên kiểm thử. Trong suốt quá trình chạy, kịch bản tự động theo dõi log trình duyệt và phản hồi mạng để chắc chắn không xuất hiện lỗi JavaScript hay mã lỗi HTTP (`4xx`, `5xx`). Bảng bên dưới tổng hợp **10 test case đầu-cuối tiêu biểu (`ST-01` – `ST-10`)**.
+Phần kiểm thử giao diện chạy trực tiếp trên Chrome headless với tổng cộng **117 test case** (**69 test case** đi theo luồng khám chữa bệnh hoàn chỉnh và **48 test case** quét toàn bộ màn hình của 6 vai trò). Kịch bản **chạy trên cụm Docker Compose đầy đủ gồm 5 CSDL MySQL 8, Redis 7 và RabbitMQ thật** với tập **seed data** khởi tạo sạch riêng cho phiên kiểm thử. Trong suốt quá trình chạy, kịch bản tự động theo dõi log trình duyệt và phản hồi mạng để chắc chắn không xuất hiện lỗi JavaScript hay mã lỗi HTTP (`4xx`, `5xx`). Bảng bên dưới tổng hợp **10 test case E2E tiêu biểu (`ST-01` – `ST-10`)**.
 
 | Mã TC | Tên kịch bản kiểm thử | Tiền điều kiện | Các bước thao tác trên giao diện | Kết quả mong đợi | Trạng thái |
 | :---: | :--- | :--- | :--- | :--- | :---: |
@@ -101,7 +95,7 @@ Phần kiểm thử giao diện chạy trực tiếp trên Chrome headless với
 | Kiểm thử đơn vị (Unit Test) | JUnit 5 + Mockito (8 module) | **642** | Đạt 100% | Chạy độc lập không phụ thuộc hạ tầng ngoài |
 | Kiểm thử tích hợp hạ tầng | `OutboxMySqlIT` (MySQL 8) + `v4_resilience.mjs` | **68** | Đạt 100% | Kiểm chứng chịu lỗi RabbitMQ, Redis và các microservice nghiệp vụ (`auth`, `appointment`, `clinical`) |
 | Kiểm thử tích hợp liên dịch vụ | `backend_v4.mjs`, `notification_v4.mjs`, `features_v4.mjs` | **269** | Đạt 100% | Kiểm chứng Gateway, Feign, Outbox, STOMP và CQRS |
-| Kiểm thử hệ thống đầu-cuối (E2E UI) | `fe_smoke_v4.mjs`, `fe_pages_v4.mjs` (Chrome headless) | **117** | Đạt 100% | Phủ toàn bộ 6 vai trò, không phát sinh lỗi JavaScript hay mã lỗi HTTP (`4xx`, `5xx`) |
+| Kiểm thử hệ thống (End-to-End UI) | `fe_smoke_v4.mjs`, `fe_pages_v4.mjs` (Chrome headless) | **117** | Đạt 100% | Phủ toàn bộ 6 vai trò, không phát sinh lỗi JavaScript hay mã lỗi HTTP (`4xx`, `5xx`) |
 | **Tổng cộng** | | **1.096** | **Đạt 100%** | |
 
 Nhìn chung, cả **1.096 test case** ở 3 tầng đều vượt qua, không ghi nhận sai lệch về công nợ, tồn kho thuốc hay thứ tự hàng đợi khi có nhiều yêu cầu đồng thời. Khi thử ngắt kết nối RabbitMQ, Redis hoặc một vài microservice nghiệp vụ rồi bật lại, các cơ chế Transactional Outbox, Idempotent Consumer, phục hồi hàng đợi từ MySQL và bảng tổng hợp CQRS vẫn đồng bộ lại đủ dữ liệu theo đúng thiết kế.
