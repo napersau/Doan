@@ -39,7 +39,7 @@ spring:
         default-requeue-rejected: false   # Hết retry -> đẩy sang DLQ, không requeue vô hạn
         retry:
           enabled: true
-          max-attempts: 3
+          max-retries: 3          # Boot 4: thay max-attempts (đã bỏ); 1 lần đầu + 3 lần thử lại (1 s, 2 s, 4 s) rồi DLQ
           initial-interval: 1000ms
           multiplier: 2
   cloud:
