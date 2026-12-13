@@ -19,3 +19,4 @@ uploads/
 # Build FE & cache Python
 build/
 __pycache__/
+DANH_SACH_METHOD_CHUA_CHUAN.md

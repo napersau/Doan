@@ -105,7 +105,7 @@ erDiagram
 | `email` | `VARCHAR(150)` `NULL` `UK` | Email nhận thông báo lịch hẹn, phiếu thu, đơn thuốc. | Đổi qua `/auth/me` hoặc `/users/{id}/profile` → phát `UserProfileUpdatedEvent`. | `'nam.demo@example.com'` |
 | `gender` | `VARCHAR(10)` `NULL` | Giới tính: `MALE` \| `FEMALE` \| `OTHER`. | Đổi khi cập nhật hồ sơ. | `'FEMALE'` |
 | `date_of_birth` | `DATE` `NULL` | Ngày sinh. | Đổi khi cập nhật hồ sơ. | `'1995-08-20'` |
-| `address` | `VARCHAR(255)` `NULL` | Địa chỉ liên hệ. | Đổi khi cập nhật hồ sơ. | `'123 Lê Lợi, Q1, TP.HCM'` |
+| `address` | `VARCHAR(255)` `NULL` | Địa chỉ liên hệ. | Đổi khi cập nhật hồ sơ. | `'123 Xuân Thủy, Cầu Giấy, Hà Nội'` |
 | `avatar_key` | `VARCHAR(255)` `NULL` | Đường dẫn tương đối ảnh đại diện (dự phòng mở rộng). | Đổi khi cập nhật avatar. | `NULL` |
 | `updated_at` | `TIMESTAMP` `NOT NULL` | Mốc sửa hồ sơ cá nhân gần nhất. | Tự cập nhật mỗi lần `UPDATE` bảng `user_profiles`. | `'2026-12-01 07:10:00'` |
 
@@ -131,11 +131,11 @@ erDiagram
 | `user_id` | `BINARY(16)` `PK` `FK → staff_profiles(user_id)` | Bắt buộc có trước khi gán vai trò `VETERINARIAN`. | Tạo khi tạo Bác sĩ hoặc `PUT /staff/{id}/vet-profile`, bất biến. | `019a9442-d810-7000-8000-000000000002` |
 | `license_number` | `VARCHAR(50)` `NOT NULL` `UK` | Số chứng chỉ hành nghề thú y (duy nhất). | Admin cập nhật qua `PUT /staff/{id}/vet-profile`. | `'CCHN-TY-2020-0002'` |
 | `license_issued_date` | `DATE` `NOT NULL` | Ngày cấp chứng chỉ. | Admin cập nhật qua `vet-profile`. | `'2020-05-10'` |
-| `license_issued_by` | `VARCHAR(150)` `NOT NULL` | Cơ quan cấp chứng chỉ. | Admin cập nhật qua `vet-profile`. | `'Chi cục Chăn nuôi và Thú y TP.HCM'` |
+| `license_issued_by` | `VARCHAR(150)` `NOT NULL` | Cơ quan cấp chứng chỉ. | Admin cập nhật qua `vet-profile`. | `'Chi cục Chăn nuôi, Thủy sản và Thú y Hà Nội'` |
 | `license_expiry_date` | `DATE` `NULL` | Ngày hết hạn (`CHECK > license_issued_date`). | Admin cập nhật khi gia hạn chứng chỉ. | `'2030-05-10'` |
 | `academic_degree` | `VARCHAR(50)` `NOT NULL` | Học vị chuyên môn. | Admin cập nhật qua `vet-profile`. | `'Bác sĩ thú y'` |
 | `specialty` | `VARCHAR(150)` `NULL` | Chuyên khoa (Nội khoa, Ngoại khoa, Da liễu...). | Admin cập nhật qua `vet-profile`. | `'Nội khoa'` |
-| `graduated_from` | `VARCHAR(150)` `NULL` | Trường tốt nghiệp. | Admin cập nhật qua `vet-profile`. | `'ĐH Nông Lâm TP.HCM'` |
+| `graduated_from` | `VARCHAR(150)` `NULL` | Trường tốt nghiệp. | Admin cập nhật qua `vet-profile`. | `'Học viện Nông nghiệp Việt Nam'` |
 | `career_start_year` | `SMALLINT` `NULL` | Năm bắt đầu hành nghề (dùng tính số năm kinh nghiệm động). | Admin cập nhật qua `vet-profile`. | `2014` |
 | `biography` | `TEXT` `NULL` | Giới thiệu bác sĩ hiển thị trên Portal. | Admin cập nhật qua `vet-profile`. | `'10 năm kinh nghiệm nội khoa thú nhỏ'` |
 
