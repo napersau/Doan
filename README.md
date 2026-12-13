@@ -181,8 +181,6 @@ Tài liệu thiết kế nằm trong [docs/](docs/). Thứ tự ưu tiên khi c�
 5. `THIET_KE_SO_DO_TRANG_THAI_STATE_MACHINE.md`, `TONG_HOP_NGOAI_LE_VA_XU_LY_HE_THONG.md`.
 6. Đặc tả use case, yêu cầu chức năng / phi chức năng, sơ đồ hoạt động, sơ đồ tuần tự, mô tả nghiệp vụ.
 
-Những chỗ mã nguồn làm khác tài liệu được ghi trong [DANH_SACH_SUA_TAI_LIEU_V4.md](DANH_SACH_SUA_TAI_LIEU_V4.md).
-
 ---
 
 ## 9. Ngoài phạm vi
