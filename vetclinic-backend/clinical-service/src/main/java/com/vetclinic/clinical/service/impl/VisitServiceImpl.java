@@ -17,6 +17,7 @@ import com.vetclinic.clinical.dto.request.ServiceOrderItem;
 import com.vetclinic.clinical.dto.request.StartExamRequest;
 import com.vetclinic.clinical.dto.request.UpdateMedicalRecordRequest;
 import com.vetclinic.clinical.dto.request.VitalSignsRequest;
+import com.vetclinic.clinical.dto.request.VisitSearchCriteria;
 import com.vetclinic.clinical.dto.response.AppointmentSummaryResponse;
 import com.vetclinic.clinical.dto.response.MedicalRecordResponse;
 import com.vetclinic.clinical.dto.response.UserSummaryResponse;
@@ -235,22 +236,37 @@ public class VisitServiceImpl implements VisitService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<VisitResponse> search(VisitStatus status, LocalDate date,
-            UUID doctorId, UUID petId, String keyword, int page, int size) {
+    public PageResponse<VisitResponse> search(VisitSearchCriteria criteria, int page, int size) {
+        // date (một ngày) ưu tiên hơn khoảng fromDate..toDate; mọi mốc theo giờ phòng khám
+        LocalDate from = criteria.date() != null ? criteria.date() : criteria.fromDate();
+        LocalDate to = criteria.date() != null ? criteria.date() : criteria.toDate();
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
+        }
         Specification<PetVisit> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            if (status != null) predicates.add(cb.equal(root.get("status"), status));
-            if (doctorId != null) predicates.add(cb.equal(root.get("doctorId"), doctorId));
-            if (petId != null) predicates.add(cb.equal(root.get("pet").get("id"), petId));
-            if (date != null) {
-                ZoneId zone = clock.getZone();
-                predicates.add(cb.greaterThanOrEqualTo(root.get("checkedInAt"), date.atStartOfDay(zone).toInstant()));
-                predicates.add(cb.lessThan(root.get("checkedInAt"), date.plusDays(1).atStartOfDay(zone).toInstant()));
+            if (criteria.status() != null) predicates.add(cb.equal(root.get("status"), criteria.status()));
+            if (criteria.doctorId() != null) predicates.add(cb.equal(root.get("doctorId"), criteria.doctorId()));
+            if (criteria.receptionistId() != null) predicates.add(cb.equal(root.get("receptionistId"), criteria.receptionistId()));
+            if (criteria.petId() != null) predicates.add(cb.equal(root.get("pet").get("id"), criteria.petId()));
+            ZoneId zone = clock.getZone();
+            if (from != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("checkedInAt"), from.atStartOfDay(zone).toInstant()));
             }
+            if (to != null) {
+                predicates.add(cb.lessThan(root.get("checkedInAt"), to.plusDays(1).atStartOfDay(zone).toInstant()));
+            }
+            String keyword = criteria.keyword();
             if (keyword != null && !keyword.isBlank()) {
-                String escaped = keyword.trim().toLowerCase(Locale.ROOT)
-                        .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-                predicates.add(cb.like(cb.lower(root.get("visitCode")), "%" + escaped + "%", '\\'));
+                // Mã ca, tên / mã thú cưng, SĐT chủ nuôi (cột snapshot trên pets: không gọi auth-service, NFR-10)
+                String escaped = "%" + keyword.trim().toLowerCase(Locale.ROOT)
+                        .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                var pet = root.get("pet");
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("visitCode")), escaped, '\\'),
+                        cb.like(cb.lower(pet.get("name")), escaped, '\\'),
+                        cb.like(cb.lower(pet.get("petCode")), escaped, '\\'),
+                        cb.like(pet.get("ownerPhoneSnapshot"), escaped, '\\')));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

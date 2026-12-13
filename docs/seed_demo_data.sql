@@ -66,9 +66,9 @@ INSERT INTO staff_profiles (user_id, employee_code, position_title, department, 
 (@u_ktv_cdha_dung, 'NV0007', 'KTV chẩn đoán hình ảnh', 'Chẩn đoán hình ảnh', 'P202', '2026-01-02');
 -- Hồ sơ chuyên môn của Bác sĩ (bắt buộc với vai trò VETERINARIAN)
 INSERT INTO veterinarian_profiles (user_id, license_number, license_issued_date, license_issued_by, academic_degree, specialty, career_start_year) VALUES
-(@u_bs_tien, 'CCHN-TY-2020-0002', '2020-05-10', 'Chi cục Chăn nuôi và Thú y TP.HCM', 'Bác sĩ thú y', 'Nội khoa', 2014),
-(@u_bs_an, 'CCHN-TY-2020-0003', '2020-05-10', 'Chi cục Chăn nuôi và Thú y TP.HCM', 'Bác sĩ thú y', 'Ngoại khoa', 2016),
-(@u_bs_mai, 'CCHN-TY-2021-0004', '2020-05-10', 'Chi cục Chăn nuôi và Thú y TP.HCM', 'Bác sĩ thú y', 'Da liễu', 2018);
+(@u_bs_tien, 'CCHN-TY-2020-0002', '2020-05-10', 'Chi cục Chăn nuôi, Thủy sản và Thú y Hà Nội', 'Bác sĩ thú y', 'Nội khoa', 2014),
+(@u_bs_an, 'CCHN-TY-2020-0003', '2020-05-10', 'Chi cục Chăn nuôi, Thủy sản và Thú y Hà Nội', 'Bác sĩ thú y', 'Ngoại khoa', 2016),
+(@u_bs_mai, 'CCHN-TY-2021-0004', '2020-05-10', 'Chi cục Chăn nuôi, Thủy sản và Thú y Hà Nội', 'Bác sĩ thú y', 'Da liễu', 2018);
 
 -- Chủ nuôi (mật khẩu chung Admin@123): tài khoản + vai trò PET_OWNER + hồ sơ cá nhân + hồ sơ khách hàng
 INSERT INTO users (id, username, password_hash, status) VALUES

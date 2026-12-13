@@ -22,10 +22,12 @@ import ReceptionCustomersPage from './pages/Reception/CustomersPage';
 import ReceptionCustomerDetailPage from './pages/Reception/CustomerDetailPage';
 import ReceptionPetsPage from './pages/Reception/PetsPage';
 import ReceptionHistoryPage from './pages/Reception/HistoryPage';
+import ReceptionVisitsPage from './pages/Reception/VisitsPage';
 import VetTodayPage from './pages/Veterinarian/TodayPage';
 import VetVisitPage from './pages/Veterinarian/VisitPage';
 import VetHistoryPage from './pages/Veterinarian/HistoryPage';
 import VetMedicinesPage from './pages/Veterinarian/MedicinesPage';
+import VetVisitsPage from './pages/Veterinarian/VisitsPage';
 import ParaclinicQueuePage from './pages/Paraclinic/QueuePage';
 import ParaclinicEntryPage from './pages/Paraclinic/EntryPage';
 import AdminDashboardPage from './pages/Admin/DashboardPage';
@@ -72,9 +74,11 @@ export default function App() {
             <Route path="/reception/customers/:customerId" element={reception(<ReceptionCustomerDetailPage />)} />
             <Route path="/reception/pets" element={reception(<ReceptionPetsPage />)} />
             <Route path="/reception/history" element={reception(<ReceptionHistoryPage />)} />
+            <Route path="/reception/visits" element={reception(<ReceptionVisitsPage />)} />
 
             <Route path="/vet" element={<Navigate to="/vet/today" replace />} />
             <Route path="/vet/today" element={vet(<VetTodayPage />)} />
+            <Route path="/vet/visits" element={vet(<VetVisitsPage />)} />
             <Route path="/vet/visits/:visitId" element={<RequireRole role={['VETERINARIAN']}><VetVisitPage /></RequireRole>} />
             <Route path="/vet/history" element={vet(<VetHistoryPage />)} />
             <Route path="/vet/medicines" element={vet(<VetMedicinesPage />)} />

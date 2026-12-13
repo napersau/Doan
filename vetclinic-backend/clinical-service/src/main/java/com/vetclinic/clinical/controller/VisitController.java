@@ -10,6 +10,7 @@ import com.vetclinic.clinical.dto.request.ReasonRequest;
 import com.vetclinic.clinical.dto.request.StartExamRequest;
 import com.vetclinic.clinical.dto.request.UpdateMedicalRecordRequest;
 import com.vetclinic.clinical.dto.request.VitalSignsRequest;
+import com.vetclinic.clinical.dto.request.VisitSearchCriteria;
 import com.vetclinic.clinical.dto.response.QueueBoardResponse;
 import com.vetclinic.clinical.dto.response.VisitHistoryResponse;
 import com.vetclinic.clinical.dto.response.MedicalRecordResponse;
@@ -68,19 +69,26 @@ public class VisitController {
         return ResponseEntity.ok(ApiResponse.success(doctorQueueService.getMyQueue()));
     }
 
-    /** Danh sách đợt khám có lọc, phân trang, mới nhất trước (bảng điều phối của lễ tân, lịch sử ca của bác sĩ). */
+    /**
+     * Danh sách đợt khám có lọc, phân trang, mới nhất trước (bảng điều phối của lễ tân, "Ca đã xử lý" của lễ tân / bác sĩ). date = một ngày;
+     * fromDate / toDate = khoảng ngày tiếp đón; keyword khớp mã ca, tên / mã thú cưng, SĐT chủ nuôi.
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('RECEPTIONIST','VETERINARIAN','ADMIN')")
     public ResponseEntity<ApiResponse<PageResponse<VisitResponse>>> search(
             @RequestParam(required = false) VisitStatus status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(required = false) UUID doctorId,
+            @RequestParam(required = false) UUID receptionistId,
             @RequestParam(required = false) UUID petId,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         // NFR-10: danh sách chỉ dùng cột snapshot (tên Bác sĩ, thú cưng, chủ nuôi), KHÔNG gọi auth-service; nhãn "Đã khóa" (EX-17) và số phòng có ở chi tiết một ca
-        return ResponseEntity.ok(ApiResponse.success(visitService.search(status, date, doctorId, petId, keyword, page, size)));
+        VisitSearchCriteria criteria = new VisitSearchCriteria(status, date, fromDate, toDate, doctorId, receptionistId, petId, keyword);
+        return ResponseEntity.ok(ApiResponse.success(visitService.search(criteria, page, size)));
     }
 
     @GetMapping("/{id}")

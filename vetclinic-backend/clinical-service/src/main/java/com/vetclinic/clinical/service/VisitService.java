@@ -10,6 +10,7 @@ import com.vetclinic.clinical.dto.request.ReasonRequest;
 import com.vetclinic.clinical.dto.request.StartExamRequest;
 import com.vetclinic.clinical.dto.request.UpdateMedicalRecordRequest;
 import com.vetclinic.clinical.dto.request.VitalSignsRequest;
+import com.vetclinic.clinical.dto.request.VisitSearchCriteria;
 import com.vetclinic.clinical.dto.response.VisitHistoryResponse;
 import com.vetclinic.clinical.dto.response.MedicalRecordResponse;
 import com.vetclinic.clinical.dto.response.VisitResponse;
@@ -28,9 +29,12 @@ public interface VisitService {
     /** UC-19: tiếp nhận khách có hẹn (appointmentId) hoặc vãng lai (petId). Tạo đợt khám WAITING. */
     VisitResponse checkIn(CheckInRequest request);
 
-    /** Danh sách đợt khám có lọc (bảng điều phối): trạng thái, ngày check-in theo giờ phòng khám, bác sĩ, thú cưng, mã ca. Mới nhất trước. */
-    PageResponse<VisitResponse> search(VisitStatus status,
-            LocalDate date, UUID doctorId, UUID petId, String keyword, int page, int size);
+    /**
+     * Danh sách đợt khám có lọc (bảng điều phối, "Ca đã xử lý" của Lễ tân / Bác sĩ): trạng thái, một ngày hoặc khoảng ngày tiếp đón theo giờ
+     * phòng khám, Bác sĩ, Lễ tân tiếp đón, thú cưng, từ khóa (mã ca, tên / mã thú cưng, SĐT chủ nuôi). Mới nhất trước. Ngày bắt đầu sau
+     * ngày kết thúc -> SYS_1001.
+     */
+    PageResponse<VisitResponse> search(VisitSearchCriteria criteria, int page, int size);
 
     VisitResponse getById(UUID id);
 

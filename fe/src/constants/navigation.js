@@ -13,6 +13,7 @@ const RECEPTION_LINKS = [
   { to: '/reception/intake', label: 'Tiếp nhận khách', icon: 'calendar' },
   { to: '/reception/appointments', label: 'Lịch hẹn', icon: 'calendar' },
   { to: '/reception/invoices', label: 'Thu ngân', icon: 'chart' },
+  { to: '/reception/visits', label: 'Ca đã xử lý', icon: 'document' },
   { to: '/reception/customers', label: 'Khách hàng', icon: 'users' },
   { to: '/reception/pets', label: 'Thú cưng', icon: 'heart' },
   { to: '/reception/history', label: 'Tra cứu bệnh án', icon: 'document' },
@@ -20,6 +21,7 @@ const RECEPTION_LINKS = [
 
 const VET_LINKS = [
   { to: '/vet/today', label: 'Hàng đợi của tôi', icon: 'heart' },
+  { to: '/vet/visits', label: 'Ca đã khám', icon: 'chart' },
   { to: '/vet/history', label: 'Tra cứu bệnh án', icon: 'document' },
   { to: '/vet/medicines', label: 'Tra cứu thuốc', icon: 'medicine' },
 ];

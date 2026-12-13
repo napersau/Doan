@@ -9,6 +9,7 @@ import com.vetclinic.clinical.constant.PaymentStatus;
 import com.vetclinic.clinical.entity.ServiceCategory;
 import com.vetclinic.clinical.constant.ServiceDetailStatus;
 import com.vetclinic.clinical.constant.VisitStatus;
+import com.vetclinic.clinical.dto.request.VisitSearchCriteria;
 import com.vetclinic.clinical.dto.request.AssignDoctorRequest;
 import com.vetclinic.clinical.dto.request.CheckInRequest;
 import com.vetclinic.clinical.dto.request.CloseVisitRequest;
@@ -1154,7 +1155,8 @@ class VisitServiceImplTest {
         when(visitRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(visit), PageRequest.of(0, 100), 1));
 
-        var page = service.search(VisitStatus.WAITING_PAYMENT, LocalDate.of(2026, 10, 30), DOCTOR, null, "vis-", -3, 5000);
+        var page = service.search(new VisitSearchCriteria(VisitStatus.WAITING_PAYMENT, LocalDate.of(2026, 10, 30), null, null,
+                DOCTOR, null, null, "vis-"), -3, 5000);
 
         assertThat(page.getItems()).hasSize(1);
         assertThat(page.getItems().get(0).status()).isEqualTo(VisitStatus.WAITING_PAYMENT);
@@ -1164,6 +1166,28 @@ class VisitServiceImplTest {
         assertThat(pageable.getValue().getPageNumber()).isZero();          // trang âm bị đưa về 0
         assertThat(pageable.getValue().getPageSize()).isEqualTo(100);      // kích thước tối đa 100
         assertThat(pageable.getValue().getSort().getOrderFor("id").isDescending()).isTrue();
+    }
+
+    @Test
+    void search_rejectsRangeWhenFromDateIsAfterToDate() {
+        var criteria = new VisitSearchCriteria(null, null, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 1),
+                null, null, null, null);
+
+        assertError(ErrorCode.INVALID_INPUT_DATA, () -> service.search(criteria, 0, 20));
+        verifyNoInteractions(visitRepository);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void search_acceptsDateRangeAndReceptionistFilter() {
+        when(visitRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        var page = service.search(new VisitSearchCriteria(VisitStatus.COMPLETED, null, LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 7), null, RECEPTIONIST, null, "0912"), 0, 20);
+
+        assertThat(page.getItems()).isEmpty();
+        verify(visitRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 
     private void stubDoctor(UUID id, RoleCode role, String status, String room) {

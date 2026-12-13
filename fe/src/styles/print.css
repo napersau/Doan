@@ -1,0 +1,56 @@
+/* Mẫu in chứng từ (đơn thuốc thú y, hóa đơn bán lẻ thuốc): khổ A5 dọc, chữ đen nền trắng, không phụ thuộc giao diện sáng / tối. */
+
+.print-root { display: none; }
+
+@page vetclinic-a5 { size: A5 portrait; margin: 9mm 10mm; }
+
+.print-doc { box-sizing: border-box; width: 100%; max-width: 148mm; margin: 0 auto; color: #111; background: #fff; font-family: 'Times New Roman', Times, serif; font-size: 11pt; line-height: 1.35; }
+.print-doc * { box-sizing: border-box; }
+.print-doc p { margin: 0; }
+
+.print-doc-head { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1.5px solid #111; }
+.print-doc-head .clinic strong { display: block; font-size: 12pt; text-transform: uppercase; }
+.print-doc-head .clinic small, .print-doc-head .meta { font-size: 9pt; }
+.print-doc-head .meta { text-align: right; white-space: nowrap; }
+
+.print-doc-title { margin: 10px 0 2px; text-align: center; font-size: 15pt; font-weight: 700; letter-spacing: 0.5px; }
+.print-doc-subtitle { margin: 0 0 8px; text-align: center; font-size: 9.5pt; font-style: italic; }
+
+.print-doc-info { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin: 8px 0; }
+.print-doc-info .wide { grid-column: 1 / -1; }
+.print-doc-info span { color: #333; }
+
+.print-doc-table { width: 100%; margin: 6px 0; border-collapse: collapse; font-size: 9.5pt; }
+.print-doc-table th, .print-doc-table td { padding: 3px 4px; border: 1px solid #555; vertical-align: top; text-align: left; }
+.print-doc-table th { background: #eee; font-weight: 700; text-align: center; }
+.print-doc-table .num { text-align: right; white-space: nowrap; }
+.print-doc-table .center { text-align: center; }
+.print-doc-table small { display: block; color: #333; }
+.print-doc-table tr { break-inside: avoid; }
+
+.print-doc-totals { display: grid; grid-template-columns: auto auto; justify-content: end; gap: 2px 18px; margin-top: 4px; }
+.print-doc-totals dt { text-align: right; }
+.print-doc-totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.print-doc-totals .grand { font-weight: 700; font-size: 11.5pt; }
+.print-doc-words { margin-top: 4px !important; font-style: italic; }
+
+.print-doc-notes { margin-top: 8px; display: grid; gap: 2px; }
+.print-doc-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; text-align: center; break-inside: avoid; }
+.print-doc-signs.single { grid-template-columns: 1fr 1fr; }
+.print-doc-signs .sign { display: grid; gap: 2px; }
+.print-doc-signs .sign em { font-size: 9pt; }
+.print-doc-signs .sign .space { height: 48px; }
+.print-doc-foot { margin-top: 10px !important; padding-top: 4px; border-top: 1px dashed #777; font-size: 8.5pt; color: #333; }
+.print-doc-stamp { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1.5px solid #b42318; color: #b42318; font-size: 9pt; font-weight: 700; }
+
+/* Xem trước trong hộp thoại: một tờ giấy trắng trên nền hộp thoại */
+.print-preview { max-height: min(68vh, 760px); overflow: auto; padding: 16px; border-radius: 10px; background: #d0d5dd; }
+.print-preview .print-doc { padding: 12mm 10mm; box-shadow: 0 4px 18px rgb(16 24 40 / 25%); }
+
+@media print {
+  /* Chỉ khi đang in chứng từ (có .print-root): các chỗ in khác của ứng dụng (In bảng kê...) vẫn in trang như cũ */
+  body:has(> .print-root) > *:not(.print-root) { display: none !important; }
+  .print-root { display: block !important; }
+  .print-root .print-doc { page: vetclinic-a5; max-width: none; padding: 0; box-shadow: none; }
+  .print-doc-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

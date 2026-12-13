@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import StaffLayout from '../../layouts/StaffLayout';
-import { ImagingResults, LabResultsTable, VitalSignsTable } from '../../components/shared/MedicalEntry';
+import { ImagingResults, LabResultsTable, PrescriptionView, VitalSignsTable } from '../../components/shared/MedicalEntry';
+import { PrescriptionPrintDialog } from '../../components/shared/PrintDocuments';
 import { AsyncView, Badge, Button, ConfirmDialog, Facts, Field, FormDialog, Input, Notice, PageHead, Panel, Select, Table, Tabs, Textarea } from '../../components/ui';
 import { catalogApi, pharmacyApi, visitsApi, paraclinicApi } from '../../api/endpoints';
 import { mapFieldErrors } from '../../api/client';
@@ -9,9 +10,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import useAction from '../../hooks/useAction';
 import useAsync from '../../hooks/useAsync';
 import usePolling from '../../hooks/usePolling';
-import { blankToNull, formatDate, formatDateTime, formatMoney, formatNumber, toNumber } from '../../lib/format';
+import { blankToNull, formatDate, formatDateTime, formatMoney, formatNumber, toNumber, todayIso } from '../../lib/format';
 import { sameId } from '../../lib/ids';
 import { serviceCategoryLabel, SERVICE_DETAIL_STATUS, VISIT_STATUS } from '../../lib/labels';
+import { validateConclusion } from '../../lib/visitValidation';
 
 // Cách thực hiện một dịch vụ do NHÓM quyết định (service_categories.queue_type): vào hàng đợi phòng XN / CĐHA = cận lâm sàng; không có hàng đợi = làm tại phòng
 const PARACLINICAL_QUEUES = ['LABORATORY', 'IMAGING'];
@@ -196,6 +198,7 @@ function PrescriptionTab({ visit }) {
   const [lines, setLines] = useState([blankLine()]);
   const [notes, setNotes] = useState('');
   const [warnings, setWarnings] = useState([]);
+  const [printing, setPrinting] = useState(false);
   const [allergyWarning, setAllergyWarning] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [focusLast, setFocusLast] = useState(false);
@@ -261,8 +264,22 @@ function PrescriptionTab({ visit }) {
       </table></div>
       <div><Button onClick={addLine}>+ Thêm thuốc</Button></div>
       <Field label="Lời dặn chung"><Textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={4000} rows={2} /></Field>
-      <div className="ui-actions"><Button variant="primary" busy={action.busy} onClick={save}>{current ? 'Cập nhật đơn thuốc' : 'Lưu đơn thuốc'}</Button></div>
+      <div className="ui-actions"><Button variant="primary" busy={action.busy} onClick={save}>{current ? 'Cập nhật đơn thuốc' : 'Lưu đơn thuốc'}</Button>
+        {current && <Button onClick={() => setPrinting(true)}>In đơn thuốc</Button>}</div>
+      {current && <p className="ui-muted" style={{ margin: 0, fontSize: 12 }}>In theo bản đã lưu: sửa đơn thì bấm “Cập nhật đơn thuốc” trước khi in.</p>}
+      {printing && <PrescriptionPrintDialog visitId={visit.id} onClose={() => setPrinting(false)} />}
     </div>}</AsyncView>
+  </Panel>;
+}
+
+/** Đơn thuốc của ca đã chốt / hoàn tất (chỉ xem) kèm nút In; ca không kê đơn thì không hiện gì. */
+function PrescriptionSummaryPanel({ visitId }) {
+  const prescription = useAsync(() => visitsApi.prescription(visitId).catch((problem) => { if (problem.status === 404) return null; throw problem; }), [visitId]);
+  const [printing, setPrinting] = useState(false);
+  if (!prescription.data) return null;
+  return <Panel title="Đơn thuốc" actions={<Button variant="primary" onClick={() => setPrinting(true)}>In đơn thuốc</Button>}>
+    <PrescriptionView prescription={prescription.data} />
+    {printing && <PrescriptionPrintDialog visitId={visitId} onClose={() => setPrinting(false)} />}
   </Panel>;
 }
 
@@ -278,14 +295,24 @@ function loadDraft(visit) {
 
 /** Kết luận chuyên môn: nhập SAU khi có kết quả khám / cận lâm sàng, TRƯỚC khi kê đơn thuốc. */
 function ConclusionTab({ draft, setDraft, onNext }) {
+  const [submitted, setSubmitted] = useState(false);
   const set = (key) => (event) => setDraft({ ...draft, [key]: event.target.value });
+  const errors = validateConclusion(draft);
+  // Ngày tái khám báo lỗi ngay khi chọn; chẩn đoán trống chỉ báo sau khi bấm "Tiếp tục" để form không đỏ lúc mới mở
+  const diagnosisError = submitted ? errors.finalDiagnosis : undefined;
+  const next = () => {
+    if (Object.keys(errors).length) { setSubmitted(true); return; }
+    onNext();
+  };
   return <Panel title="Kết luận" subtitle="Ghi chẩn đoán, phác đồ và lời dặn dựa trên kết quả khám và cận lâm sàng. Bước tiếp theo là kê đơn thuốc, cuối cùng mới chốt ca. Bản nháp được giữ khi bạn đổi tab; chỉ được ghi vào hồ sơ lúc chốt ca.">
     <div className="ui-stack" style={{ gap: 14 }}>
-      <Field label="Chẩn đoán xác định *"><Textarea value={draft.finalDiagnosis} onChange={set('finalDiagnosis')} maxLength={2000} rows={3} autoFocus /></Field>
+      <Field label="Chẩn đoán xác định *" error={diagnosisError}><Textarea className={`ui-input ${diagnosisError ? 'invalid' : ''}`} aria-invalid={Boolean(diagnosisError)} value={draft.finalDiagnosis} onChange={set('finalDiagnosis')} maxLength={2000} rows={3} autoFocus /></Field>
       <Field label="Phác đồ điều trị"><Textarea value={draft.treatmentPlan} onChange={set('treatmentPlan')} maxLength={4000} rows={3} /></Field>
       <Field label="Lời dặn cho chủ nuôi"><Textarea value={draft.doctorAdvice} onChange={set('doctorAdvice')} maxLength={2000} rows={3} /></Field>
-      <Field label="Hẹn tái khám"><Input type="date" value={draft.followUpDate} onChange={set('followUpDate')} /></Field>
-      <div><Button variant="primary" onClick={onNext}>Tiếp tục: kê đơn thuốc</Button></div>
+      <Field label="Hẹn tái khám" error={errors.followUpDate} hint="Không bắt buộc. Chọn từ hôm nay trở đi.">
+        <Input type="date" min={todayIso()} value={draft.followUpDate} onChange={set('followUpDate')} error={errors.followUpDate} aria-invalid={Boolean(errors.followUpDate)} />
+      </Field>
+      <div><Button variant="primary" onClick={next}>Tiếp tục: kê đơn thuốc</Button></div>
     </div>
   </Panel>;
 }
@@ -298,19 +325,25 @@ function CloseTab({ visit, draft, onClosed, goTo }) {
   const unfinished = (visit.services || []).filter((row) => ['PENDING', 'IN_PROGRESS'].includes(row.status) && isInRoom(row));
   const noVitals = !(visit.vitalSigns || []).some((row) => row.weightKg != null && row.temperatureC != null);
   const medicines = prescription.data?.items?.length || 0;
+  const errors = validateConclusion(draft);
+  const blocked = Object.keys(errors).length > 0;
   return <Panel title="Chốt ca" subtitle="Bước cuối: sau khi chốt, hồ sơ bị khóa (không sửa kết luận, dịch vụ, đơn thuốc) và ca chuyển sang chờ thanh toán. Hóa đơn dịch vụ đã có sẵn cho thu ngân; thuốc bán theo đơn nếu khách chọn mua.">
     <div className="ui-stack" style={{ gap: 14 }}>
-      {!diagnosis && <div className="ui-alert error" role="alert"><span>Chưa có chẩn đoán xác định — bắt buộc để chốt ca. Nhập ở tab Kết luận.</span><Button className="small" onClick={() => goTo('conclusion')}>Đến tab Kết luận</Button></div>}
+      {errors.finalDiagnosis && <div className="ui-alert error" role="alert"><span>Chưa có chẩn đoán xác định — bắt buộc để chốt ca. Nhập ở tab Kết luận.</span><Button className="small" onClick={() => goTo('conclusion')}>Đến tab Kết luận</Button></div>}
+      {errors.followUpDate && <div className="ui-alert error" role="alert"><span>{errors.followUpDate} Sửa hoặc xóa ngày hẹn ở tab Kết luận.</span><Button className="small" onClick={() => goTo('conclusion')}>Đến tab Kết luận</Button></div>}
       {noVitals && <div className="ui-alert error" role="alert"><span>Chưa có lần đo nào đủ cả cân nặng và thân nhiệt. Nhập ở tab Sinh hiệu.</span><Button className="small" onClick={() => goTo('vitals')}>Đến tab Sinh hiệu</Button></div>}
       {unfinished.length > 0 && <div className="ui-alert warning" role="status"><span>Còn dịch vụ tại phòng chưa xong: {unfinished.map((row) => row.serviceName).join(', ')}. Hãy bấm “Đã thực hiện” hoặc hủy trước khi chốt.</span></div>}
       <Facts items={[['Chẩn đoán', diagnosis || null], ['Phác đồ điều trị', draft.treatmentPlan], ['Lời dặn cho chủ nuôi', draft.doctorAdvice], ['Hẹn tái khám', draft.followUpDate ? formatDate(draft.followUpDate) : null], ['Đơn thuốc', prescription.loading ? 'Đang tải…' : (medicines ? `Đã kê ${medicines} loại thuốc` : 'Chưa kê đơn (không bán thuốc theo đơn)')]]} />
       <div className="ui-actions">
         <Button onClick={() => goTo('conclusion')}>Sửa kết luận</Button>
         <Button onClick={() => goTo('prescription')}>Sửa đơn thuốc</Button>
-        <Button variant="primary" onClick={() => setConfirming(true)} disabled={!diagnosis}>Chốt ca và chuyển thanh toán</Button>
+        <Button variant="primary" onClick={() => setConfirming(true)} disabled={blocked}>Chốt ca và chuyển thanh toán</Button>
       </div>
     </div>
     {confirming && <ConfirmDialog title="Chốt ca khám" confirmLabel="Chốt ca" onClose={() => setConfirming(false)} onConfirm={async () => {
+      // Kiểm tra lại lúc bấm: hộp thoại có thể mở qua nửa đêm, khi đó ngày hẹn hôm qua thành quá khứ
+      const latest = validateConclusion(draft);
+      if (Object.keys(latest).length) throw new Error(Object.values(latest).join(' '));
       await visitsApi.closeVisit(visit.id, { finalDiagnosis: diagnosis, treatmentPlan: blankToNull(draft.treatmentPlan), doctorAdvice: blankToNull(draft.doctorAdvice), followUpDate: draft.followUpDate || null });
       try { sessionStorage.removeItem(DRAFT_KEY(visit.id)); } catch (problem) { /* bỏ qua */ }
       onClosed();
@@ -381,6 +414,7 @@ export default function VisitPage() {
           {v.status !== 'IN_PROGRESS' && record && <Panel title={`Hồ sơ khám${record.locked ? ' (đã khóa)' : ''}`}>
             <Facts items={[['Bệnh sử', record.anamnesis], ['Kết quả khám lâm sàng', record.clinicalFindings], ['Chẩn đoán sơ bộ', record.preliminaryDiagnosis], ['Chẩn đoán xác định', record.finalDiagnosis],
               ['Phác đồ điều trị', record.treatmentPlan], ['Lời dặn cho chủ nuôi', record.doctorAdvice], ['Hẹn tái khám', record.followUpDate ? formatDate(record.followUpDate) : null]]} /></Panel>}
+          {['WAITING_PAYMENT', 'COMPLETED'].includes(v.status) && <PrescriptionSummaryPanel visitId={v.id} />}
           {(v.services?.length > 0 && v.status !== 'IN_PROGRESS') && <Panel title="Dịch vụ đã chỉ định" flush><Table caption="Dịch vụ" rows={v.services} columns={[
             { title: 'Dịch vụ', render: (row) => <><strong>{row.serviceName}</strong><small>{serviceCategoryLabel(row.category)}</small></> }, { title: 'Trạng thái', render: (row) => <Badge map={SERVICE_DETAIL_STATUS} value={row.status} /> }]} /></Panel>}
           {hasResults && <Panel title="Kết quả cận lâm sàng">

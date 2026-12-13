@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import Modal from '../common/Modal';
 import { PrescriptionView } from './MedicalEntry';
+import { MedicineInvoicePrintDialog, PrescriptionPrintDialog } from './PrintDocuments';
 import { AsyncView, Badge, Button, ConfirmDialog, Facts, Field, Input, Notice, Panel, Table } from '../ui';
 import { billingApi, visitsApi } from '../../api/endpoints';
+import { useAuth } from '../../contexts/AuthContext';
 import useAction from '../../hooks/useAction';
 import useAsync from '../../hooks/useAsync';
 import { formatDateTime, formatMoney } from '../../lib/format';
+import { sameId } from '../../lib/ids';
 import { PAYMENT_STATUS } from '../../lib/labels';
 
 const CLOSED = ['WAITING_PAYMENT', 'COMPLETED'];
@@ -22,23 +24,12 @@ function StockCell({ stock, minStock, quantity }) {
   </>;
 }
 
-/** In đơn cho khách mua thuốc ngoài (BR-32): không tạo hóa đơn, không đổi gì trong hệ thống. */
-function PrintDialog({ visitId, onClose }) {
-  const printable = useAsync(() => visitsApi.printPrescription(visitId), [visitId]);
-  return <Modal title="Đơn thuốc" id="print-prescription" onClose={onClose}>
-    <AsyncView state={printable}>{(p) => <div className="ui-stack" style={{ gap: 12 }}>
-      <p className="ui-confirm-text">{p.visitCode} · {p.petName} · Chủ nuôi {p.ownerName} · Bác sĩ {p.doctorName} · Kê lúc {formatDateTime(p.createdAt)}</p>
-      <PrescriptionView prescription={p} />
-      <div className="ui-actions ui-no-print"><Button variant="primary" onClick={() => window.print()}>In đơn</Button><Button onClick={onClose}>Đóng</Button></div>
-    </div>}</AsyncView>
-  </Modal>;
-}
-
 /**
  * Hóa đơn thuốc (nháp tự tạo khi Bác sĩ chốt ca): sửa số lượng khi còn chờ (xử lý thiếu kho), bỏ dòng (số lượng 0), giảm giá, thu tiền + trừ kho,
  * hoặc hủy khi khách mua ngoài. Dòng thuốc được định danh theo thuốc (medicineId).
  */
-function InvoiceEditor({ invoice, onChanged }) {
+function InvoiceEditor({ invoice, visitCode, onChanged }) {
+  const { user } = useAuth();
   const [quantities, setQuantities] = useState({});
   const [discount, setDiscount] = useState('');
   const [dialog, setDialog] = useState(null);
@@ -60,7 +51,7 @@ function InvoiceEditor({ invoice, onChanged }) {
   return <div className="ui-stack" style={{ gap: 14 }}>
     <Notice notice={action.notice} onClose={action.clear} />
     <Facts items={[['Mã hóa đơn thuốc', invoice.invoiceCode], ['Trạng thái', <Badge key="s" map={PAYMENT_STATUS} value={invoice.paymentStatus} />], ['Trước VAT', formatMoney(invoice.amountBeforeVat)], ['VAT', formatMoney(invoice.vatAmount)], ['Giảm giá', formatMoney(invoice.discountAmount)],
-      ['Phải trả', <strong key="p">{formatMoney(invoice.payableAmount)}</strong>], ['Thu lúc', formatDateTime(invoice.paidAt)], ['Thu ngân', invoice.cashierId ? `#${invoice.cashierId}` : null]]} />
+      ['Phải trả', <strong key="p">{formatMoney(invoice.payableAmount)}</strong>], ['Thu lúc', formatDateTime(invoice.paidAt)], ['Thu ngân', invoice.cashierId ? (sameId(invoice.cashierId, user?.id) ? user.fullName : null) : null]]} />
     <Table caption="Thuốc trong hóa đơn" rowKey="id" rows={invoice.items} columns={[
       { title: 'Thuốc', render: (row) => <><strong>{row.medicineName}</strong><small>{row.medicineCode}</small></> },
       { title: 'Số lượng mua', render: (row) => (pending
@@ -77,6 +68,8 @@ function InvoiceEditor({ invoice, onChanged }) {
         <Button busy={action.busy} onClick={save}>Lưu thay đổi</Button>
         <Button variant="danger" onClick={() => setDialog('cancel')}>Khách mua ngoài — hủy hóa đơn</Button>
       </div></>}
+    {invoice.paymentStatus === 'PAID' && <div className="ui-actions ui-no-print"><Button variant="primary" onClick={() => setDialog('print')}>In hóa đơn thuốc</Button></div>}
+    {dialog === 'print' && <MedicineInvoicePrintDialog invoice={invoice} visitCode={visitCode} onClose={() => setDialog(null)} />}
     {invoice.paymentStatus === 'CANCELLED' && <p className="ui-muted">Hóa đơn đã hủy (khách mua ngoài). Hủy là kết thúc: đơn này không lập lại hóa đơn thuốc; khách mua ngoài bằng đơn in.</p>}
     {dialog === 'pay' && <ConfirmDialog title="Thu tiền thuốc" confirmLabel="Đã thu tiền" onClose={() => setDialog(null)} onConfirm={async () => { await billingApi.confirmMedicinePayment(invoice.id); action.setNotice({ type: 'success', text: 'Đã thu tiền thuốc và trừ kho.' }); onChanged(); }}>
       Thu <strong>{formatMoney(invoice.payableAmount)}</strong> (theo giá hiện hành lúc thu) cho hóa đơn {invoice.invoiceCode}. Kho bị trừ ngay trong cùng thao tác và không hoàn tác được.</ConfirmDialog>}
@@ -110,11 +103,11 @@ export default function MedicineSale({ visitId, visitStatus }) {
       ? <p className="ui-muted">Bác sĩ không kê đơn thuốc cho đợt khám này.</p>
       : <div className="ui-stack" style={{ gap: 14 }}>
         <PrescriptionView prescription={p} />
-        <div className="ui-actions ui-no-print"><Button onClick={() => setPrinting(true)}>In đơn cho khách mua ngoài</Button></div>
+        <div className="ui-actions ui-no-print"><Button onClick={() => setPrinting(true)}>In đơn thuốc</Button></div>
         {invoice
-          ? <InvoiceEditor invoice={invoice} onChanged={() => { invoices.refresh(); prescription.refresh(); }} />
+          ? <InvoiceEditor invoice={invoice} visitCode={p.visitCode} onChanged={() => { invoices.refresh(); prescription.refresh(); }} />
           : <p className="ui-muted">{closed ? 'Đang tạo hóa đơn thuốc nháp từ đơn…' : 'Bác sĩ chưa chốt ca: hóa đơn thuốc nháp sẽ tự xuất hiện sau khi chốt.'}</p>}
-        {printing && <PrintDialog visitId={visitId} onClose={() => setPrinting(false)} />}
+        {printing && <PrescriptionPrintDialog visitId={visitId} onClose={() => setPrinting(false)} />}
       </div>)}</AsyncView>
   </Panel>;
 }
