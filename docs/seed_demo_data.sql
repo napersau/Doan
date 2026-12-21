@@ -15,8 +15,9 @@
 -- Dịch vụ, thuốc, nhóm, loài, vai trò: đã có trong schema_init.sql (UUID / mã ổn định theo bảng danh mục).
 -- Hồ sơ chuyên môn của 3 Bác sĩ (veterinarian_profiles) là bắt buộc với vai trò VETERINARIAN; owner_*_snapshot của thú cưng lấy
 -- từ user_profiles của chủ nuôi (ứng dụng cập nhật về sau bằng UserProfileUpdatedEvent).
--- LƯU Ý: seed CHỈ thêm người dùng và thú cưng. KHÔNG thêm lịch hẹn, đợt khám, hóa đơn hay biến động kho, để các luồng chuẩn của
--- Lộ trình chạy trên dữ liệu sạch (luồng chuẩn dịch vụ 530.000đ + thuốc 157.500đ; Clavamox tồn 200 -> 190).
+-- LƯU Ý: seed thêm người dùng, thú cưng và DỮ LIỆU DEMO ở cuối file (20 lịch hẹn, 18 đợt khám đã hoàn tất kèm hóa đơn đã thu,
+-- đơn thuốc, kết quả xét nghiệm, số liệu báo cáo). Tồn kho thuốc giữ nguyên (Clavamox 200, Drontal 100).
+-- Trước khi chạy e2e phải BỎ từ mục "LỊCH HẸN MẪU" đến hết file: e2e cần dữ liệu trống để đếm lịch, đợt khám và doanh thu.
 -- ==============================================================================
 SET NAMES utf8mb4;
 
@@ -113,3 +114,314 @@ INSERT INTO pets (id, owner_id, owner_name_snapshot, owner_phone_snapshot, speci
 (UUID_TO_BIN('019a9442-d820-7000-8000-000000000012'), @u_khach_binh, (SELECT full_name FROM pet_clinic_auth_db.user_profiles WHERE user_id = @u_khach_binh), (SELECT phone_number FROM pet_clinic_auth_db.user_profiles WHERE user_id = @u_khach_binh), 1, 'PET-2026-0012', 'Rex', 'Becgie Đức', 'MALE'),
 (UUID_TO_BIN('019a9442-d820-7000-8000-000000000013'), @u_khach_binh, (SELECT full_name FROM pet_clinic_auth_db.user_profiles WHERE user_id = @u_khach_binh), (SELECT phone_number FROM pet_clinic_auth_db.user_profiles WHERE user_id = @u_khach_binh), 1, 'PET-2026-0013', 'Nâu', 'Chó ta', 'UNKNOWN'),
 (UUID_TO_BIN('019a9442-d820-7000-8000-000000000014'), @u_khach_binh, (SELECT full_name FROM pet_clinic_auth_db.user_profiles WHERE user_id = @u_khach_binh), (SELECT phone_number FROM pet_clinic_auth_db.user_profiles WHERE user_id = @u_khach_binh), 2, 'PET-2026-0014', 'Cam', 'Mèo tam thể', 'FEMALE');
+
+-- ==============================================================================
+-- LỊCH HẸN MẪU: 20 lịch từ hôm nay đến hết 3 ngày sau (ngày tính theo giờ Việt Nam tại lúc nạp).
+-- Ghi thẳng vào bảng nên không phát sự kiện, không gửi email. Mỗi thú cưng tối đa một lịch một ngày;
+-- hôm nay chừa Lu, Milo, Mực, Luna, Vàng, Nâu để còn đặt lịch thử.
+-- Lịch trong ngày đã quá giờ sẽ tự chuyển vắng mặt (CONFIRMED) hoặc hủy (PENDING) như lịch thật.
+-- ==============================================================================
+USE pet_clinic_appointment_db;
+SET time_zone = '+00:00';
+SET @today = DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR);
+SET @booked_day = DATE_FORMAT(@today - INTERVAL 1 DAY, '%Y%m%d');
+SET @u_letan_hoa = UUID_TO_BIN('019a9442-d810-7000-8000-000000000005');
+
+CREATE TEMPORARY TABLE demo_appointments (
+    n INT PRIMARY KEY, day_offset INT NOT NULL, start_time TIME NOT NULL, pet_no INT NOT NULL,
+    channel VARCHAR(20) NOT NULL, status VARCHAR(20) NOT NULL, reason VARCHAR(100) NOT NULL
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+INSERT INTO demo_appointments VALUES
+( 1, 0, '09:00',  3, 'PHONE',  'CONFIRMED', 'Tái khám viêm da'),
+( 2, 0, '09:30',  5, 'ONLINE', 'CONFIRMED', 'Tiêm nhắc vaccine dại'),
+( 3, 0, '10:30',  8, 'ONLINE', 'PENDING',   'Bỏ ăn từ tối qua'),
+( 4, 0, '14:00', 11, 'ONLINE', 'CONFIRMED', 'Khám sức khỏe định kỳ'),
+( 5, 0, '14:30', 14, 'PHONE',  'CONFIRMED', 'Nôn và tiêu chảy'),
+( 6, 0, '15:00',  6, 'ONLINE', 'PENDING',   'Tẩy giun định kỳ'),
+( 7, 0, '15:30', 12, 'ONLINE', 'CONFIRMED', 'Đi khập khiễng chân sau'),
+( 8, 0, '16:00',  9, 'ONLINE', 'PENDING',   'Ngứa, rụng lông nhiều'),
+( 9, 1, '08:30',  1, 'PHONE',  'CONFIRMED', 'Tái khám sau xét nghiệm'),
+(10, 1, '09:00',  4, 'ONLINE', 'PENDING',   'Ho khan về đêm'),
+(11, 1, '10:00', 10, 'ONLINE', 'CONFIRMED', 'Tiêm phòng 5 bệnh'),
+(12, 1, '14:00',  7, 'ONLINE', 'PENDING',   'Chảy nước mắt, dụi mắt'),
+(13, 1, '15:00', 13, 'PHONE',  'CONFIRMED', 'Khám răng miệng, hơi thở hôi'),
+(14, 2, '09:30',  2, 'ONLINE', 'CONFIRMED', 'Tiêm nhắc mũi 2'),
+(15, 2, '10:30',  3, 'ONLINE', 'PENDING',   'Gãi tai, lắc đầu liên tục'),
+(16, 2, '13:30', 11, 'PHONE',  'CONFIRMED', 'Tư vấn triệt sản'),
+(17, 2, '16:00', 12, 'ONLINE', 'CANCELLED', 'Kiểm tra cân nặng'),
+(18, 3, '08:00',  5, 'ONLINE', 'PENDING',   'Biếng ăn, sụt cân'),
+(19, 3, '14:30', 14, 'PHONE',  'CONFIRMED', 'Tái khám tiêu hóa'),
+(20, 3, '15:30',  8, 'ONLINE', 'PENDING',   'Khám tổng quát');
+
+-- id cố định 019a9442-d830-7000-8000-0000000000NN; mã APT-<hôm qua>-DEMONN
+INSERT INTO appointments (id, appointment_code, pet_id, owner_id, pet_name_snapshot, owner_name_snapshot, owner_phone_snapshot,
+                          appointment_date, start_time, reason, booking_channel, status, created_at, version)
+SELECT UUID_TO_BIN(CONCAT('019a9442-d830-7000-8000-', LPAD(d.n, 12, '0'))), CONCAT('APT-', @booked_day, '-DEMO', LPAD(d.n, 2, '0')),
+       p.id, p.owner_id, p.name, p.owner_name_snapshot, p.owner_phone_snapshot,
+       @today + INTERVAL d.day_offset DAY, d.start_time, d.reason, d.channel, d.status,
+       UTC_TIMESTAMP() - INTERVAL (25 - d.n) * 20 MINUTE,
+       IF(d.channel = 'ONLINE' AND d.status <> 'PENDING', 1, 0)
+FROM demo_appointments d
+JOIN pet_clinic_clinical_db.pets p ON p.id = UUID_TO_BIN(CONCAT('019a9442-d820-7000-8000-', LPAD(d.pet_no, 12, '0')));
+
+-- Lịch sử: chủ nuôi gửi (ONLINE) hoặc Lễ tân tạo (PHONE), rồi xác nhận / hủy
+INSERT INTO appointment_status_histories (appointment_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT id, NULL, IF(booking_channel = 'ONLINE', 'PENDING', 'CONFIRMED'), IF(booking_channel = 'ONLINE', owner_id, @u_letan_hoa),
+       IF(booking_channel = 'ONLINE', 'Chủ nuôi gửi yêu cầu đặt lịch qua cổng trực tuyến',
+          CONCAT('Lễ tân tạo lịch hẹn qua kênh ', booking_channel)),
+       created_at
+FROM appointments WHERE appointment_code LIKE 'APT-%-DEMO%';
+
+INSERT INTO appointment_status_histories (appointment_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT id, 'PENDING', status, IF(status = 'CONFIRMED', @u_letan_hoa, owner_id),
+       IF(status = 'CONFIRMED', 'Lễ tân xác nhận lịch hẹn', 'Chủ nuôi bận việc, xin hủy lịch'),
+       created_at + INTERVAL 10 MINUTE
+FROM appointments WHERE appointment_code LIKE 'APT-%-DEMO%' AND booking_channel = 'ONLINE' AND status <> 'PENDING';
+
+DROP TEMPORARY TABLE demo_appointments;
+
+-- ==============================================================================
+-- ĐỢT KHÁM ĐÃ HOÀN TẤT: 18 ca trong 14 ngày trước ngày nạp, đã thu đủ tiền dịch vụ và thuốc.
+-- Ghi thẳng vào bảng (không phát sự kiện, không gửi email) nên số liệu báo cáo cũng được ghi trực tiếp ở cuối.
+-- KHÔNG bấm "Dựng lại báo cáo" (Admin): chức năng đó xóa vài ngày gần nhất rồi dựng từ outbox, mà dữ liệu mẫu không có outbox.
+-- id cố định: đợt khám d840, chỉ định d850, hóa đơn dịch vụ d860, đơn thuốc d870, hóa đơn thuốc d880, kết quả CĐHA d890.
+-- ==============================================================================
+USE pet_clinic_clinical_db;
+SET time_zone = '+00:00';
+SET @today = DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR);
+SET @year = YEAR(@today);
+
+CREATE TEMPORARY TABLE dv (
+    n INT PRIMARY KEY, day_ago INT NOT NULL, at_time TIME NOT NULL, pet_no INT NOT NULL, doc_no INT NOT NULL, emergency INT NOT NULL,
+    reason VARCHAR(200) NOT NULL, diagnosis VARCHAR(200) NOT NULL, plan VARCHAR(200) NOT NULL, advice VARCHAR(200) NOT NULL,
+    weight DECIMAL(5,2) NOT NULL, temp DECIMAL(4,1) NOT NULL, has_cls INT NOT NULL DEFAULT 0, t0 DATETIME NULL, visit_id BINARY(16) NULL
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+INSERT INTO dv (n, day_ago, at_time, pet_no, doc_no, emergency, reason, diagnosis, plan, advice, weight, temp) VALUES
+( 1, 14, '09:00',  2, 3, 0, 'Đến lịch tiêm phòng', 'Sức khỏe tốt, đủ điều kiện tiêm', 'Tiêm vaccine 7 bệnh', 'Kiêng tắm 7 ngày, theo dõi sốt sau tiêm', 6.40, 38.6),
+( 2, 13, '10:00',  5, 4, 0, 'Mệt mỏi, ăn ít 2 ngày', 'Nhiễm khuẩn đường hô hấp trên', 'Kháng sinh 5 ngày', 'Giữ ấm, cho uống đủ nước', 3.80, 39.4),
+( 3, 12, '14:00',  8, 2, 0, 'Nôn sau khi ăn', 'Viêm dạ dày ruột cấp', 'Kháng sinh, ăn thức ăn mềm', 'Chia nhỏ bữa, tái khám nếu còn nôn', 11.20, 39.1),
+( 4, 11, '09:30',  6, 3, 0, 'Tẩy giun định kỳ', 'Khỏe mạnh, tẩy giun định kỳ', 'Tẩy giun', 'Tẩy lại sau 3 tháng', 4.60, 38.5),
+( 5, 10, '15:00', 12, 2, 0, 'Đi khập khiễng chân trước', 'Chấn thương phần mềm, không gãy xương', 'Kháng sinh, hạn chế vận động', 'Không cho chạy nhảy 10 ngày', 31.50, 38.8),
+( 6,  9, '08:30', 11, 4, 0, 'Đến lịch tiêm phòng', 'Sức khỏe tốt, đủ điều kiện tiêm', 'Tiêm vaccine 4 bệnh', 'Theo dõi sau tiêm 24 giờ', 3.40, 38.4),
+( 7,  8, '10:30', 10, 3, 0, 'Khám sức khỏe trước khi phối giống', 'Sức khỏe bình thường', 'Tẩy giun dự phòng', 'Duy trì chế độ ăn hiện tại', 28.70, 38.5),
+( 8,  7, '14:30',  3, 4, 0, 'Ngứa, gãi nhiều', 'Viêm da nhiễm khuẩn nhẹ', 'Kháng sinh 3 ngày, vệ sinh da', 'Giữ da khô, tái khám sau 1 tuần', 5.10, 38.7),
+( 9,  6, '09:00',  9, 2, 0, 'Bụng to, đi ngoài phân lỏng', 'Nhiễm giun tròn đường ruột', 'Tẩy giun', 'Vệ sinh chỗ nằm, tẩy lại sau 2 tuần', 2.90, 38.6),
+(10,  5, '16:00', 14, 3, 0, 'Sụt cân, uống nhiều nước', 'Thiếu máu nhẹ, theo dõi thận', 'Kháng sinh, bổ sung dinh dưỡng', 'Tái khám và xét nghiệm lại sau 2 tuần', 3.20, 39.0),
+(11,  4, '09:30',  4, 2, 0, 'Đến lịch tiêm phòng', 'Sức khỏe tốt, đủ điều kiện tiêm', 'Tiêm vaccine 7 bệnh', 'Kiêng tắm 7 ngày', 27.40, 38.5),
+(12,  4, '14:00',  7, 4, 0, 'Chảy nước mắt', 'Viêm kết mạc', 'Kháng sinh 4 ngày, rửa mắt', 'Không để thú cưng dụi mắt', 3.90, 38.8),
+(13,  3, '10:00', 13, 3, 1, 'Bị xe va quệt, khó thở', 'Chấn thương phần mềm vùng ngực', 'Kháng sinh 7 ngày, nghỉ ngơi', 'Theo dõi nhịp thở, quay lại ngay nếu khó thở', 14.80, 39.6),
+(14,  2, '09:00',  1, 2, 0, 'Đến lịch tiêm phòng', 'Sức khỏe tốt, đủ điều kiện tiêm', 'Tiêm vaccine 4 bệnh', 'Theo dõi sau tiêm 24 giờ', 4.10, 38.5),
+(15,  2, '15:30',  2, 4, 0, 'Tẩy giun định kỳ', 'Khỏe mạnh, tẩy giun định kỳ', 'Tẩy giun', 'Tẩy lại sau 3 tháng', 6.50, 38.6),
+(16,  1, '10:00',  8, 2, 0, 'Tái khám tiêu hóa', 'Đã hồi phục, còn viêm ruột nhẹ', 'Kháng sinh 5 ngày', 'Ăn thức ăn dễ tiêu thêm 1 tuần', 11.60, 38.7),
+(17,  1, '14:00',  5, 3, 0, 'Hắt hơi nhiều', 'Kích ứng đường hô hấp', 'Theo dõi tại nhà', 'Tránh bụi, khói thuốc', 3.85, 38.5),
+(18,  1, '16:00', 12, 2, 0, 'Tái khám chân, kiểm tra ổ bụng', 'Chân đã ổn, ổ bụng bình thường', 'Không cần dùng thuốc', 'Tăng dần vận động', 31.80, 38.6);
+
+UPDATE dv SET t0 = TIMESTAMP(@today - INTERVAL day_ago DAY, at_time) - INTERVAL 7 HOUR,
+              visit_id = UUID_TO_BIN(CONCAT('019a9442-d840-7000-8000-', LPAD(n, 12, '0')));
+
+-- Chỉ định: k = 0 là phí khám, k >= 1 là dịch vụ thêm
+CREATE TEMPORARY TABLE ds (n INT NOT NULL, k INT NOT NULL, code VARCHAR(50) NOT NULL, PRIMARY KEY (n, k))
+    DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+INSERT INTO ds (n, k, code) SELECT n, 0, 'EXAM_GEN' FROM dv;
+INSERT INTO ds (n, k, code) VALUES
+(1,1,'VAC_7B'), (2,1,'LAB_CBC'), (3,1,'IMG_US_AB'), (4,1,'DEWORM'), (5,1,'IMG_XRAY'), (6,1,'VAC_4B'), (7,1,'LAB_CBC'),
+(9,1,'DEWORM'), (10,1,'LAB_CBC'), (10,2,'IMG_US_AB'), (11,1,'VAC_7B'), (13,1,'IMG_XRAY'), (13,2,'LAB_CBC'),
+(14,1,'VAC_4B'), (15,1,'DEWORM'), (16,1,'LAB_CBC'), (18,1,'IMG_US_AB');
+
+-- Ghép dịch vụ với giá hiện hành và mốc giờ (phút tính từ lúc tiếp đón)
+CREATE TEMPORARY TABLE dl AS
+SELECT d.n, d.k, s.id service_id, s.code, s.name, c.code category_code, c.name category_name,
+       CASE c.code WHEN 'EXAMINATION' THEN 'EXAM' WHEN 'LABORATORY' THEN 'LAB' WHEN 'IMAGING' THEN 'IMG' ELSE 'ROOM' END kind,
+       pr.price, pr.vat_rate,
+       UUID_TO_BIN(CONCAT('019a9442-d850-7000-8000-', LPAD(d.n * 10 + d.k, 12, '0'))) detail_id,
+       UUID_TO_BIN(CONCAT('019a9442-d860-7000-8000-', LPAD(d.n * 10 + d.k, 12, '0'))) invoice_id,
+       CONCAT('SINV-', @year, '-DEMO', LPAD(d.n * 10 + d.k, 3, '0')) invoice_code
+FROM ds d
+JOIN services s ON s.code = d.code
+JOIN service_categories c ON c.id = s.category_id
+JOIN v_current_service_prices pr ON pr.service_id = s.id;
+
+CREATE TEMPORARY TABLE cls_visits AS SELECT DISTINCT n FROM dl WHERE kind IN ('LAB', 'IMG');
+UPDATE dv JOIN cls_visits c ON c.n = dv.n SET dv.has_cls = 1;
+
+INSERT INTO pet_visits (id, visit_code, pet_id, doctor_id, doctor_name_snapshot, receptionist_id, is_emergency, reason_for_visit, status, checked_in_at, version)
+SELECT v.visit_id, CONCAT('VIS-', @year, '-DEMO', LPAD(v.n, 2, '0')), UUID_TO_BIN(CONCAT('019a9442-d820-7000-8000-', LPAD(v.pet_no, 12, '0'))),
+       u.user_id, u.full_name, UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'), v.emergency, v.reason, 'COMPLETED', v.t0, 5
+FROM dv v JOIN pet_clinic_auth_db.user_profiles u ON u.user_id = UUID_TO_BIN(CONCAT('019a9442-d810-7000-8000-', LPAD(v.doc_no, 12, '0')));
+
+INSERT INTO vital_signs (visit_id, weight_kg, temperature_c, heart_rate_bpm, respiratory_rate_bpm, body_condition_score, recorded_by, recorded_at)
+SELECT v.visit_id, v.weight, v.temp, 90 + v.n * 3, 20 + v.n % 9, 5, p.doctor_id, v.t0 + INTERVAL 10 MINUTE
+FROM dv v JOIN pet_visits p ON p.id = v.visit_id;
+
+INSERT INTO medical_records (visit_id, anamnesis, clinical_findings, preliminary_diagnosis, final_diagnosis, treatment_plan, doctor_advice, created_at, updated_at, version)
+SELECT visit_id, reason, CONCAT('Thân nhiệt ', temp, ' °C, cân nặng ', weight, ' kg'), diagnosis, diagnosis, plan, advice,
+       t0 + INTERVAL 10 MINUTE, t0 + INTERVAL 50 MINUTE, 2
+FROM dv;
+
+-- Lịch sử đợt khám (ca có XN / CĐHA đi qua chờ kết quả)
+INSERT INTO pet_visit_status_histories (visit_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT visit_id, NULL, 'WAITING', UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'), 'Tiếp nhận khách vãng lai', t0 FROM dv;
+INSERT INTO pet_visit_status_histories (visit_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT v.visit_id, 'WAITING', 'IN_PROGRESS', p.doctor_id, 'Bác sĩ bắt đầu khám lâm sàng Giai đoạn 1', v.t0 + INTERVAL 10 MINUTE
+FROM dv v JOIN pet_visits p ON p.id = v.visit_id;
+INSERT INTO pet_visit_status_histories (visit_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT v.visit_id, 'IN_PROGRESS', 'WAITING_RESULTS', p.doctor_id, 'Bác sĩ chỉ định cận lâm sàng, ca chuyển sang chờ kết quả', v.t0 + INTERVAL 18 MINUTE
+FROM dv v JOIN pet_visits p ON p.id = v.visit_id WHERE v.has_cls = 1;
+INSERT INTO pet_visit_status_histories (visit_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT visit_id, 'WAITING_RESULTS', 'RESULTS_READY', NULL, 'Đã có đủ kết quả cận lâm sàng', t0 + INTERVAL 40 MINUTE FROM dv WHERE has_cls = 1;
+INSERT INTO pet_visit_status_histories (visit_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT v.visit_id, 'RESULTS_READY', 'IN_PROGRESS', p.doctor_id, 'Bác sĩ bắt đầu khám Giai đoạn 2 (đọc kết quả cận lâm sàng)', v.t0 + INTERVAL 44 MINUTE
+FROM dv v JOIN pet_visits p ON p.id = v.visit_id WHERE v.has_cls = 1;
+INSERT INTO pet_visit_status_histories (visit_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT v.visit_id, 'IN_PROGRESS', 'WAITING_PAYMENT', p.doctor_id, 'Bác sĩ chốt chuyên môn, khóa hồ sơ bệnh án và chuyển sang thanh toán', v.t0 + INTERVAL 50 MINUTE
+FROM dv v JOIN pet_visits p ON p.id = v.visit_id;
+INSERT INTO pet_visit_status_histories (visit_id, from_status, to_status, changed_by_user_id, notes, created_at)
+SELECT visit_id, 'WAITING_PAYMENT', 'COMPLETED', UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'), 'Đã thu đủ hóa đơn dịch vụ, hoàn tất đợt khám',
+       t0 + INTERVAL 55 MINUTE FROM dv;
+
+INSERT INTO visit_service_details (id, visit_id, service_id, quantity, status, notes, created_at, version)
+SELECT l.detail_id, v.visit_id, l.service_id, 1, 'COMPLETED', IF(l.kind = 'EXAM', 'Phí khám lâm sàng (lập lúc tiếp đón)', NULL),
+       v.t0 + INTERVAL IF(l.kind = 'EXAM', 0, 18) MINUTE, IF(l.kind = 'ROOM', 1, 2)
+FROM dl l JOIN dv v ON v.n = l.n;
+
+-- Lịch sử chỉ định: ORDERED -> START_PROCESSING -> (lấy mẫu) -> COMPLETED; người làm: Bác sĩ, KTV xét nghiệm (06), KTV CĐHA (07)
+CREATE TEMPORARY TABLE dh AS
+SELECT l.detail_id, v.visit_id, v.t0, l.kind, v.has_cls,
+       CASE l.kind WHEN 'LAB' THEN UUID_TO_BIN('019a9442-d810-7000-8000-000000000006')
+                   WHEN 'IMG' THEN UUID_TO_BIN('019a9442-d810-7000-8000-000000000007') ELSE p.doctor_id END worker_id,
+       IF(l.kind = 'EXAM', UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'), p.doctor_id) orderer_id
+FROM dl l JOIN dv v ON v.n = l.n JOIN pet_visits p ON p.id = v.visit_id;
+
+INSERT INTO visit_service_detail_histories (visit_service_detail_id, from_status, to_status, action, changed_by_user_id, created_at)
+SELECT detail_id, NULL, 'PENDING', 'ORDERED', orderer_id, t0 + INTERVAL IF(kind = 'EXAM', 0, 18) MINUTE FROM dh;
+INSERT INTO visit_service_detail_histories (visit_service_detail_id, from_status, to_status, action, changed_by_user_id, created_at)
+SELECT detail_id, 'PENDING', 'IN_PROGRESS', 'START_PROCESSING', worker_id,
+       t0 + INTERVAL CASE kind WHEN 'EXAM' THEN 10 WHEN 'ROOM' THEN 20 ELSE 28 END MINUTE FROM dh;
+INSERT INTO visit_service_detail_histories (visit_service_detail_id, from_status, to_status, action, changed_by_user_id, created_at)
+SELECT detail_id, 'IN_PROGRESS', 'IN_PROGRESS', 'SAMPLE_COLLECTED', worker_id, t0 + INTERVAL 32 MINUTE FROM dh WHERE kind = 'LAB';
+INSERT INTO visit_service_detail_histories (visit_service_detail_id, from_status, to_status, action, changed_by_user_id, created_at)
+SELECT detail_id, 'IN_PROGRESS', 'COMPLETED', 'COMPLETED', worker_id,
+       t0 + INTERVAL CASE kind WHEN 'EXAM' THEN IF(has_cls = 1, 18, 50) WHEN 'ROOM' THEN 21 ELSE 40 END MINUTE FROM dh;
+
+-- Hóa đơn dịch vụ đã thu: phí khám thu lúc tiếp đón (cấp cứu thu sau), XN / CĐHA thu trước khi làm, dịch vụ tại phòng thu khi chốt ca
+INSERT INTO service_invoices (id, invoice_code, visit_service_detail_id, unit_price, vat_rate, discount_amount, payment_status, cashier_id, paid_at, created_at, version)
+SELECT l.invoice_id, l.invoice_code, l.detail_id, l.price, l.vat_rate, 0, 'PAID', UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'),
+       v.t0 + INTERVAL CASE WHEN l.kind = 'ROOM' OR v.emergency = 1 THEN 55 WHEN l.kind = 'EXAM' THEN 3 ELSE 22 END MINUTE,
+       v.t0 + INTERVAL IF(l.kind = 'EXAM', 0, 18) MINUTE, 1
+FROM dl l JOIN dv v ON v.n = l.n;
+
+-- Kết quả xét nghiệm (khoảng tham chiếu chụp theo loài)
+CREATE TEMPORARY TABLE dr (n INT NOT NULL, item VARCHAR(30) NOT NULL, val DECIMAL(8,2) NOT NULL) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+INSERT INTO dr VALUES
+(2,'WBC',21.30),(2,'RBC',7.20),(2,'HGB',11.50),(2,'PLT',420),     (7,'WBC',11.20),(7,'RBC',6.80),(7,'HGB',14.90),(7,'PLT',310),
+(10,'WBC',12.40),(10,'RBC',4.60),(10,'HGB',9.80),(10,'PLT',510),  (13,'WBC',18.60),(13,'RBC',6.10),(13,'HGB',13.40),(13,'PLT',180),
+(16,'WBC',9.70),(16,'RBC',7.00),(16,'HGB',15.20),(16,'PLT',350);
+INSERT INTO lab_test_results (visit_service_detail_id, lab_test_item_id, result_value, min_value_snapshot, max_value_snapshot, performed_by, created_at)
+SELECT l.detail_id, i.id, r.val, g.min_value, g.max_value, UUID_TO_BIN('019a9442-d810-7000-8000-000000000006'), v.t0 + INTERVAL 40 MINUTE
+FROM dr r
+JOIN dl l ON l.n = r.n AND l.kind = 'LAB'
+JOIN dv v ON v.n = r.n
+JOIN lab_test_items i ON i.code = r.item
+JOIN pets pet ON pet.id = UUID_TO_BIN(CONCAT('019a9442-d820-7000-8000-', LPAD(v.pet_no, 12, '0')))
+JOIN lab_test_reference_ranges g ON g.lab_test_item_id = i.id AND g.species_id = pet.species_id;
+
+-- Kết quả chẩn đoán hình ảnh (mẫu không kèm tệp ảnh)
+INSERT INTO imaging_results (id, visit_service_detail_id, description, conclusion, performed_by, performed_at)
+SELECT UUID_TO_BIN(CONCAT('019a9442-d890-7000-8000-', LPAD(l.n * 10 + l.k, 12, '0'))), l.detail_id,
+       IF(l.code = 'IMG_XRAY', 'Phim chụp rõ, cấu trúc xương đều, không thấy đường gãy', 'Gan, thận, lách, bàng quang kích thước bình thường'),
+       IF(l.code = 'IMG_XRAY', 'Chưa phát hiện tổn thương xương', 'Chưa phát hiện bất thường ổ bụng'),
+       UUID_TO_BIN('019a9442-d810-7000-8000-000000000007'), v.t0 + INTERVAL 40 MINUTE
+FROM dl l JOIN dv v ON v.n = l.n WHERE l.kind = 'IMG';
+
+-- Đơn thuốc và hóa đơn thuốc đã thu
+CREATE TEMPORARY TABLE dm (n INT NOT NULL, code VARCHAR(50) NOT NULL, qty INT NOT NULL, dosage VARCHAR(100) NOT NULL,
+    frequency VARCHAR(100) NOT NULL, days INT NOT NULL, PRIMARY KEY (n, code)) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+INSERT INTO dm VALUES
+(2,'MED_AMOX',10,'1 viên','Ngày 2 lần',5), (3,'MED_AMOX',14,'1 viên','Ngày 2 lần',7), (5,'MED_AMOX',10,'1 viên','Ngày 2 lần',5),
+(7,'MED_DRON_DOG',2,'2 viên','Uống 1 lần',1), (8,'MED_AMOX',6,'1 viên','Ngày 2 lần',3), (9,'MED_DRON_DOG',1,'1 viên','Uống 1 lần',1),
+(10,'MED_AMOX',10,'1 viên','Ngày 2 lần',5), (12,'MED_AMOX',8,'1 viên','Ngày 2 lần',4), (13,'MED_AMOX',14,'1 viên','Ngày 2 lần',7),
+(15,'MED_DRON_DOG',1,'1 viên','Uống 1 lần',1), (16,'MED_AMOX',10,'1 viên','Ngày 2 lần',5);
+
+CREATE TEMPORARY TABLE di AS
+SELECT m.n, m.qty, m.dosage, m.frequency, m.days, med.id medicine_id, med.code, med.name, med.base_unit, c.code category_code, c.name category_name,
+       pr.sale_price, pr.vat_rate,
+       UUID_TO_BIN(CONCAT('019a9442-d870-7000-8000-', LPAD(m.n, 12, '0'))) prescription_id,
+       UUID_TO_BIN(CONCAT('019a9442-d880-7000-8000-', LPAD(m.n, 12, '0'))) invoice_id,
+       CONCAT('MINV-', @year, '-DEMO', LPAD(m.n, 2, '0')) invoice_code
+FROM dm m
+JOIN pet_clinic_billing_pharmacy_db.medicines med ON med.code = m.code
+JOIN pet_clinic_billing_pharmacy_db.medicine_categories c ON c.id = med.category_id
+JOIN pet_clinic_billing_pharmacy_db.v_current_medicine_prices pr ON pr.medicine_id = med.id;
+
+INSERT INTO prescriptions (id, visit_id, doctor_notes, created_at)
+SELECT i.prescription_id, v.visit_id, v.advice, v.t0 + INTERVAL 48 MINUTE FROM di i JOIN dv v ON v.n = i.n;
+INSERT INTO prescription_items (prescription_id, medicine_id, medicine_name_snapshot, unit_snapshot, quantity, dosage, frequency, duration_days)
+SELECT prescription_id, medicine_id, name, base_unit, qty, dosage, frequency, days FROM di;
+
+INSERT INTO pet_clinic_billing_pharmacy_db.medicine_invoices (id, invoice_code, prescription_id, visit_id, customer_name_snapshot, customer_phone_snapshot,
+    pet_name_snapshot, doctor_name_snapshot, discount_amount, payment_status, cashier_id, paid_at, created_at, version)
+SELECT i.invoice_id, i.invoice_code, i.prescription_id, v.visit_id, pet.owner_name_snapshot, pet.owner_phone_snapshot, pet.name, p.doctor_name_snapshot,
+       0, 'PAID', UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'), v.t0 + INTERVAL 57 MINUTE, v.t0 + INTERVAL 50 MINUTE, 1
+FROM di i JOIN dv v ON v.n = i.n JOIN pet_visits p ON p.id = v.visit_id JOIN pets pet ON pet.id = p.pet_id;
+INSERT INTO pet_clinic_billing_pharmacy_db.medicine_invoice_items (medicine_invoice_id, medicine_id, prescribed_quantity, quantity, unit_price, vat_rate)
+SELECT invoice_id, medicine_id, qty, qty, sale_price, vat_rate FROM di;
+
+-- Sổ kho: nhập bù đúng số đã bán rồi xuất bán, nên medicine_stocks giữ nguyên và vẫn bằng tổng sổ kho
+INSERT INTO pet_clinic_billing_pharmacy_db.inventory_transactions (medicine_id, transaction_type, quantity, notes, created_by, created_at)
+SELECT medicine_id, 'IMPORT', SUM(qty), 'Nhập bổ sung (dữ liệu demo)', UUID_TO_BIN('019a9442-d810-7000-8000-000000000001'),
+       UTC_TIMESTAMP() - INTERVAL 16 DAY
+FROM di GROUP BY medicine_id;
+INSERT INTO pet_clinic_billing_pharmacy_db.inventory_transactions (medicine_id, transaction_type, quantity, medicine_invoice_id, created_by, created_at)
+SELECT i.medicine_id, 'EXPORT_SALE', -i.qty, i.invoice_id, UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'), v.t0 + INTERVAL 57 MINUTE
+FROM di i JOIN dv v ON v.n = i.n;
+
+-- ---------------- Mô hình đọc của reporting-service (thay cho các sự kiện) ----------------
+INSERT INTO pet_clinic_reporting_db.visit_facts (visit_id, visit_code, business_date, checked_in_at, completed_at, current_status, is_emergency,
+    pet_id, pet_name, species_code, owner_id, owner_name, doctor_id, doctor_name)
+SELECT p.id, p.visit_code, DATE(v.t0 + INTERVAL 7 HOUR), v.t0, v.t0 + INTERVAL 55 MINUTE, 'COMPLETED', p.is_emergency,
+       pet.id, pet.name, sp.code, pet.owner_id, pet.owner_name_snapshot, p.doctor_id, p.doctor_name_snapshot
+FROM dv v JOIN pet_visits p ON p.id = v.visit_id JOIN pets pet ON pet.id = p.pet_id JOIN species sp ON sp.id = pet.species_id;
+
+INSERT INTO pet_clinic_reporting_db.revenue_facts (revenue_type, entry_type, source_invoice_id, invoice_code, item_id, item_code, item_name,
+    category_code, category_name, visit_id, doctor_id, doctor_name, cashier_id, business_date, occurred_at, quantity,
+    amount_before_vat, vat_amount, discount_amount, net_amount)
+SELECT 'SERVICE', 'SALE', si.id, si.invoice_code, l.service_id, l.code, l.name, l.category_code, l.category_name, p.id, p.doctor_id, p.doctor_name_snapshot,
+       si.cashier_id, DATE(si.paid_at + INTERVAL 7 HOUR), si.paid_at, 1,
+       si.unit_price, ROUND(si.unit_price * si.vat_rate, 2), 0, si.unit_price + ROUND(si.unit_price * si.vat_rate, 2)
+FROM dl l JOIN service_invoices si ON si.id = l.invoice_id JOIN dv v ON v.n = l.n JOIN pet_visits p ON p.id = v.visit_id;
+
+INSERT INTO pet_clinic_reporting_db.revenue_facts (revenue_type, entry_type, source_invoice_id, invoice_code, item_id, item_code, item_name,
+    category_code, category_name, visit_id, doctor_id, doctor_name, cashier_id, business_date, occurred_at, quantity,
+    amount_before_vat, vat_amount, discount_amount, net_amount)
+SELECT 'MEDICINE', 'SALE', i.invoice_id, i.invoice_code, i.medicine_id, i.code, i.name, i.category_code, i.category_name, p.id, p.doctor_id,
+       p.doctor_name_snapshot, UUID_TO_BIN('019a9442-d810-7000-8000-000000000005'), DATE(v.t0 + INTERVAL 57 MINUTE + INTERVAL 7 HOUR),
+       v.t0 + INTERVAL 57 MINUTE, i.qty, i.sale_price * i.qty, ROUND(i.sale_price * i.qty * i.vat_rate, 2), 0,
+       i.sale_price * i.qty + ROUND(i.sale_price * i.qty * i.vat_rate, 2)
+FROM di i JOIN dv v ON v.n = i.n JOIN pet_visits p ON p.id = v.visit_id;
+
+INSERT INTO pet_clinic_reporting_db.daily_revenue_summaries (business_date, revenue_type, category_code, category_name, line_count,
+    amount_before_vat, vat_amount, discount_amount, net_amount)
+SELECT business_date, revenue_type, category_code, category_name, COUNT(*), SUM(amount_before_vat), SUM(vat_amount), SUM(discount_amount), SUM(net_amount)
+FROM pet_clinic_reporting_db.revenue_facts WHERE invoice_code LIKE '%-DEMO%'
+GROUP BY business_date, revenue_type, category_code, category_name
+ON DUPLICATE KEY UPDATE line_count = daily_revenue_summaries.line_count + VALUES(line_count),
+    amount_before_vat = daily_revenue_summaries.amount_before_vat + VALUES(amount_before_vat),
+    vat_amount = daily_revenue_summaries.vat_amount + VALUES(vat_amount),
+    discount_amount = daily_revenue_summaries.discount_amount + VALUES(discount_amount),
+    net_amount = daily_revenue_summaries.net_amount + VALUES(net_amount);
+
+INSERT INTO pet_clinic_reporting_db.doctor_daily_performances (business_date, doctor_id, doctor_name, completed_visits, cancelled_visits,
+    emergency_visits, service_net_revenue)
+SELECT f.business_date, f.doctor_id, f.doctor_name, COUNT(*), 0, SUM(f.is_emergency),
+       COALESCE(SUM((SELECT SUM(r.net_amount) FROM pet_clinic_reporting_db.revenue_facts r
+                     WHERE r.visit_id = f.visit_id AND r.revenue_type = 'SERVICE')), 0)
+FROM pet_clinic_reporting_db.visit_facts f
+WHERE f.visit_code LIKE '%-DEMO%'
+GROUP BY f.business_date, f.doctor_id, f.doctor_name
+ON DUPLICATE KEY UPDATE completed_visits = doctor_daily_performances.completed_visits + VALUES(completed_visits),
+    emergency_visits = doctor_daily_performances.emergency_visits + VALUES(emergency_visits),
+    service_net_revenue = doctor_daily_performances.service_net_revenue + VALUES(service_net_revenue);
+
+DROP TEMPORARY TABLE dv, ds, dl, cls_visits, dh, dr, dm, di;
