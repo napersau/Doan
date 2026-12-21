@@ -1,0 +1,28 @@
+# Đưa web ra Internet bằng Cloudflare Tunnel (không cần mở cổng router, không cần cài cloudflared trên máy):
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml logs cloudflared   # xem địa chỉ https://....trycloudflare.com
+# Tắt đường ra Internet (web vẫn chạy ở máy):
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml stop cloudflared
+#
+# Đây là "quick tunnel": không cần tài khoản, nhưng địa chỉ đổi mỗi lần container cloudflared được tạo lại hoặc khởi động lại.
+# Muốn địa chỉ cố định: cần tên miền trên Cloudflare, tạo tunnel trên dashboard (public hostname trỏ tới http://frontend:80),
+# rồi thay command bằng "tunnel --no-autoupdate run" và thêm environment TUNNEL_TOKEN.
+#
+# CẢNH BÁO: tài khoản demo dùng mật khẩu chung (kể cả admin). Ai có địa chỉ đều đăng nhập được nếu chưa đổi mật khẩu.
+
+services:
+  frontend:
+    build:
+      args:
+        # Trình duyệt gọi API trên chính địa chỉ tunnel; nginx của frontend chuyển tiếp sang Gateway (fe/nginx.conf).
+        REACT_APP_API_URL: same-origin
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    mem_limit: 128m
+    command: tunnel --no-autoupdate --url http://frontend:80
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks: [vetclinic-net]
