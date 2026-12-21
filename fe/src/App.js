@@ -30,6 +30,7 @@ import VetMedicinesPage from './pages/Veterinarian/MedicinesPage';
 import VetVisitsPage from './pages/Veterinarian/VisitsPage';
 import ParaclinicQueuePage from './pages/Paraclinic/QueuePage';
 import ParaclinicEntryPage from './pages/Paraclinic/EntryPage';
+import ParaclinicHistoryPage from './pages/Paraclinic/HistoryPage';
 import AdminDashboardPage from './pages/Admin/DashboardPage';
 import AdminUsersPage from './pages/Admin/UsersPage';
 import AdminVisitsPage from './pages/Admin/VisitsPage';
@@ -85,9 +86,11 @@ export default function App() {
 
             <Route path="/lab" element={<Navigate to="/lab/queue" replace />} />
             <Route path="/lab/queue" element={lab(<ParaclinicQueuePage kind="lab" />)} />
+            <Route path="/lab/history" element={lab(<ParaclinicHistoryPage kind="lab" />)} />
             <Route path="/lab/entry/:detailId" element={lab(<ParaclinicEntryPage kind="lab" />)} />
             <Route path="/imaging" element={<Navigate to="/imaging/queue" replace />} />
             <Route path="/imaging/queue" element={imaging(<ParaclinicQueuePage kind="imaging" />)} />
+            <Route path="/imaging/history" element={imaging(<ParaclinicHistoryPage kind="imaging" />)} />
             <Route path="/imaging/entry/:detailId" element={imaging(<ParaclinicEntryPage kind="imaging" />)} />
 
             <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />

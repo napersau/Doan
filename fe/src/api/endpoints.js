@@ -141,6 +141,8 @@ export const queueTicketsApi = {
 export const paraclinicApi = {
   labQueue: () => api.get(`${CLIN}/lab-queue`),
   imagingQueue: () => api.get(`${CLIN}/imaging-queue`),
+  // Dịch vụ do chính kỹ thuật viên đang đăng nhập hoàn tất: { queueType, fromDate, toDate, keyword, page, size }
+  completed: (query) => api.get(`${CLIN}/service-details/completed`, query),
   sampleCollected: (detailId) => api.post(`${CLIN}/service-details/${detailId}/sample-collected`),
   perform: (detailId) => api.post(`${CLIN}/service-details/${detailId}/perform`),
   // reasonType: CUSTOMER (khách tự hủy, không hoàn tiền) | CLINIC (phòng khám không làm được, hoàn tiền nếu đã thu)

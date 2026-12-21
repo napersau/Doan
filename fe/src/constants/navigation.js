@@ -26,8 +26,14 @@ const VET_LINKS = [
   { to: '/vet/medicines', label: 'Tra cứu thuốc', icon: 'medicine' },
 ];
 
-const LAB_LINKS = [{ to: '/lab/queue', label: 'Hàng đợi xét nghiệm', icon: 'activity' }];
-const IMAGING_LINKS = [{ to: '/imaging/queue', label: 'Hàng đợi CĐHA', icon: 'document' }];
+const LAB_LINKS = [
+  { to: '/lab/queue', label: 'Hàng đợi xét nghiệm', icon: 'activity' },
+  { to: '/lab/history', label: 'Ca đã thực hiện', icon: 'chart' },
+];
+const IMAGING_LINKS = [
+  { to: '/imaging/queue', label: 'Hàng đợi CĐHA', icon: 'document' },
+  { to: '/imaging/history', label: 'Ca đã thực hiện', icon: 'chart' },
+];
 
 const ADMIN_LINKS = [
   { to: '/admin/dashboard', label: 'Tổng quan', icon: 'grid' },

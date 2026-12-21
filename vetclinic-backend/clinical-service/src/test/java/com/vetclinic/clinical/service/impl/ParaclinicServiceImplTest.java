@@ -863,4 +863,29 @@ class ParaclinicServiceImplTest {
         verify(detailHistoryRepository, Mockito.atLeastOnce()).save(captor.capture());
         return captor.getValue();
     }
+
+    // ================================================================== ca đã thực hiện
+
+    @Test
+    void completedByMe_filtersByTheCurrentUser_usingClinicDayBoundaries_andEscapesTheKeyword() {
+        loginAs(LAB_TECH, RoleCode.LAB_TECHNICIAN);
+        when(detailHistoryRepository.findCompletedBy(any(), any(), any(), any(), any(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty(org.springframework.data.domain.PageRequest.of(0, 100)));
+
+        service.getCompletedByMe(QueueType.LABORATORY, null, null, " Lu_50% ", -1, 500);
+
+        // không gửi ngày = hôm nay theo giờ phòng khám (30/10/2026 00:00 +07 .. 31/10 00:00 +07); trang và cỡ trang bị kẹp
+        verify(detailHistoryRepository).findCompletedBy(LAB_TECH, "LABORATORY", Instant.parse("2026-10-29T17:00:00Z"),
+                Instant.parse("2026-10-30T17:00:00Z"), "%lu!_50!%%", org.springframework.data.domain.PageRequest.of(0, 100));
+    }
+
+    @Test
+    void completedByMe_rejectsAReversedRange_andTheDoctorQueue() {
+        loginAs(LAB_TECH, RoleCode.LAB_TECHNICIAN);
+
+        Assertions.assertThrows(com.vetclinic.common.exception.AppException.class,
+                () -> service.getCompletedByMe(QueueType.LABORATORY, TODAY, TODAY.minusDays(1), null, 0, 20));
+        Assertions.assertThrows(com.vetclinic.common.exception.AppException.class,
+                () -> service.getCompletedByMe(QueueType.DOCTOR, null, null, null, 0, 20));
+    }
 }

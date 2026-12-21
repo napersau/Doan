@@ -19,7 +19,7 @@ function firstDayOfMonth() {
   return `${todayIso().slice(0, 8)}01`;
 }
 
-const RANGES = [
+export const RANGES = [
   { key: 'today', label: 'Hôm nay', from: () => todayIso(), to: () => todayIso() },
   { key: '7d', label: '7 ngày', from: () => todayIso(-6), to: () => todayIso() },
   { key: '30d', label: '30 ngày', from: () => todayIso(-29), to: () => todayIso() },

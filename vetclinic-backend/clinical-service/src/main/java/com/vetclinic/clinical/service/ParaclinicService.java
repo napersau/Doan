@@ -7,9 +7,12 @@ import com.vetclinic.clinical.constant.QueueType;
 import com.vetclinic.clinical.dto.request.LabResultRequest;
 import com.vetclinic.clinical.dto.response.QueueItemResponse;
 import com.vetclinic.clinical.dto.response.ServiceDetailResponse;
+import com.vetclinic.clinical.dto.response.CompletedServiceResponse;
+import com.vetclinic.common.dto.PageResponse;
 import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /** Hai hàng đợi cận lâm sàng độc lập: phòng Xét nghiệm (LABORATORY) và phòng Chẩn đoán hình ảnh (IMAGING). */
@@ -21,6 +24,13 @@ public interface ParaclinicService {
      * trên phiếu ({@link QueueTicketService}).
      */
     List<QueueItemResponse> getQueue(QueueType queueType);
+
+    /**
+     * Dịch vụ của một phòng mà CHÍNH người đang đăng nhập đã hoàn tất, theo ngày hoàn tất (giờ phòng khám), mới nhất trước.
+     * {@code toDate} null = hôm nay; {@code fromDate} null = bằng {@code toDate}.
+     */
+    PageResponse<CompletedServiceResponse> getCompletedByMe(QueueType queueType, LocalDate fromDate, LocalDate toDate,
+                                                            String keyword, int page, int size);
 
     /** Phòng Lab: ghi nhận đã lấy mẫu (action SAMPLE_COLLECTED, trạng thái vẫn IN_PROGRESS) để bên CĐHA thấy huy hiệu liên phòng. */
     ServiceDetailResponse markSampleCollected(UUID detailId);

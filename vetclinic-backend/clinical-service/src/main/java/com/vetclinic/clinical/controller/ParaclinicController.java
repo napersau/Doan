@@ -10,6 +10,10 @@ import com.vetclinic.clinical.dto.request.OptionalReasonRequest;
 import com.vetclinic.clinical.dto.request.ReasonRequest;
 import com.vetclinic.clinical.dto.response.QueueItemResponse;
 import com.vetclinic.clinical.dto.response.ServiceDetailResponse;
+import com.vetclinic.clinical.dto.response.CompletedServiceResponse;
+import com.vetclinic.common.dto.PageResponse;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import com.vetclinic.clinical.service.ParaclinicService;
 import com.vetclinic.clinical.service.FileUrlSigner;
 import com.vetclinic.common.dto.ApiResponse;
@@ -41,6 +45,20 @@ public class ParaclinicController {
     @PreAuthorize("hasAnyRole('IMAGING_TECHNICIAN','VETERINARIAN','ADMIN')")
     public ResponseEntity<ApiResponse<List<QueueItemResponse>>> getImagingQueue() {
         return ResponseEntity.ok(ApiResponse.success(paraclinicService.getQueue(QueueType.IMAGING)));
+    }
+
+    /** "Ca đã thực hiện" của kỹ thuật viên: chỉ các dịch vụ do chính người đăng nhập hoàn tất, lọc theo ngày hoàn tất. */
+    @GetMapping("/service-details/completed")
+    @PreAuthorize("hasAnyRole('LAB_TECHNICIAN','IMAGING_TECHNICIAN')")
+    public ResponseEntity<ApiResponse<PageResponse<CompletedServiceResponse>>> getCompletedByMe(
+            @RequestParam QueueType queueType,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+                paraclinicService.getCompletedByMe(queueType, fromDate, toDate, keyword, page, size)));
     }
 
     /** Phòng Lab: đã lấy mẫu xong (huy hiệu liên phòng cho CĐHA). */

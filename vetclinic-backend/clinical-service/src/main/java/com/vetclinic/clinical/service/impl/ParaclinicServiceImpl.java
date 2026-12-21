@@ -18,6 +18,14 @@ import com.vetclinic.clinical.dto.request.LabResultItemRequest;
 import com.vetclinic.clinical.dto.request.LabResultRequest;
 import com.vetclinic.clinical.dto.response.QueueItemResponse;
 import com.vetclinic.clinical.dto.response.ServiceDetailResponse;
+import com.vetclinic.clinical.dto.response.CompletedServiceResponse;
+import com.vetclinic.common.dto.PageResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Locale;
+import java.util.function.Function;
 import com.vetclinic.clinical.entity.ImagingAttachment;
 import com.vetclinic.clinical.entity.ImagingResult;
 import com.vetclinic.clinical.entity.LabTestItem;
@@ -73,6 +81,7 @@ import java.util.stream.Collectors;
 public class ParaclinicServiceImpl implements ParaclinicService {
 
     private static final int MAX_FILES = 10;
+    private static final int MAX_PAGE_SIZE = 100;
 
     private static final String REASON_CLINIC = "CLINIC";
     private static final String REASON_CUSTOMER = "CUSTOMER";
@@ -168,6 +177,34 @@ public class ParaclinicServiceImpl implements ParaclinicService {
     }
 
     private record Row(VisitServiceDetail detail, TicketView ticket) {
+    }
+
+    // ================================================================== ca đã thực hiện
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<CompletedServiceResponse> getCompletedByMe(QueueType queueType, LocalDate fromDate, LocalDate toDate,
+                                                                   String keyword, int page, int size) {
+        requireParaclinical(queueType);
+        LocalDate to = toDate != null ? toDate : LocalDate.now(clock);
+        LocalDate from = fromDate != null ? fromDate : to;
+        if (from.isAfter(to)) {
+            throw new AppException(ErrorCode.INVALID_INPUT_DATA, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
+        }
+        ZoneId zone = clock.getZone();
+        Page<CompletedServiceResponse> result = detailHistoryRepository.findCompletedBy(SecurityUtils.getCurrentUserId(),
+                queueType.name(), from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant(),
+                toLikePattern(keyword), PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE)));
+        return PageResponse.of(result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
+                result.getTotalPages(), result.isLast(), Function.identity());
+    }
+
+    /** Mẫu LIKE chữ thường, thoát các ký tự đại diện bằng '!'; không có từ khóa thì "%". */
+    static String toLikePattern(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return "%";
+        }
+        return "%" + keyword.trim().toLowerCase(Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 
     private static void requireParaclinical(QueueType queueType) {
