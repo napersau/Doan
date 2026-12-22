@@ -1,0 +1,35 @@
+# Đưa web ra Internet qua tên miền cố định https://khoind.click bằng Cloudflare Tunnel.
+#
+# Chuẩn bị:
+#   1. Thêm vào .env:  CLOUDFLARE_TUNNEL_TOKEN=<token lấy trên dashboard Cloudflare>
+#   2. Trên dashboard, public hostname khoind.click trỏ tới:  http://frontend:80
+#
+# Chạy:
+#   docker compose -f docker-compose.yml -f docker-compose.domain.yml up -d --build
+# Xem log:
+#   docker compose -f docker-compose.yml -f docker-compose.domain.yml logs --tail 20 cloudflared
+# Tắt đường ra Internet (web vẫn chạy ở máy):
+#   docker compose -f docker-compose.yml -f docker-compose.domain.yml stop cloudflared
+#
+# File này thay cho docker-compose.tunnel.yml (link tạm trycloudflare.com). Không dùng hai file cùng lúc.
+#
+# CẢNH BÁO: đổi mật khẩu các tài khoản demo (nhất là admin) trước khi công khai địa chỉ.
+
+services:
+  frontend:
+    build:
+      args:
+        # Trình duyệt gọi API trên chính tên miền; nginx của frontend chuyển tiếp sang Gateway (fe/nginx.conf).
+        REACT_APP_API_URL: same-origin
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    mem_limit: 128m
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Chua co CLOUDFLARE_TUNNEL_TOKEN trong file .env}
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks: [vetclinic-net]
