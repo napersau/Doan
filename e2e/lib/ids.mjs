@@ -10,7 +10,7 @@ export const SEED = {
   pets: { lu: 'PET-2026-0001', milo: 'PET-2026-0002' },
   species: ['DOG', 'CAT'],
   services: ['EXAM_GEN', 'VAC_7B', 'VAC_4B', 'DEWORM', 'LAB_CBC', 'IMG_US_AB', 'IMG_XRAY'],
-  medicines: ['MED_AMOX', 'MED_VANG_7B', 'MED_PURE_4B', 'MED_DRON_DOG'],
+  medicines: ['MED_AMOX', 'MED_MELOXICAM', 'MED_CERENIA', 'MED_DRON_DOG'],
 };
 
 let adminToken;

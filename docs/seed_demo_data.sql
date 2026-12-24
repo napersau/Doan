@@ -425,3 +425,98 @@ ON DUPLICATE KEY UPDATE completed_visits = doctor_daily_performances.completed_v
     service_net_revenue = doctor_daily_performances.service_net_revenue + VALUES(service_net_revenue);
 
 DROP TEMPORARY TABLE dv, ds, dl, cls_visits, dh, dr, dm, di;
+
+-- ==============================================================================
+-- DANH MỤC BỔ SUNG CHO DEMO: thêm 1 gói xét nghiệm (sinh hóa máu, 5 chỉ số) và 6 thuốc kèm giá, tồn kho đầu kỳ.
+-- Khoảng tham chiếu là giá trị minh họa cho demo, không dùng để chẩn đoán thật.
+-- ==============================================================================
+SET NAMES utf8mb4;
+SET @u_admin = UUID_TO_BIN('019a9442-d800-7729-87cc-fbb1ceda8817');
+SET @s_bio = UUID_TO_BIN('019a9442-d8a0-7000-8000-000000000001');
+SET @m_doxy = UUID_TO_BIN('019a9442-d8b0-7000-8000-000000000001');
+SET @m_marbo = UUID_TO_BIN('019a9442-d8b0-7000-8000-000000000002');
+SET @m_nexg = UUID_TO_BIN('019a9442-d8b0-7000-8000-000000000003');
+SET @m_revo = UUID_TO_BIN('019a9442-d8b0-7000-8000-000000000004');
+SET @m_nutri = UUID_TO_BIN('019a9442-d8b0-7000-8000-000000000005');
+SET @m_forti = UUID_TO_BIN('019a9442-d8b0-7000-8000-000000000006');
+
+USE pet_clinic_clinical_db;
+START TRANSACTION;
+
+INSERT INTO services (id, category_id, code, name, unit, estimated_minutes, description, preparation_notes)
+SELECT @s_bio, c.id, 'LAB_BIO', 'Xét nghiệm sinh hóa máu (chức năng gan, thận)', 'Lần', 45,
+       'Đánh giá men gan, chức năng thận và đường huyết', 'Nhịn ăn 8 giờ trước khi lấy máu'
+FROM service_categories c WHERE c.code = 'LABORATORY';
+
+INSERT INTO service_prices (service_id, price, vat_rate, effective_from, change_reason, created_by) VALUES
+(@s_bio, 300000.00, 0.00, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin);
+
+INSERT INTO lab_test_items (code, name, unit, description) VALUES
+('ALT', 'Men gan ALT', 'U/L', 'Alanine aminotransferase'),
+('AST', 'Men gan AST', 'U/L', 'Aspartate aminotransferase'),
+('BUN', 'Urê máu (BUN)', 'mg/dL', 'Nitơ urê trong máu'),
+('CREA', 'Creatinine', 'mg/dL', 'Chức năng lọc của thận'),
+('GLU', 'Đường huyết (Glucose)', 'mg/dL', 'Nồng độ glucose trong máu');
+
+INSERT INTO service_lab_test_items (service_id, lab_test_item_id)
+SELECT @s_bio, id FROM lab_test_items WHERE code IN ('ALT', 'AST', 'BUN', 'CREA', 'GLU');
+
+INSERT INTO lab_test_reference_ranges (lab_test_item_id, species_id, min_value, max_value)
+SELECT i.id, s.id, v.min_v, v.max_v
+FROM (
+    SELECT 'ALT' AS item, 'DOG' AS sp, 10.00 AS min_v, 125.00 AS max_v
+    UNION ALL SELECT 'AST', 'DOG', 0.00, 50.00
+    UNION ALL SELECT 'BUN', 'DOG', 7.00, 27.00
+    UNION ALL SELECT 'CREA', 'DOG', 0.50, 1.80
+    UNION ALL SELECT 'GLU', 'DOG', 74.00, 143.00
+    UNION ALL SELECT 'ALT', 'CAT', 12.00, 130.00
+    UNION ALL SELECT 'AST', 'CAT', 0.00, 48.00
+    UNION ALL SELECT 'BUN', 'CAT', 16.00, 36.00
+    UNION ALL SELECT 'CREA', 'CAT', 0.80, 2.40
+    UNION ALL SELECT 'GLU', 'CAT', 74.00, 159.00
+) v
+JOIN lab_test_items i ON i.code = v.item
+JOIN species s ON s.code = v.sp;
+COMMIT;
+
+USE pet_clinic_billing_pharmacy_db;
+START TRANSACTION;
+
+INSERT INTO medicines (id, category_id, code, name, dosage_form, strength, base_unit, packaging_spec, manufacturer, country_of_origin, storage_conditions, requires_prescription, min_stock_alert)
+SELECT v.id, c.id, v.code, v.name, v.form, v.strength, v.unit, v.pack, v.maker, v.origin, v.storage, v.rx, v.min_alert
+FROM (
+    SELECT @m_doxy AS id, 'ANTIBIOTIC' AS cat, 'MED_DOXY' AS code, 'Doxycycline 100mg' AS name, 'Viên nén' AS form, '100mg' AS strength, 'Viên' AS unit, 'Hộp 10 vỉ x 10 viên' AS pack, 'Vemedim' AS maker, 'Việt Nam' AS origin, 'Nơi khô ráo, dưới 30 độ C' AS storage, TRUE AS rx, 30 AS min_alert
+    UNION ALL SELECT @m_marbo, 'ANTIBIOTIC', 'MED_MARBO', 'Marbocyl P 20mg', 'Viên nén', '20mg', 'Viên', 'Hộp 10 vỉ x 10 viên', 'Vetoquinol', 'Pháp', 'Nơi khô ráo, tránh ánh sáng', TRUE, 20
+    UNION ALL SELECT @m_nexg, 'ANTIPARASITIC', 'MED_NEXGARD', 'NexGard trị ve rận cho chó 10 - 25kg', 'Viên nhai', '68mg', 'Viên', 'Hộp 3 viên', 'Boehringer Ingelheim', 'Pháp', 'Nơi khô ráo, dưới 30 độ C', FALSE, 10
+    UNION ALL SELECT @m_revo, 'ANTIPARASITIC', 'MED_REVOLUTION', 'Revolution nhỏ gáy trị ký sinh trùng cho mèo', 'Ống nhỏ gáy', '45mg', 'Ống', 'Hộp 3 ống', 'Zoetis', 'Hoa Kỳ', 'Dưới 30 độ C, tránh ánh sáng', FALSE, 10
+    UNION ALL SELECT @m_nutri, 'SUPPLEMENT', 'MED_NUTRIPLUS', 'Gel dinh dưỡng Nutri-Plus 120g', 'Gel uống', NULL, 'Tuýp', 'Tuýp 120g', 'Virbac', 'Pháp', 'Nơi khô ráo, dưới 30 độ C', FALSE, 5
+    UNION ALL SELECT @m_forti, 'SUPPLEMENT', 'MED_FORTIFLORA', 'Men tiêu hóa FortiFlora', 'Bột pha', '1g', 'Gói', 'Hộp 30 gói', 'Purina', 'Hoa Kỳ', 'Nơi khô ráo, dưới 25 độ C', FALSE, 30
+) v JOIN medicine_categories c ON c.code = v.cat;
+
+INSERT INTO medicine_ingredients (medicine_id, ingredient_name, strength_value, strength_unit) VALUES
+(@m_doxy, 'Doxycycline', 100.000, 'mg'),
+(@m_marbo, 'Marbofloxacin', 20.000, 'mg'),
+(@m_nexg, 'Afoxolaner', 68.000, 'mg'),
+(@m_revo, 'Selamectin', 45.000, 'mg'),
+(@m_nutri, 'Vitamin và khoáng chất tổng hợp', NULL, NULL),
+(@m_forti, 'Enterococcus faecium SF68', NULL, NULL);
+
+INSERT INTO medicine_prices (medicine_id, sale_price, vat_rate, effective_from, change_reason, created_by) VALUES
+(@m_doxy, 8000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
+(@m_marbo, 18000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
+(@m_nexg, 165000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
+(@m_revo, 180000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
+(@m_nutri, 150000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
+(@m_forti, 22000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin);
+
+INSERT INTO medicine_stocks (medicine_id, quantity_on_hand) VALUES
+(@m_doxy, 300), (@m_marbo, 150), (@m_nexg, 60), (@m_revo, 45), (@m_nutri, 30), (@m_forti, 200);
+
+INSERT INTO inventory_transactions (medicine_id, transaction_type, quantity, notes, created_by) VALUES
+(@m_doxy, 'IMPORT', 300, 'Tồn kho đầu kỳ', @u_admin),
+(@m_marbo, 'IMPORT', 150, 'Tồn kho đầu kỳ', @u_admin),
+(@m_nexg, 'IMPORT', 60, 'Tồn kho đầu kỳ', @u_admin),
+(@m_revo, 'IMPORT', 45, 'Tồn kho đầu kỳ', @u_admin),
+(@m_nutri, 'IMPORT', 30, 'Tồn kho đầu kỳ', @u_admin),
+(@m_forti, 'IMPORT', 200, 'Tồn kho đầu kỳ', @u_admin);
+COMMIT;

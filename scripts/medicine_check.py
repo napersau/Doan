@@ -70,10 +70,10 @@ check("thuốc seed có id UUID, nhóm, quy cách, đơn vị nhỏ nhất", st 
       and amox["packagingSpec"].startswith("Hộp 10 vỉ") and amox["baseUnit"] == "Viên", amox)
 check("Clavamox: 2 thành phần (Amoxicillin 200mg + Clavulanic acid 50mg)", amox and {(i["ingredientName"], float(i["strengthValue"])) for i in amox["ingredients"]} == {("Amoxicillin", 200.0), ("Clavulanic acid", 50.0)}, amox and amox["ingredients"])
 check("giá hiện hành 15.000 (VAT 5%) lấy từ medicine_prices, tồn 200 từ medicine_stocks", amox and float(amox["salePrice"]) == 15000 and float(amox["vatRate"]) == 0.05 and amox["stockQuantity"] >= 0, amox)
-check("VIEW v_current_medicine_prices có đủ 4 thuốc seed", int(sql(f"SELECT COUNT(*) FROM {DB}.v_current_medicine_prices WHERE code IN ('MED_AMOX','MED_VANG_7B','MED_PURE_4B','MED_DRON_DOG')") or 0) == 4)
+check("VIEW v_current_medicine_prices có đủ 4 thuốc seed", int(sql(f"SELECT COUNT(*) FROM {DB}.v_current_medicine_prices WHERE code IN ('MED_AMOX','MED_MELOXICAM','MED_CERENIA','MED_DRON_DOG')") or 0) == 4)
 check("thuốc seed chỉ tìm theo hoạt chất (keyword Praziquantel -> Drontal)",
       [m["code"] for m in call("GET", "/api/v1/pharmacy/medicines?keyword=praziquantel", ADMIN)[1]["data"]["items"]] == ["MED_DRON_DOG"])
-check("lọc theo nhóm VACCINE trả đúng 2 vắc-xin", sorted(m["code"] for m in call("GET", "/api/v1/pharmacy/medicines?categoryCode=VACCINE", ADMIN)[1]["data"]["items"]) == ["MED_PURE_4B", "MED_VANG_7B"])
+check("lọc theo nhóm ANTI_INFLAMMATORY trả đúng 2 thuốc seed", sorted(m["code"] for m in call("GET", "/api/v1/pharmacy/medicines?categoryCode=ANTI_INFLAMMATORY", ADMIN)[1]["data"]["items"]) == ["MED_CERENIA", "MED_MELOXICAM"])
 
 # ------------------------------------------------------------------ phân quyền
 body = {"categoryCode": "ANTIBIOTIC", "code": f"MED_T{SUFFIX}", "name": f"Thuốc thử {SUFFIX}", "dosageForm": "Viên nén", "strength": "500mg", "baseUnit": "Viên",

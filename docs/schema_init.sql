@@ -71,8 +71,8 @@ SET @s_cbc        = UUID_TO_BIN('019a9442-d805-75c3-86cd-1efc7485f972');
 SET @s_us         = UUID_TO_BIN('019a9442-d806-7fe9-aab6-60023c504ab3');
 SET @s_xray       = UUID_TO_BIN('019a9442-d807-7b9e-8308-4bc685f447d1');
 SET @m_amox       = UUID_TO_BIN('019a9442-d808-7dbc-a250-489154c55826');
-SET @m_vang       = UUID_TO_BIN('019a9442-d809-7ea7-8e4b-17b6ee239ddb');
-SET @m_pure       = UUID_TO_BIN('019a9442-d80a-7134-8c54-49a51bfb8607');
+SET @m_melox      = UUID_TO_BIN('019a9442-d809-7ea7-8e4b-17b6ee239ddb');
+SET @m_cere       = UUID_TO_BIN('019a9442-d80a-7134-8c54-49a51bfb8607');
 SET @m_dron       = UUID_TO_BIN('019a9442-d80b-7e34-a82b-c3f03b8b1ef2');
 
 
@@ -1028,7 +1028,7 @@ WHERE mp.effective_from <= NOW() AND (mp.effective_to IS NULL OR mp.effective_to
 -- Seed billing-pharmacy-service (dữ liệu mẫu minh họa)
 INSERT INTO medicine_categories (code, name) VALUES
 ('ANTIBIOTIC', 'Kháng sinh'),
-('VACCINE', 'Vắc-xin'),
+('ANTI_INFLAMMATORY', 'Kháng viêm, giảm đau, chống nôn'),
 ('ANTIPARASITIC', 'Thuốc trị ký sinh trùng'),
 ('SUPPLEMENT', 'Thực phẩm bổ sung, vitamin');
 
@@ -1036,35 +1036,34 @@ INSERT INTO medicines (id, category_id, code, name, dosage_form, strength, base_
 SELECT v.id, c.id, v.code, v.name, v.form, v.strength, v.unit, v.pack, v.maker, v.origin, v.storage, v.rx, v.min_alert
 FROM (
     SELECT @m_amox AS id, 'ANTIBIOTIC' AS cat, 'MED_AMOX' AS code, 'Clavamox 250mg' AS name, 'Viên nén' AS form, '250mg' AS strength, 'Viên' AS unit, 'Hộp 10 vỉ x 10 viên' AS pack, 'Zoetis' AS maker, 'Hoa Kỳ' AS origin, 'Nơi khô ráo, dưới 25 độ C' AS storage, TRUE AS rx, 20 AS min_alert
-    UNION ALL SELECT @m_vang, 'VACCINE', 'MED_VANG_7B', 'Vaccine Vanguard Plus 5/L (7 bệnh)', 'Lọ tiêm đông khô', '1 liều', 'Lọ', 'Hộp 25 liều (lọ vaccine + lọ dung môi)', 'Zoetis', 'Hoa Kỳ', 'Bảo quản lạnh 2 - 8 độ C', TRUE, 10
-    UNION ALL SELECT @m_pure, 'VACCINE', 'MED_PURE_4B', 'Vaccine Purevax RCP (Mèo)', 'Lọ tiêm đông khô', '1 liều', 'Lọ', 'Hộp 10 liều', 'Boehringer Ingelheim', 'Pháp', 'Bảo quản lạnh 2 - 8 độ C', TRUE, 10
+    UNION ALL SELECT @m_melox, 'ANTI_INFLAMMATORY', 'MED_MELOXICAM', 'Metacam 1.5mg/ml (Meloxicam)', 'Hỗn dịch uống', '1.5mg/ml', 'Chai', 'Chai 10ml', 'Boehringer Ingelheim', 'Đức', 'Dưới 30 độ C', TRUE, 10
+    UNION ALL SELECT @m_cere, 'ANTI_INFLAMMATORY', 'MED_CERENIA', 'Cerenia 16mg chống nôn', 'Viên nén', '16mg', 'Viên', 'Hộp 4 viên', 'Zoetis', 'Hoa Kỳ', 'Nơi khô ráo, dưới 30 độ C', TRUE, 10
     UNION ALL SELECT @m_dron, 'ANTIPARASITIC', 'MED_DRON_DOG', 'Drontal Plus tẩy giun cho chó', 'Viên nén', NULL, 'Viên', 'Hộp 2 vỉ x 2 viên', 'Elanco', 'Đức', 'Nơi khô ráo, dưới 25 độ C', FALSE, 15
 ) v JOIN medicine_categories c ON c.code = v.cat;
 
 INSERT INTO medicine_ingredients (medicine_id, ingredient_name, strength_value, strength_unit) VALUES
 (@m_amox, 'Amoxicillin', 200.000, 'mg'),
 (@m_amox, 'Clavulanic acid', 50.000, 'mg'),
-(@m_vang, 'Virus Care, Adeno type 2, Parainfluenza, Parvo (nhược độc)', NULL, NULL),
-(@m_vang, 'Leptospira canicola, icterohaemorrhagiae (vô hoạt)', NULL, NULL),
-(@m_pure, 'Virus Rhinotracheitis, Calici, Panleukopenia (nhược độc)', NULL, NULL),
+(@m_melox, 'Meloxicam', 1.500, 'mg'),
+(@m_cere, 'Maropitant', 16.000, 'mg'),
 (@m_dron, 'Febantel', 150.000, 'mg'),
 (@m_dron, 'Pyrantel embonate', 144.000, 'mg'),
 (@m_dron, 'Praziquantel', 50.000, 'mg');
 
 INSERT INTO medicine_prices (medicine_id, sale_price, vat_rate, effective_from, change_reason, created_by) VALUES
 (@m_amox, 15000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
-(@m_vang, 180000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
-(@m_pure, 190000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
+(@m_melox, 120000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
+(@m_cere, 45000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin),
 (@m_dron, 45000.00, 0.05, '2026-01-01 00:00:00', 'Bảng giá khởi tạo', @u_admin);
 
 INSERT INTO medicine_stocks (medicine_id, quantity_on_hand) VALUES
-(@m_amox, 200), (@m_vang, 50), (@m_pure, 40), (@m_dron, 100);
+(@m_amox, 200), (@m_melox, 50), (@m_cere, 40), (@m_dron, 100);
 
 -- Nhập kho ban đầu được ghi nhật ký để thỏa bất biến: quantity_on_hand = SUM(quantity)
 INSERT INTO inventory_transactions (medicine_id, transaction_type, quantity, notes, created_by) VALUES
 (@m_amox, 'IMPORT', 200, 'Tồn kho đầu kỳ', @u_admin),
-(@m_vang, 'IMPORT', 50, 'Tồn kho đầu kỳ', @u_admin),
-(@m_pure, 'IMPORT', 40, 'Tồn kho đầu kỳ', @u_admin),
+(@m_melox, 'IMPORT', 50, 'Tồn kho đầu kỳ', @u_admin),
+(@m_cere, 'IMPORT', 40, 'Tồn kho đầu kỳ', @u_admin),
 (@m_dron, 'IMPORT', 100, 'Tồn kho đầu kỳ', @u_admin);
 
 
