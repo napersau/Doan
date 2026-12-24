@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import AdminIcon from '../components/admin/AdminIcon';
+import { BrandMark } from '../components/common/Brand';
 import NotificationBell from '../components/layout/NotificationBell';
 import { STAFF_AREAS } from '../constants/navigation';
 import useAdminTheme from '../features/admin/useAdminTheme';
@@ -27,7 +28,7 @@ export default function StaffLayout({ title, children, area = 'reception' }) {
     <a className="admin-skip-link" href={`#${area}-main`}>Đến nội dung chính</a>
     {open && <button type="button" className="admin-sidebar-backdrop" aria-label={`Đóng menu ${config.label}`} onClick={() => setOpen(false)} />}
     <aside className={`admin-sidebar ${open ? 'is-open' : ''}`} id={`${area}-sidebar`}>
-      <Link to="/" className="admin-brand"><span><AdminIcon name="shield" /></span><div>PawCare<small>{config.brand}</small></div></Link>
+      <Link to="/" className="admin-brand"><BrandMark /><div><span>Paw<em>Care</em></span><small>{config.brand}</small></div></Link>
       <span className="admin-nav-caption">{config.caption}</span>
       <nav aria-label={`Điều hướng ${config.label}`}>{config.links.map((item) => <NavLink key={item.to} to={item.to} onClick={() => setOpen(false)}><AdminIcon name={item.icon} /><span>{item.label}</span><AdminIcon name="arrow" className="admin-nav-arrow" /></NavLink>)}</nav>
       <div className="admin-sidebar-note"><span><AdminIcon name="users" />PAWCARE WORKSPACE</span><strong>Chăm sóc tốt hơn.<br />Quản lý đơn giản hơn.</strong><p>{config.description}</p><Link to="/">Về trang chủ <AdminIcon name="arrow" /></Link></div>
