@@ -16,7 +16,8 @@
 .reception-badge.blue { color: var(--admin-brand-ink); background: var(--admin-brand-soft); }
 .reception-badge.green { color: var(--admin-success); background: var(--admin-success-soft); }
 .reception-shell .admin-row-actions a { color: var(--admin-brand-ink); padding: 8px 4px; }
-.reception-shell a:hover { color: var(--admin-brand-ink); }
+/* Liên kết dạng nút (ui-button/admin-button) giữ màu chữ của nút; :where() không làm tăng độ ưu tiên. */
+.reception-shell a:where(:not(.ui-button, .admin-button)):hover { color: var(--admin-brand-ink); }
 .reception-pets-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .reception-pet-list > .reception-pets-grid { padding: 0 24px 24px; }
 .reception-pet-card { padding: 22px; display: flex; flex-direction: column; min-width: 0; }
