@@ -172,6 +172,8 @@ export const pharmacyApi = {
   importStock: (medicineId, body) => api.post(`${PHARM}/medicines/${medicineId}/import`, body),
   adjustStock: (medicineId, body) => api.post(`${PHARM}/medicines/${medicineId}/adjust`, body),
   categories: (query) => api.get(`${PHARM}/medicine-categories`, query),
+  createCategory: (body) => api.post(`${PHARM}/medicine-categories`, body),
+  updateCategory: (id, body) => api.put(`${PHARM}/medicine-categories/${id}`, body),
 };
 
 export const billingApi = {

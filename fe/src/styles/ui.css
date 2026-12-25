@@ -114,7 +114,7 @@ dialog.ui-dialog-wide { width: min(760px, calc(100% - 30px)); }
 .ui-facts dt { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ui-muted); margin-bottom: 4px; }
 .ui-facts dd { margin: 0; font-size: 14px; color: var(--ui-text); line-height: 1.55; overflow-wrap: anywhere; }
 
-.ui-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--ui-border); margin-bottom: 18px; overflow-x: auto; }
+.ui-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--ui-border); margin-bottom: 18px; overflow-x: auto; overflow-y: hidden; }
 .ui-tabs button { padding: 11px 16px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--ui-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
 .ui-tabs button.active { color: var(--ui-brand-ink); border-bottom-color: var(--ui-brand); }
 .ui-tabs em { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--ui-raised); font-size: 11px; }

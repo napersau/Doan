@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import StaffLayout from '../../layouts/StaffLayout';
 import Modal from '../../components/common/Modal';
-import { AsyncView, Badge, Button, Field, FormDialog, Input, Notice, PageHead, Pager, Panel, SearchBox, Select, Table } from '../../components/ui';
+import { AsyncView, Badge, Button, Field, FormDialog, Input, Notice, PageHead, Pager, Panel, SearchBox, Select, Table, Tabs } from '../../components/ui';
 import { pharmacyApi } from '../../api/endpoints';
 import { mapFieldErrors } from '../../api/client';
 import useAsync from '../../hooks/useAsync';
@@ -164,7 +164,45 @@ function TransactionsDialog({ medicine, onClose }) {
   </FormDialog>;
 }
 
+/** Thêm / sửa nhóm thuốc. Mã nhóm không đổi được; ngừng dùng thay cho xóa. */
+function CategoryDialog({ category, onClose, onSaved }) {
+  const editing = Boolean(category);
+  const [form, setForm] = useState({ code: category?.code || '', name: category?.name || '', active: category?.active ?? true });
+  const [errors, setErrors] = useState({});
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value });
+  const submit = async () => {
+    const found = {};
+    if (!editing && !form.code.trim()) found.code = 'Nhập mã nhóm.';
+    if (!form.name.trim()) found.name = 'Nhập tên nhóm.';
+    setErrors(found);
+    if (Object.keys(found).length) throw new Error('Vui lòng kiểm tra lại các trường được đánh dấu.');
+    const body = { code: (editing ? category.code : form.code).trim().toUpperCase(), name: form.name.trim(), active: form.active };
+    try { onSaved(editing ? await pharmacyApi.updateCategory(category.id, body) : await pharmacyApi.createCategory(body)); } catch (problem) { setErrors(mapFieldErrors(problem)); throw problem; }
+  };
+  return <FormDialog title={editing ? `Sửa nhóm ${category.name}` : 'Thêm nhóm thuốc'} id="medicine-category-form-title" onClose={onClose} onSubmit={submit} submitLabel={editing ? 'Lưu thay đổi' : 'Thêm nhóm'}>
+    <div className="ui-grid">
+      <Field label="Mã nhóm *" error={errors.code} hint={editing ? 'Mã không đổi được.' : 'Ví dụ: ANTIFUNGAL'}><Input value={form.code} onChange={set('code')} disabled={editing} maxLength={30} /></Field>
+      <Field label="Tên nhóm *" error={errors.name}><Input value={form.name} onChange={set('name')} maxLength={100} /></Field>
+      {editing && <label className="ui-check"><input type="checkbox" checked={form.active} onChange={set('active')} />Đang sử dụng</label>}
+    </div>
+  </FormDialog>;
+}
+
+function CategoriesTab({ categories, onChanged }) {
+  const [dialog, setDialog] = useState(null);
+  return <Panel flush title="Nhóm thuốc" subtitle="Nhóm đã ngừng không chọn được khi thêm hoặc sửa thuốc." actions={<Button variant="primary" onClick={() => setDialog({})}>+ Thêm nhóm</Button>}>
+    <AsyncView state={categories} empty="Chưa có nhóm nào.">
+      {(rows) => <Table caption="Nhóm thuốc" rows={rows} columns={[
+        { title: 'Nhóm', render: (row) => <><strong>{row.name}</strong><small>{row.code}</small></> },
+        { title: 'Trạng thái', render: (row) => <Badge tone={row.active ? 'green' : 'gray'}>{row.active ? 'Đang dùng' : 'Ngừng'}</Badge> },
+        { title: '', align: 'right', render: (row) => <Button className="small" onClick={() => setDialog({ category: row })}>Sửa</Button> }]} />}
+    </AsyncView>
+    {dialog && <CategoryDialog category={dialog.category} onClose={() => setDialog(null)} onSaved={(saved) => { setDialog(null); onChanged(saved); }} />}
+  </Panel>;
+}
+
 export default function MedicinesPage() {
+  const [tab, setTab] = useState('medicines');
   const [keyword, setKeyword] = useState('');
   const [active, setActive] = useState('');
   const [categoryCode, setCategoryCode] = useState('');
@@ -179,8 +217,10 @@ export default function MedicinesPage() {
   const cats = categories.data || [];
 
   return <StaffLayout area="admin" title="Thuốc & kho">
-    <PageHead eyebrow="KHO THUỐC" title="Thuốc & kho" actions={<Button variant="primary" disabled={cats.length === 0} onClick={() => setDialog({ type: 'edit' })}>+ Thêm thuốc</Button>}>Quản lý danh mục thuốc (quy cách, thành phần), bảng giá có lịch sử và tồn kho. Mọi lần nhập, điều chỉnh, bán thuốc đều được ghi nhật ký (số lượng có dấu: + nhập, − xuất); tồn kho chạm ngưỡng sẽ báo cho quản trị viên.</PageHead>
+    <PageHead eyebrow="KHO THUỐC" title="Thuốc & kho" actions={tab === 'medicines' && <Button variant="primary" disabled={cats.length === 0} onClick={() => setDialog({ type: 'edit' })}>+ Thêm thuốc</Button>}>Quản lý danh mục thuốc (quy cách, thành phần), nhóm thuốc, bảng giá có lịch sử và tồn kho. Mọi lần nhập, điều chỉnh, bán thuốc đều được ghi nhật ký (số lượng có dấu: + nhập, − xuất); tồn kho chạm ngưỡng sẽ báo cho quản trị viên.</PageHead>
     <Notice notice={notice} onClose={() => setNotice(null)} />
+    <Tabs value={tab} onChange={setTab} tabs={[{ key: 'medicines', label: 'Thuốc' }, { key: 'categories', label: 'Nhóm thuốc' }]} />
+    {tab === 'categories' ? <CategoriesTab categories={categories} onChanged={(saved) => { setNotice({ type: 'success', text: `Đã lưu nhóm ${saved.name}.` }); categories.refresh(); list.refresh(); }} /> : <>
     <div className="ui-toolbar">
       <SearchBox value={keyword} onChange={(value) => { setKeyword(value); setPage(0); }} placeholder="Mã, tên hoặc hoạt chất" label="Tìm thuốc" />
       <Select aria-label="Nhóm thuốc" value={categoryCode} onChange={(event) => { setCategoryCode(event.target.value); setPage(0); }}><option value="">Mọi nhóm</option>{cats.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select>
@@ -206,6 +246,7 @@ export default function MedicinesPage() {
         </>}
       </AsyncView>
     </Panel>
+    </>}
     {dialog?.type === 'edit' && <MedicineDialog medicine={dialog.medicine} categories={cats} onClose={() => setDialog(null)} onSaved={done((saved) => `Đã lưu thuốc ${saved.name}.`)} />}
     {dialog?.type === 'price' && <PriceDialog medicine={dialog.medicine} onClose={() => setDialog(null)} onChanged={() => list.refresh()} />}
     {dialog?.type === 'import' && <StockDialog mode="import" medicine={dialog.medicine} onClose={() => setDialog(null)} onSaved={done((saved) => `Đã nhập kho; tồn ${saved.name} hiện là ${saved.stockQuantity}.`)} />}
